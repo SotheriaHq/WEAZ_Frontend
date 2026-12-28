@@ -575,6 +575,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
     <ProductTile.Root
       data-entity-type={product.entityType ?? 'PRODUCT'}
       data-card-branch="product"
+      data-product-id={product.id}
       className={`cursor-pointer ${alignMarketCard ? 'min-w-0 w-full flex-1' : ''} ${className}`}
       onClick={handleCardClick}
       onMouseEnter={() => {

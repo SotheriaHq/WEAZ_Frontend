@@ -24,7 +24,7 @@ describe('resolveBagNotificationLinks', () => {
     );
 
     expect(links.content).toEqual({ to: '/products/product-1', label: 'Linen Wrap Dress' });
-    expect(links.brand).toEqual({ to: '/profile/brand-1', label: 'Aso Studio' });
+    expect(links.brand).toEqual({ to: '/profile/brand-1?tab=Store', label: 'Aso Studio' });
   });
 
   it('keeps label and destination describing the same thing for a collection', () => {
@@ -43,7 +43,7 @@ describe('resolveBagNotificationLinks', () => {
       to: '/collections/collection-1',
       label: 'Harmattan Capsule',
     });
-    expect(links.brand).toEqual({ to: '/profile/brand-2', label: "Nuel's Cotour" });
+    expect(links.brand).toEqual({ to: '/profile/brand-2?tab=Store', label: "Nuel's Cotour" });
   });
 
   it('links a custom order to its source design', () => {
@@ -60,7 +60,7 @@ describe('resolveBagNotificationLinks', () => {
 
     expect(links.content?.label).toBe('Grace yel');
     expect(links.content?.to).toContain('design-1');
-    expect(links.brand?.to).toBe('/profile/brand-3');
+    expect(links.brand?.to).toBe('/profile/brand-3?tab=Store');
   });
 
   it('still renders the item when the brand cannot be named', () => {

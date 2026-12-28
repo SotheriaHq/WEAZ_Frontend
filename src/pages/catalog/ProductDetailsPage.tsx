@@ -53,7 +53,7 @@ import { sortSizesForDisplay } from '@/utils/sizeOrder';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { resolveMetadataSwipe } from './productMetadataSwipe';
-import { rememberProductGuideReturn, peekProductGuideReturn, consumeProductGuideReturn, validateProductGuideReturn, stableProductMediaId, isGuideSelectionAvailable, restoreProductGuidePosition } from './productGuideReturn';
+import { rememberProductGuideReturn, peekProductGuideReturn, consumeProductGuideReturn, validateProductGuideReturn, stableProductMediaId, isGuideSelectionAvailable, restoreProductGuidePosition, rememberProductRecommendationReturn, peekProductRecommendationReturn, consumeProductRecommendationReturn } from './productGuideReturn';
 
 const findMappedColorValue = (
   map: Record<string, string> | undefined,
@@ -139,7 +139,7 @@ function SignedMediaItem({
       alt={alt}
       fit="contain"
       className={className}
-      mediaClassName="block w-full h-auto max-lg:max-h-full max-lg:object-contain"
+      mediaClassName="block w-full h-auto object-contain max-lg:max-h-full lg:mx-auto lg:w-auto"
       maxHeightClassName="max-h-[85vh]"
       maxWidthClassName="max-w-full"
     />
@@ -197,6 +197,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const activeGuideSnapshot = guideSnapshot && guideSnapshot.locationKey === guideIdentity.locationKey &&
     guideSnapshot.productId === guideIdentity.productId && guideSnapshot.viewer === guideIdentity.viewer &&
     guideSnapshot.scope === guideIdentity.scope ? guideSnapshot : null;
+  const recommendationSnapshot = useMemo(() => navigationType === 'POP'
+    ? peekProductRecommendationReturn({ locationKey: location.key, productId: id ?? '', viewer: guideIdentity.viewer, scope: guideIdentity.scope })
+    : null, [navigationType, location.key, id, guideIdentity.viewer, guideIdentity.scope]);
+  const activeReturnSnapshot = activeGuideSnapshot ?? recommendationSnapshot;
   const [returnNeedsReview, setReturnNeedsReview] = useState(false);
 
   const {
@@ -205,11 +209,11 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     error: fetchError,
     refetch,
   } = useCachedResource<ProductDto | null>({
-    queryKey: ['products', 'detail', id, getApiSecurityIdentity(), getApiSessionScope(), ...(activeGuideSnapshot ? ['size-guide-return', activeGuideSnapshot.nonce] : [])],
+    queryKey: ['products', 'detail', id, getApiSecurityIdentity(), getApiSessionScope(), ...(activeGuideSnapshot ? ['size-guide-return', activeGuideSnapshot.nonce] : recommendationSnapshot ? ['recommendation-return', recommendationSnapshot.nonce] : [])],
     retainPreviousData: false,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get(`/products/${id}`, {
-        params: { includeDeleted: false, ...(activeGuideSnapshot ? { freshInventory: true } : {}) },
+        params: { includeDeleted: false, ...(activeReturnSnapshot ? { freshInventory: true } : {}) },
         signal,
       });
       const raw = response.data?.data ?? response.data;
@@ -228,7 +232,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const dragged = useRef(false);
   const [selectedMediaIndex, setSelectedMediaIndex] = useState(0);
 
-  useEffect(() => setDetailsExpanded(false), [id]);
+  useEffect(() => { if (!recommendationSnapshot) setDetailsExpanded(false); }, [id, recommendationSnapshot]);
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [measurementValues, setMeasurementValues] = useState<Record<string, string>>({});
@@ -256,20 +260,21 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
 
   useLayoutEffect(() => {
     if (!product?.id) return;
-    const initializedKey = JSON.stringify([product.id, guideIdentity.viewer, guideIdentity.scope]);
+    const initializedKey = JSON.stringify([product.id, guideIdentity.viewer, guideIdentity.scope, recommendationSnapshot?.nonce]);
     if (initializedProductIdRef.current === initializedKey) return;
     initializedProductIdRef.current = initializedKey;
-    if (activeGuideSnapshot && activeGuideSnapshot.productId === product.id) {
+    if (activeReturnSnapshot && activeReturnSnapshot.productId === product.id) {
       // The one-use return has its own fresh-inventory query; never apply to old cached stock.
-      const restored = validateProductGuideReturn(product, activeGuideSnapshot);
+      const restored = validateProductGuideReturn(product, activeReturnSnapshot);
       setSelectedSize(restored.size);
       setSelectedColor(restored.color);
       setReturnNeedsReview(restored.needsReview);
-      setDetailsExpanded(Boolean(activeGuideSnapshot.detailsExpanded));
-      const index = activeGuideSnapshot.mediaId ? mediaList.findIndex((media: { id?: string; fileUploadId?: string }) =>
-        stableProductMediaId(media) === activeGuideSnapshot.mediaId) : -1;
+      setDetailsExpanded(Boolean(activeReturnSnapshot.detailsExpanded));
+      const index = activeReturnSnapshot.mediaId ? mediaList.findIndex((media: { id?: string; fileUploadId?: string }) =>
+        stableProductMediaId(media) === activeReturnSnapshot.mediaId) : -1;
       setSelectedMediaIndex(index >= 0 ? index : 0);
-      consumeProductGuideReturn(activeGuideSnapshot);
+      if (activeGuideSnapshot) consumeProductGuideReturn(activeGuideSnapshot);
+      else consumeProductRecommendationReturn(activeReturnSnapshot);
       return;
     }
     const variants = product.variants || [];
@@ -282,13 +287,13 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     setSelectedColor(inStock?.color ?? '');
     setReturnNeedsReview(false);
     setSelectedMediaIndex(0);
-  }, [product, guideIdentity.viewer, guideIdentity.scope, activeGuideSnapshot, mediaList]);
+  }, [product, guideIdentity.viewer, guideIdentity.scope, activeReturnSnapshot, activeGuideSnapshot, recommendationSnapshot?.nonce, mediaList]);
 
   useLayoutEffect(() => {
-    if (activeGuideSnapshot && product?.id === activeGuideSnapshot.productId) {
-      return restoreProductGuidePosition(activeGuideSnapshot);
+    if (activeReturnSnapshot && product?.id === activeReturnSnapshot.productId) {
+      return restoreProductGuidePosition(activeReturnSnapshot);
     }
-  }, [activeGuideSnapshot, product?.id]);
+  }, [activeReturnSnapshot, product?.id]);
 
   const colorImageUrl = useMemo(
     () => findMappedColorValue(product?.colorImages, selectedColor),
@@ -1313,6 +1318,12 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         context="PRODUCT_DETAIL"
         targetType="PRODUCT"
         targetId={product.id}
+        onBeforeNavigate={() => rememberProductRecommendationReturn(guideIdentity, {
+          size: selectedSize, color: selectedColor, variantId: currentVariant?.id,
+          mediaId: stableProductMediaId(mediaList[selectedMediaIndex]), detailsExpanded,
+          scrollY: window.scrollY,
+          metadataScrollTop: document.getElementById('product-metadata-panel')?.scrollTop ?? 0,
+        })}
         className="lg:col-span-12 w-full lg:pb-12"
       />
             </div>

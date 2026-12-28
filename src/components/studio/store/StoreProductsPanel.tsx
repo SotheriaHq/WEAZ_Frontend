@@ -92,7 +92,7 @@ type CollectionSortBy = 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'item
 function StudioListingPrice({ price, salePrice }: Pick<BackendProduct, 'price' | 'salePrice'>) {
   const current = typeof salePrice === 'number' && salePrice > 0 && salePrice < price ? salePrice : price;
   const format = (amount: number) => `₦${amount.toLocaleString()}`;
-  return <ProductTile.Price price={format(current)} compareAt={current < price ? format(price) : null} />;
+  return <ProductTile.Price groupedWrap price={format(current)} compareAt={current < price ? format(price) : null} />;
 }
 
 const PRODUCT_STATUS_OPTIONS: Array<{
@@ -2315,7 +2315,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                   }} className="min-h-11 rounded-lg px-2 font-semibold text-purple-700 dark:text-purple-300">Clear filters</button>}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2">
                   {pagedManagedCollections.map((collection) => {
                     const status = String(collection.status || 'PUBLISHED').toUpperCase();
                     const isArchived = status === 'ARCHIVED';
@@ -2326,7 +2326,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     const isMenuOpen = dropdownManager.openId === collectionMenuId;
 
                     return (
-                      <article key={collection.id} className="relative min-w-0 rounded-xl border border-gray-200/70 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900/70">
+                      <article key={collection.id} className="relative flex min-w-0 flex-col rounded-xl border border-gray-200/70 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-zinc-900/70">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <h4 className="break-words text-sm font-bold text-theme">{collection.name}</h4>
@@ -2341,6 +2341,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             : isArchived ? 'surface-control text-theme-secondary'
                             : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
                           }`}>{status === 'IN_REVIEW' ? 'In Review' : status}</span>
+                            {publicationBlockerText && <p className="mt-0.5 break-words text-xs text-theme-secondary">{publicationBlockerText}</p>}
                           </div>
                           <div className="collection-menu-host relative shrink-0">
                             <button
@@ -2391,15 +2392,16 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             )}
                           </div>
                         </div>
-                        <button type="button"
-                          aria-label={`${isDraft ? 'Open draft' : 'View collection'} ${collection.name}`}
-                          className="mt-2 block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2"
-                          onClick={() => handleOpenCollectionView(collection)}>
-                          <StudioCollectionMedia images={previewSources} layout="strip" label={`${collection.name} thumbnails`} />
-                        </button>
-                        <div className="mt-1 flex items-center justify-end gap-2">
-                          {publicationBlockerText && <p className="mr-auto min-w-0 text-xs text-theme-secondary">{publicationBlockerText}</p>}
-                          {renderDirectCollectionActions(collection)}
+                        <div className="mt-auto pt-2">
+                          <button type="button"
+                            aria-label={`${isDraft ? 'Open draft' : 'View collection'} ${collection.name}`}
+                            className="block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2"
+                            onClick={() => handleOpenCollectionView(collection)}>
+                            <StudioCollectionMedia images={previewSources} layout="strip" label={`${collection.name} thumbnails`} />
+                          </button>
+                          <div className="mt-1 flex items-center justify-end gap-2">
+                            {renderDirectCollectionActions(collection)}
+                          </div>
                         </div>
                       </article>
                     );
@@ -2726,10 +2728,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
                   <ProductTile.Body className="!justify-end !gap-1 !p-2 !pb-2 sm:!px-2.5 sm:!pt-2 sm:!pb-2.5" data-studio-product-body>
                     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-1">
-                      <ProductTile.Title className="!min-h-0 min-w-0 col-start-1 row-start-1 !line-clamp-none [overflow-wrap:anywhere]" title={product.name}>
+                      <ProductTile.Title className="!min-h-0 min-w-0 col-start-1 row-start-1 self-end !line-clamp-none [overflow-wrap:anywhere]" title={product.name}>
                         {product.name}
                       </ProductTile.Title>
-                      <div className="relative col-start-2 row-start-1 row-span-2 shrink-0" data-studio-product-menu>
+                      <div className="relative col-start-2 row-start-1 shrink-0" data-studio-product-menu>
                         <button
                           type="button"
                           ref={(el) => {
@@ -2783,7 +2785,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         )}
                       </div>
 
-                      <div className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" data-studio-product-meta>
+                      <div className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center self-center gap-x-2 gap-y-0.5" data-studio-product-meta>
                         <div className="flex min-w-0 items-center gap-1.5">
                           <span
                             className={`h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -2830,7 +2832,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           </span>
                         </div>
                         <span
-                          className={`shrink-0 text-[10.5px] font-semibold ${
+                          className={`min-w-0 text-[10.5px] font-semibold ${
                             getProductStockState(product) === 'CUSTOM_ORDER_ONLY'
                               ? 'text-purple-600 dark:text-purple-400'
                               : (product.totalStock ?? 0) === 0
@@ -2847,32 +2849,33 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                               : `${product.totalStock} in stock`}
                         </span>
                       </div>
+                      {!product.deletedAt && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleProductAction('edit', product);
+                          }}
+                          title="Edit product"
+                          aria-label="Edit product" data-studio-product-edit
+                          className="col-start-2 row-start-2 -my-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-transparent border-0 shadow-none hover:bg-gray-100 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300 hover:text-purple-600 dark:hover:text-purple-400 transition-transform active:scale-90"
+                        >
+                          <span className="text-sm">✏️</span>
+                        </button>
+                      )}
                     </div>
 
-                    <ProductTile.Footer
+                    <ProductTile.Footer className="aru-studio-product-footer"
                       price={<StudioListingPrice price={product.price} salePrice={product.salePrice} />}
-                      actions={<>
+                      actions={
                         <BagItButton
                           compact
+                          className="aru-studio-bag-it"
                           onClick={() => navigateToStudioProductDetails(product.id)}
                           disabled={ordersOff}
                           title={ordersOff ? STUDIO_ORDERS_OFF_MESSAGE : 'Preview the product page shoppers bag from'}
                         />
-                        {!product.deletedAt && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleProductAction('edit', product);
-                            }}
-                            title="Edit product"
-                            aria-label="Edit product"
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-transparent border-0 shadow-none hover:bg-gray-100 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300 hover:text-purple-600 dark:hover:text-purple-400 transition-transform active:scale-90"
-                          >
-                            <span className="text-sm">✏️</span>
-                          </button>
-                        )}
-                      </>}
+                      }
                     />
                   </ProductTile.Body>
                 </ProductTile.Root>

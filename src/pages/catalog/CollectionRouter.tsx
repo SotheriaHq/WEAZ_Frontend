@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useParams, useLocation } from 'react-router-dom';
 import { brandApi } from '@/api/BrandApi';
 import { buildRunwayDesignFocusHref, classifyCollectionRoute } from '@/lib/runwayDesignFocus';
@@ -19,6 +19,38 @@ const CollectionRouter: React.FC = () => {
   useScrollTopOnForwardEntry(id);
 
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
+  // The collection stays mounted while a product is open, so Back returns to
+  // the same list. Remember which card opened the product and where the page
+  // was, then put focus and scroll back on that card.
+  const openerRef = useRef<{ productId: string; scrollY: number } | null>(null);
+  const [restoreProductId, setRestoreProductId] = useState<string | null>(null);
+
+  const openProduct = useCallback((product: StoreProduct) => {
+    openerRef.current = { productId: product.id, scrollY: window.scrollY };
+    setRestoreProductId(null);
+    setSelectedProduct(product);
+  }, []);
+
+  const closeProduct = useCallback(() => {
+    setSelectedProduct(null);
+    setRestoreProductId(openerRef.current?.productId ?? null);
+  }, []);
+
+  useEffect(() => {
+    if (!restoreProductId || selectedProduct) return;
+    const opener = openerRef.current;
+    const frame = window.requestAnimationFrame(() => {
+      const card = Array.from(document.querySelectorAll<HTMLElement>('[data-card-branch="product"][data-product-id]'))
+        .find((element) => element.dataset.productId === restoreProductId);
+      if (opener) window.scrollTo({ top: opener.scrollY, behavior: 'auto' });
+      if (card) {
+        if (!card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
+        card.focus({ preventScroll: true });
+      }
+      setRestoreProductId(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [restoreProductId, selectedProduct]);
 
   const { data: routeKind, loading, error, refetch } = useCachedResource<CollectionRouteKind | null>({
     queryKey: ['collection', 'router', id],
@@ -81,16 +113,17 @@ const CollectionRouter: React.FC = () => {
           {selectedProduct ? (
             <InlineProductDetail
               product={selectedProduct}
-              onBack={() => setSelectedProduct(null)}
+              onBack={closeProduct}
               brandName={selectedProduct.brand?.name}
             />
-          ) : (
+          ) : null}
+          <div hidden={Boolean(selectedProduct)}>
             <InlineStoreCollectionView
               collectionId={id}
               onBack={smartBack}
-              onViewProduct={(product) => setSelectedProduct(product)}
+              onViewProduct={openProduct}
             />
-          )}
+          </div>
         </div>
       </div>
     </Layout>

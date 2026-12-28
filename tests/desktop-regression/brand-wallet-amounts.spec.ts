@@ -94,3 +94,51 @@ for(const [width,theme] of [[320,'light'],[390,'dark'],[1440,'light'],[1440,'dar
     await page.screenshot({path:info.outputPath('brand-wallet-amounts.png'),fullPage:true});
   });
 }
+
+for (const width of [320,390,760,1024,1440]) {
+  test(`brand wallet keeps global and settings navigation independent at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:900});
+    const writes=await installWalletFixture(page,'light',12500.5);
+    await page.goto('/settings?tab=billing');
+    const reject=page.getByRole('button',{name:'Reject optional'});
+    if(await reject.isVisible()) await reject.click();
+    await expect(page.getByRole('heading',{name:'Brand wallet',exact:true})).toBeVisible({timeout:30000});
+    const global=page.getByRole('button',{name:'Toggle sidebar',exact:true});
+    await expect(global).toBeVisible();
+    await expect(global).toHaveAttribute('aria-expanded','false');
+    const control=width>=1024 ? page.getByRole('button',{name:'Hide Settings sections',exact:true}) : page.getByRole('button',{name:'Open Settings sections',exact:true});
+    await expect(control).toBeVisible();
+    const nav=page.getByRole('navigation').first();
+    expect(await nav.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+    for(const element of [global,control,page.getByRole('button',{name:'Profile menu',exact:true})]) {
+      const rect=await element.boundingBox(); expect(rect).not.toBeNull();
+      expect(rect!.x).toBeGreaterThanOrEqual(0); expect(rect!.x+rect!.width).toBeLessThanOrEqual(width+1);
+    }
+    await global.focus(); await page.keyboard.press('Enter');
+    const menu=page.getByRole('dialog',{name:'Main navigation',exact:true});
+    await expect(menu).toBeVisible();
+    await expect(global).toHaveAttribute('aria-expanded','true');
+    await expect(menu.getByRole('button',{name:'Close sidebar',exact:true})).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    expect(await menu.evaluate(node=>node.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(global).toBeFocused();
+    await expect(global).toHaveAttribute('aria-expanded','false');
+    if(width>=1024){
+      await control.click();
+      await expect(page.getByRole('button',{name:'Show Settings sections',exact:true})).toBeVisible();
+      await page.getByRole('button',{name:'Show Settings sections',exact:true}).click();
+      await expect(control).toBeVisible();
+    }else{
+      await control.click();
+      const sections=page.getByRole('dialog',{name:'Settings sections',exact:true});
+      await expect(sections).toBeVisible(); await page.keyboard.press('Escape');
+      await expect(sections).not.toBeVisible();
+    }
+    await expect(page.getByRole('heading',{name:'Brand wallet',exact:true})).toBeVisible();
+    await global.click(); await menu.getByRole('button',{name:'Size Charts',exact:true}).click();
+    await expect(page).toHaveURL(/\/size-charts$/);
+    expect(writes).toEqual([]);
+  });
+}

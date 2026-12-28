@@ -484,12 +484,13 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
       <div className={`relative flex min-h-16 h-full items-center justify-between ${isSettingsPage ? "gap-1.5" : studioCustomerHeader ? "gap-1 sm:gap-4" : (compactStoreHeader || secondaryPageTitle) ? "gap-1 sm:gap-2 lg:gap-4" : "gap-4"} ${immersive ? 'text-white [&_.text-theme]:text-white [&_.text-theme-secondary]:text-white/80' : ''}`}>
         <div className={compactStoreHeader || secondaryPageTitle ? "flex min-w-0 flex-1 items-center lg:flex-none" : "flex shrink-0 items-center"}>
-          {!minimal && !isSettingsPage ? (
+          {!minimal ? (
             <button
               type="button"
               onClick={() => dispatch(toggleSidebar())}
               className="mr-1 inline-flex h-10 w-10 items-center justify-center rounded-xl surface-interactive-hover focus-visible:outline-none active:bg-[color:var(--surface-muted)]"
               aria-label="Toggle sidebar"
+              aria-expanded={isSidebarOpen}
             >
               <AruIconGlyph def={menuIconDef} size={20} active={isSidebarOpen} />
             </button>
@@ -497,7 +498,8 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
 
           {isSettingsPage ? (
             <div className="flex min-w-0 items-center gap-1.5">
-              <BrandWordmark logoSize={26} />
+              <BrandWordmark logoSize={26} className="hidden sm:inline-flex" />
+              <BrandWordmark logoSize={26} showName={false} className="sm:hidden" />
               <span className="font-extrabold text-theme sm:text-xl">Settings</span>
             </div>
           ) : studioCustomerHeader ? (

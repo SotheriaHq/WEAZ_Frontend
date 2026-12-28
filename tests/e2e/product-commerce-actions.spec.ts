@@ -6,9 +6,9 @@ const image='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://ww
 const brand={id:brandId,name:'Fixture Atelier',acceptsOrders:true,isVerified:true};
 const product={id:productId,slug:'fixture-product',title,name:title,description:'Synthetic product for interface verification only.',brandId,brand,price:95000,effectivePrice:95000,currency:'NGN',status:'ACTIVE',publicationStatus:'PUBLISHED',images:[image],media:[{id:'image1',url:image,type:'IMAGE'}],totalStock:7,variants:[{size:'M',stock:7,price:95000}],standardCheckoutEnabled:true,customOrderEnabled:false,createdAt:'2026-12-01T00:00:00Z'};
 const marketItem={id:productId,sourceId:productId,sourceType:'PRODUCT',entityType:'PRODUCT',title,subtitle:'Synthetic fixture',brand,media:{fileId:null,url:image,thumbnailUrl:image,type:'IMAGE',alt:title},price:{amount:95000,saleAmount:null,effectiveAmount:95000,currency:'NGN'},availability:{totalStock:7,customOrderEnabled:false,standardCheckoutEnabled:true,isOnSale:false},category:{id:'cat-1',slug:'occasion',name:'Occasion wear'},tags:[],createdAt:product.createdAt};
-async function install(page:Page,actor:'guest'|'REGULAR'|'BRAND'){
-  const profile=actor==='guest'?null:{id:viewerId,type:actor,role:'USER',username:'testviewer',email:'testviewer@example.test',firstName:'Synthetic',lastName:'Viewer',isEmailVerified:true,gender:'MAN'};
-  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId,sid:'55555555-5555-4555-8555-555555555555',authVersion:1,role:'USER'})).toString('base64url')+'.sig';
+async function install(page:Page,actor:'guest'|'REGULAR'|'BRAND',ownerPreview=false){
+  const profile=actor==='guest'?null:{id:ownerPreview?brandId:viewerId,type:actor,role:'USER',username:'testviewer',email:'testviewer@example.test',firstName:'Synthetic',lastName:'Viewer',isEmailVerified:true,gender:'MAN',...(ownerPreview?{brandFullName:brand.name,brandDescription:'Synthetic atelier for media geometry verification.',brandCountry:'Nigeria',brandState:'Lagos',brandCity:'Lagos',brandTags:['adire'],activeBrandId:brandId,storeId:brandId,isVerifiedBrand:true,verificationStatus:'APPROVED',brandMemberships:[{brandId,brandName:brand.name,role:'OWNER',status:'ACTIVE',isOwner:true}]}:{})};
+  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:ownerPreview?brandId:viewerId,sid:'55555555-5555-4555-8555-555555555555',authVersion:1,role:'USER'})).toString('base64url')+'.sig';
   await page.addInitScript(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async(data:ShareData)=>{sessionStorage.setItem('fixture-product-share',JSON.stringify(data));}}));
   await page.addInitScript(({profile,token})=>{if(profile){localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));}const consent=JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});localStorage.setItem('aru.consent.v1',consent);localStorage.setItem('wiez.consent',consent);},{profile,token});
   const reads:string[]=[];const writes:string[]=[];const commerceWrites:string[]=[];
@@ -29,7 +29,7 @@ async function install(page:Page,actor:'guest'|'REGULAR'|'BRAND'){
     if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(bag|cart|orders|checkout|payments)(\/|$)/.test(path))commerceWrites.push(path);
     if(path.includes('/messaging/')&&req.method()==='POST'&&/\/messages$|\/conversations\/start$/.test(path))writes.push(path);
     if(path.endsWith('/messaging/inbox'))return ok({items:[],hasNextPage:false});
-    if(path.endsWith('/store/status'))return ok({hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
+    if(path.endsWith('/store/status'))return ok(ownerPreview?{brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,isEmailVerified:true,isProfileComplete:true,profileMissingFields:[],missingFields:[],profile:{name:brand.name,tags:['adire']}}:{hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
     if(path.includes('/reviews'))return ok({items:[],summary:{reviewCount:0,averageRating:0,ratingBreakdown:{1:0,2:0,3:0,4:0,5:0}},hasNextPage:false});
     if(['image','media','font'].includes(req.resourceType()))return route.abort();
     return ok({});
@@ -184,4 +184,123 @@ for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Size Guide Bac
     await expect(page.getByRole('button',{name:'Bag It',exact:true})).toBeEnabled();
   }
   expect(bagWrites).toEqual([]);
+});
+
+for(const [width,stockAfter] of [[390,3],[1440,0]] as const)test(`Recommendation Back restores each exact product entry and rechecks inventory at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:width===1440?700:900});
+  const {commerceWrites}=await install(page,'REGULAR');
+  const b='66666666-6666-4666-8666-666666666666',c='77777777-7777-4777-8777-777777777777';
+  const names:Record<string,string>={[productId]:title,[b]:'Synthetic indigo recommendation',[c]:'Synthetic copper recommendation'};
+  const secondImage='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="560" height="800"><rect width="560" height="800" fill="#284a83"/></svg>');
+  const freshReads:string[]=[];
+  let returning=false;
+  const fixtureResponse=(route:import('@playwright/test').Route,data:unknown)=>route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data})});
+  await page.route(new RegExp('/products/('+[productId,b,c].join('|')+')(?:\\?|$)'),route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const url=new URL(route.request().url()),id=url.pathname.split('/').at(-1)!;
+    if(url.searchParams.get('freshInventory')==='true')freshReads.push(id);
+    const stock=returning&&id===productId?stockAfter:3;
+    return fixtureResponse(route,{...product,id,slug:id===productId?'fixture-product':id,title:names[id],name:names[id],images:[image,secondImage],media:[{id:id+'-first',url:image,type:'IMAGE'},{id:id+'-second',url:secondImage,type:'IMAGE'}],variants:[{id:id+'-xs',size:'XS',stock:4,price:95000},{id:id+'-m',size:'M',stock,price:95000}],totalStock:4+stock});
+  });
+  await page.route(/\/market\/suggestions(?:\?|$)/,route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const targetId=new URL(route.request().url()).searchParams.get('targetId');
+    const next=targetId===productId?b:targetId===b?c:null;
+    return fixtureResponse(route,{generatedAt:new Date().toISOString(),context:'PRODUCT_DETAIL',targetType:'PRODUCT',targetId,blocks:next?[{blockKey:'fixture-recommendations',title:'Related products',layout:'MIXED_GRID',sourceType:'PRODUCT',items:[{...marketItem,id:next,sourceId:next,title:names[next]}]}]:[]});
+  });
+  await page.goto('/p/fixture-product');await dismissFixtureConsent(page);
+  const size=page.getByRole('button',{name:'M',exact:true}),image2=page.getByRole('button',{name:'View image 2 of 2',exact:true});
+  const prepare=async(id:string,next:string)=>{
+    await expect(page.getByRole('heading',{name:names[id],exact:true})).toBeVisible({timeout:20000});
+    await image2.click();await expect(image2).toHaveAttribute('aria-pressed','true');
+    if(width<1024)await page.getByRole('button',{name:/View details/}).click();
+    await size.click();await expect(size).toHaveAttribute('aria-pressed','true');
+    const recommendation=page.getByRole('button',{name:new RegExp(names[next])}).first();
+    await recommendation.scrollIntoViewIfNeeded();
+    // Record the actual click position in capture phase, before the React action
+    // navigates. Pointer activation may itself scroll a nested panel a few pixels.
+    const capture=page.evaluateHandle(()=>({y:0,panel:0,captured:false}));
+    const positionHandle=await capture;
+    await recommendation.evaluate((element,position)=>{
+      element.addEventListener('click',()=>{
+        position.y=window.scrollY;
+        position.panel=document.getElementById('product-metadata-panel')?.scrollTop??0;
+        position.captured=true;
+      },{capture:true,once:true});
+    },positionHandle);
+    await recommendation.click();
+    await expect(page).toHaveURL(new RegExp('/products/'+next+'$'));
+    const position=await positionHandle.jsonValue();
+    await positionHandle.dispose();
+    expect(position.captured).toBe(true);
+    // Mobile uses the independently scrollable metadata panel; desktop scrolls the document.
+    expect(width<1024?position.panel:position.y).toBeGreaterThan(0);
+    return position;
+  };
+  const original=page.url();
+  const firstPosition=await prepare(productId,b);
+  const secondPosition=await prepare(b,c);
+  await expect(page.getByRole('heading',{name:names[c],exact:true})).toBeVisible({timeout:20000});
+  returning=true;
+  const assertRestored=async(id:string,position:{y:number;panel:number})=>{
+    await expect(page.getByRole('heading',{name:names[id],exact:true})).toBeVisible({timeout:20000});
+    await expect(image2).toHaveAttribute('aria-pressed','true');
+    await expect(size).toHaveAttribute('aria-pressed','true');
+    await expect.poll(()=>freshReads.includes(id)).toBe(true);
+    await expect.poll(()=>page.evaluate(expected=>Math.abs(window.scrollY-expected),position.y)).toBeLessThanOrEqual(2);
+    if(width===390)await expect.poll(()=>page.evaluate(expected=>Math.abs((document.getElementById('product-metadata-panel')?.scrollTop??0)-expected),position.panel)).toBeLessThanOrEqual(2);
+    await page.waitForTimeout(1200);
+    expect(await page.evaluate(expected=>Math.abs(window.scrollY-expected),position.y)).toBeLessThanOrEqual(2);
+  };
+  await page.goBack();await expect(page).toHaveURL(new RegExp('/products/'+b+'$'));
+  await assertRestored(b,secondPosition);
+  await page.goBack();await expect(page).toHaveURL(original);
+  await assertRestored(productId,firstPosition);
+  if(stockAfter>0)await expect(page.getByRole('button',{name:'Bag It',exact:true})).toBeEnabled();
+  else {
+    await expect(page.getByRole('status').filter({hasText:'Your previous selection is no longer available.'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Sold Out',exact:true})).toBeDisabled();
+    await page.getByRole('button',{name:'XS',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Bag It',exact:true})).toBeEnabled();
+  }
+  expect(commerceWrites).toEqual([]);
+});
+
+for (const {width,height,ownerPreview} of [
+  {width:390,height:844,ownerPreview:false},
+  {width:1363,height:936,ownerPreview:false},
+  {width:1920,height:900,ownerPreview:false},
+  {width:1363,height:936,ownerPreview:true},
+]) test(`full product main media keeps intrinsic geometry at ${width}×${height}${ownerPreview?' in Studio preview':''}`,async({page},info)=>{
+  await page.setViewportSize({width,height});
+  const {commerceWrites}=await install(page,ownerPreview?'BRAND':'guest',ownerPreview);
+  const shapes=[[640,800],[1200,600],[800,800],[640,584]];
+  const views=shapes.map(([w,h],index)=>'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${['#735468','#596a85','#b7a179','#8e644b'][index]}"/><circle cx="${w/2}" cy="${h/2}" r="${Math.min(w,h)/4}" fill="#fff"/></svg>`));
+  await page.route(new RegExp('/products/'+productId+'(?:\\?|$)'),route=>route.request().method()!=='GET'||route.request().resourceType()==='document'?route.fallback():route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{...product,images:views,media:views.map((url,index)=>({id:'img-aspect-'+index,url,type:'IMAGE'}))}})}));
+  await page.goto(ownerPreview?'/studio/store/products/'+productId:'/p/fixture-product');
+  await dismissFixtureConsent(page);
+  const mainImage=page.locator(`img.media-intrinsic[alt="${title}"]`);
+  await expect(mainImage).toBeVisible({timeout:30000});
+  for(let index=0;index<shapes.length;index++){
+    await page.getByRole('button',{name:`View image ${index+1} of ${shapes.length}`,exact:true}).click();
+    await expect.poll(()=>mainImage.evaluate((el:HTMLImageElement)=>[el.naturalWidth,el.naturalHeight])).toEqual(shapes[index]);
+    const geometry=await mainImage.evaluate((el:HTMLImageElement)=>{
+      const r=el.getBoundingClientRect(),frame=el.closest('.media-frame')!.getBoundingClientRect(),style=getComputedStyle(el);
+      return {natural:el.naturalWidth/el.naturalHeight,ratio:r.width/r.height,height:r.height,width:r.width,maxHeight:parseFloat(style.maxHeight),fit:style.objectFit,transform:style.transform,contained:r.left>=frame.left-1&&r.right<=frame.right+1,frameWidth:frame.width,centerDelta:Math.abs((r.left+r.right-frame.left-frame.right)/2)};
+    });
+    expect(geometry.fit).toBe('contain');
+    expect(geometry.transform).toBe('none');
+    expect(geometry.contained).toBe(true);
+    if(width>=1024){
+      expect(Math.abs(geometry.ratio-geometry.natural)).toBeLessThan(.015);
+      expect(geometry.height).toBeLessThanOrEqual(height*.85+1);
+      expect(geometry.centerDelta).toBeLessThanOrEqual(2);
+      // The landscape control must not be reduced below native size where
+      // it already fits the width and the viewport height cap.
+      const expectedWidth=Math.min(shapes[index][0],geometry.frameWidth,height*.85*geometry.natural);
+      expect(Math.abs(geometry.width-expectedWidth)).toBeLessThanOrEqual(2);
+    }
+    await page.screenshot({path:info.outputPath(`main-media-${index+1}.png`)});
+  }
+  expect(commerceWrites).toEqual([]);
 });
