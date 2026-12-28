@@ -1,5 +1,5 @@
 import { formatMoney } from '@/utils/moneyFormatting';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { X, Heart, Trash2, Sparkles, AlertTriangle, AlertCircle } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -24,6 +24,7 @@ import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useBagging } from '@/hooks/useBagging';
 import { areBrandOrdersOff } from '@/lib/baggingAccess';
 import { BAG_IT_LABEL } from '@/constants/bagging';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { AruIcon } from '@/components/icons/AruIcon';
 
 const WishlistDrawer: React.FC = () => {
@@ -169,6 +170,11 @@ const WishlistDrawer: React.FC = () => {
   };
 
 
+  // Keep keyboard focus inside the open wishlist, close it on Escape and
+  // return focus to the heart that opened it.
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap({ active: isOpen && isAuthenticated, containerRef: panelRef, onEscape: () => handleClose(), preventFocusScroll: true });
+
   const handleClose = () => {
     dispatch(closeWishlistDrawer());
   };
@@ -226,6 +232,8 @@ const WishlistDrawer: React.FC = () => {
               animate="visible"
               exit="exit"
               className="fixed right-0 top-0 bottom-0 z-layer-drawer w-full max-w-md flex flex-col"
+              ref={panelRef}
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label="Wishlist"

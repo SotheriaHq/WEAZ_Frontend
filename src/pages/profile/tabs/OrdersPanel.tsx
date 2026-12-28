@@ -1927,7 +1927,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
 
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-gray-500 dark:text-gray-400">
                           <span className="font-mono">
-                            #ORD-{order.id.slice(0, 4).toUpperCase()}
+                            #{order.id.slice(0, 8).toUpperCase()}
                           </span>
                           <span>{formatDate(order.createdAt)}</span>
                           <span className={`rounded-md px-1.5 py-0.5 font-bold ${statusBadgeClass(normalizedStatus)}`}>

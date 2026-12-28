@@ -314,6 +314,18 @@ describe('single-design stage input', () => {
 });
 
 describe('reels stage', () => {
+  it('keeps keyboard focus on the stage when an arrow key leaves the focused photo', () => {
+    render(<DesktopRunwayFeed items={[a,b]}/>);
+    const stage = screen.getByRole('region',{name:'Scroll through designs'});
+    const photo = stage.querySelector<HTMLElement>('[data-runway-gallery="true"]')!;
+    photo.focus();
+    fireEvent.keyDown(photo,{key:'ArrowDown'});
+    expect(stage.querySelector('[data-active-design]')).toHaveAttribute('data-active-design','Buba');
+    expect(document.activeElement).toBe(stage);
+    fireEvent.keyDown(document.activeElement as HTMLElement,{key:'ArrowUp'});
+    expect(stage.querySelector('[data-active-design]')).toHaveAttribute('data-active-design','Adire');
+  });
+
   it('shows no position counter above the media', () => {
     render(<DesktopRunwayFeed items={[a,b]}/>);
     expect(screen.queryByText(/^\s*1\s*\/\s*2\s*$/)).not.toBeInTheDocument();

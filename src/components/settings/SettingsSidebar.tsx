@@ -26,6 +26,7 @@ interface SidebarItem {
   nonAdmin?: boolean;
   brandOnly?: boolean;
   endUserOnly?: boolean; // hidden for brand accounts (shopper-only settings)
+  unfinished?: boolean; // kept out of the menu until the page works
 }
 
 interface SidebarGroup {
@@ -118,6 +119,7 @@ const sidebarGroups: SidebarGroup[] = [
         path: '/settings?tab=upload-preferences',
         icon: '⬆️',
         description: 'Quality limits and data usage',
+        unfinished: true,
       },
       {
         key: 'billing',
@@ -126,6 +128,8 @@ const sidebarGroups: SidebarGroup[] = [
         icon: <AruIconGlyph def={bankPayoutIconDef} size={18} />,
         description: 'Wallet, payout account, and payout history',
         requiresStoreSetup: true,
+        // Only brands have a wallet here; a shopper would see a coming-soon page.
+        brandOnly: true,
       },
     ],
   },
@@ -265,6 +269,7 @@ export function getVisibleSettingsGroups({
       ...group,
       items: group.items.filter(
         (item) =>
+          !item.unfinished &&
           (!isAdmin || !item.nonAdmin) &&
           (!isBrandUser || !item.endUserOnly) &&
           (isBrandUser || !item.brandOnly) &&

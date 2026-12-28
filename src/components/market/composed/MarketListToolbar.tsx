@@ -51,7 +51,9 @@ export function MarketListToolbar({
       (root?.querySelector<HTMLElement>('[data-applied-filter]') ?? root)?.focus();
     });
   const applied = useMemo(() => describeAppliedMarketFilters(filters, facets), [facets, filters]);
-  const activeCount = countActiveMarketFilters(filters);
+  // A chosen sort counts as one choice, so the button never reads 0 while
+  // the list is sorted, and it shows as its own removable chip below.
+  const activeCount = countActiveMarketFilters(filters) + (sort ? 1 : 0);
   const sortOptions = useMemo(() => {
     const options = availableSorts.map((value) => ({ value, label: MARKET_SORT_LABELS[value] }));
     return defaultOrderLabel ? [{ value: '', label: defaultOrderLabel }, ...options] : options;
@@ -101,7 +103,7 @@ export function MarketListToolbar({
         </div>
       </div>
 
-      {applied.length > 0 || (onClearAll && sort) ? (
+      {applied.length > 0 || sort ? (
         <div className="flex flex-wrap items-center gap-2" aria-label="Applied filters" role="group">
           {applied.map((entry) => (
             <button
@@ -119,6 +121,22 @@ export function MarketListToolbar({
               <span aria-hidden="true">×</span>
             </button>
           ))}
+          {sort ? (
+            <button
+              data-applied-filter=""
+              data-applied-sort=""
+              type="button"
+              onClick={() => {
+                onSort(null);
+                refocus();
+              }}
+              aria-label={`Remove sort: ${MARKET_SORT_LABELS[sort]}`}
+              className="wiez-lg-surface wiez-lg-subtle wiez-lg-borderless wiez-lg-tone-brand-soft inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-xs font-bold"
+            >
+              <span className="break-words">Sort: {MARKET_SORT_LABELS[sort]}</span>
+              <span aria-hidden="true">×</span>
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {

@@ -1105,8 +1105,9 @@ function CatalogShopTabSession({
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          {/* Category Chips Scroll */}
-          <div className={`flex-1 transition-all duration-500 ease-[cubic-bezier(0.22,0.61,0.36,1)] ${chipsCollapsed ? 'max-h-0 opacity-0 overflow-hidden py-0' : 'max-h-[200px] opacity-100 py-1'}`}>
+          {/* Category Chips Scroll. min-w-0 lets the row scroll inside its own
+              space, so a long category list never pushes Sort off the screen. */}
+          <div className={`min-w-0 flex-1 transition-all duration-500 ease-[cubic-bezier(0.22,0.61,0.36,1)] ${chipsCollapsed ? 'max-h-0 opacity-0 overflow-hidden py-0' : 'max-h-[200px] opacity-100 py-1'}`}>
             <div className="flex gap-5 overflow-x-auto no-scrollbar items-center border-b border-gray-200/80 pb-0.5 dark:border-white/10">
               {displayCategories.map((cat) => {
                 const active = selectedCategory === cat.slug;
