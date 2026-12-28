@@ -969,7 +969,7 @@ for (const theme of ['light', 'dark'] as const) for (const item of headerCases) 
   });
 }
 
-for (const width of [320, 390, 711, 760, 853, 1024, 1280, 1440, 1920]) {
+for (const width of [320, 390, 520, 711, 760, 853, 1024, 1280, 1440, 1920]) {
   test(`Studio owner price and Bag It always share one row at ${width}px`, async ({page}, info) => {
     await page.setViewportSize({width,height:950});
     await page.emulateMedia({ reducedMotion: 'reduce' });
