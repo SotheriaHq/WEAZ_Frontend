@@ -16,6 +16,7 @@ import type {
   AdminOperationalAlertSummary,
 } from '@/types/admin';
 import { toast } from 'sonner';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type AlertFilters = {
   severity: string;
@@ -100,7 +101,7 @@ const formatTime = (value?: string | null) => {
   if (!value) return 'Not recorded';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Not recorded';
-  return date.toLocaleString();
+  return formatDisplayDateTime(date);
 };
 
 const redactForDisplay = (key: string, value: unknown): string => {

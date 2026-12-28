@@ -16,6 +16,7 @@ import {
   getPasswordPolicyErrorMessage,
 } from '@/lib/passwordPolicy';
 import PasswordInput from '@/components/forms/PasswordInput';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 const describeTrustedDevice = (deviceLabel: string | null, userAgent: string | null) => {
   const label = String(deviceLabel ?? '').trim();
@@ -61,11 +62,7 @@ const formatTrustedDeviceDate = (value: string) => {
     return value;
   }
 
-  const datePart = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+  const datePart = formatDisplayDate(date);
 
   const timePart = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',

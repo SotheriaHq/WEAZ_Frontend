@@ -5,6 +5,7 @@ import { adminDisputesApi } from '@/api/AdminApi';
 import type { AdminDispute } from '@/types/admin';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { toast } from 'sonner';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 interface CreateProps {
   open: boolean;
@@ -301,7 +302,7 @@ export const DisputeDetailModal: React.FC<DetailProps> = ({
           <div>
             <span className="text-gray-500 dark:text-gray-400">Created</span>
             <p className="text-gray-600 dark:text-gray-300">
-              {new Date(dispute.createdAt).toLocaleString()}
+              {formatDisplayDateTime(dispute.createdAt)}
             </p>
           </div>
           <div className="md:col-span-2">

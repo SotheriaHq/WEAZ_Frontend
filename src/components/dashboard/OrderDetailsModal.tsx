@@ -7,6 +7,7 @@ import ImageWithFallback from '@/components/ImageWithFallback';
 import { getSizingModeLabel } from '@/types/sizing';
 import { formatMeasurementLabel } from '@/utils/measurementLabels';
 import { BuyerContactMaskedNote } from '@/components/orders/BuyerContactMaskedNote';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 interface OrderDetailsModalProps {
   isOpen: boolean;
@@ -254,8 +255,8 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                         <h3 className="mt-1 text-lg font-bold">Brand action controls</h3>
                       </div>
                       <div className="text-right text-xs text-slate-500 dark:text-slate-500">
-                        <p>Placed {new Date(order.createdAt).toLocaleString()}</p>
-                        {order.updatedAt ? <p>Updated {new Date(order.updatedAt).toLocaleString()}</p> : null}
+                        <p>Placed {formatDisplayDateTime(order.createdAt)}</p>
+                        {order.updatedAt ? <p>Updated {formatDisplayDateTime(order.updatedAt)}</p> : null}
                       </div>
                     </div>
 

@@ -8,6 +8,7 @@ import { securityIdentityFromToken } from '@/auth/securityChallenge';
 import Button from '@/components/ui/Button';
 import TextField from '@/components/forms/TextField';
 import TextAreaField from '@/components/forms/TextAreaField';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const reviewerIdentity = () => securityIdentityFromToken(getStoredAccessToken(), value => atob(value));
 const actionClass = 'min-h-11 min-w-0 max-w-full whitespace-normal text-center [overflow-wrap:anywhere]';
@@ -39,7 +40,7 @@ function ReviewRequest({ request, actorId, session, onDone, onConflict }: { requ
   return <section className="space-y-4 py-6 break-words">
     <h2 className="text-lg font-semibold">{request.user.username} · {mfaRecoveryLabels[request.status]}</h2>
     <p className="break-all">Reference: {request.id} · Revision {request.revision}</p>
-    <p>{request.reason}</p><p>Expires: {new Date(request.expiresAt).toLocaleString()}</p>
+    <p>{request.reason}</p><p>Expires: {formatDisplayDateTime(request.expiresAt)}</p>
     <p>{request.reviews.filter(review => review.revision === request.revision && review.decision === 'APPROVE').length} of 2 approvals.</p>
     {request.userId === actorId ? <p>You cannot review your own recovery request.</p> : null}
     {reviewed ? <p>You already reviewed this revision. A different authorised administrator must provide the other approval.</p> : null}

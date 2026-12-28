@@ -12,6 +12,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import { buildDesignRoute } from '@/utils/catalogRoutes';
 import { queryClient } from '@/query/queryClient';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 interface DraftCollection {
   id: string;
@@ -181,7 +182,7 @@ const MyDraftsPage: React.FC = () => {
                     <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-500">
                       <span>{draft.itemCount ?? 0} items</span>
                       <span>•</span>
-                      <span>{new Date(draft.createdAt).toLocaleDateString()}</span>
+                      <span>{formatDisplayDate(draft.createdAt)}</span>
                     </div>
                   </div>
 

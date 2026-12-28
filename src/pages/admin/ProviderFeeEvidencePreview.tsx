@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiClient } from '@/api/httpClient';
 import { unwrapApiResponse } from '@/types/auth';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type Evidence = {
   reference: string;
@@ -69,7 +70,7 @@ export default function ProviderFeeEvidencePreview({ reference }: { reference: s
     ['Payment channel', evidence.provider.channel || 'Unavailable'],
     ['Existing attempt status', evidence.existingStatus || 'Unavailable'],
     ['Original checkout status', evidence.checkoutStatus || 'Unavailable'],
-    ['Original checkout expiry', Number.isFinite(Date.parse(evidence.checkoutExpiresAt)) ? new Date(evidence.checkoutExpiresAt).toLocaleString() : 'Unavailable'],
+    ['Original checkout expiry', Number.isFinite(Date.parse(evidence.checkoutExpiresAt)) ? formatDisplayDateTime(evidence.checkoutExpiresAt) : 'Unavailable'],
     ['Evidence outcome', evidence.evidenceOutcome || 'Unavailable'],
     ['Evidence reasons', Array.isArray(evidence.evidenceReasons) ? evidence.evidenceReasons.join(', ') || 'None' : 'Unavailable'],
     ['Amount and fee arithmetic', evidence.amountAndFeeArithmeticMatches ? 'Matches the original amount' : 'Unverified or does not match'],

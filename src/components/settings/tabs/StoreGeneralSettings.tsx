@@ -34,6 +34,7 @@ import { primeStoreSetupStatusCache } from '@/hooks/useStoreSetupStatus';
 import { sanitizeResponseTimeSla } from '@/utils/storePolicyConstraints';
 import PasswordInput from '@/components/forms/PasswordInput';
 import { buildStorefrontUrl, getAppBaseUrl } from '@/utils/publicUrlBuilder';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 const MAX_SPECIALIZATIONS = BRAND_SPECIALIZATION_LIMIT;
 const RESPONSE_TIME_OPTIONS = ['2h', 'same-day', '24h'] as const;
@@ -302,7 +303,7 @@ const StoreGeneralSettingsContent: React.FC = () => {
               </div>
               {nameChangeLocked && nextNameChangeAt && (
                 <p className="text-xs text-yellow-600 dark:text-yellow-400">
-                  Store name can be changed again on {nextNameChangeAt.toLocaleDateString()}.
+                  Store name can be changed again on {formatDisplayDate(nextNameChangeAt)}.
                 </p>
               )}
             </div>

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { unwrapApiResponse } from '@/types/auth';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type ModerationTab = 'queue' | 'reviews' | 'reports';
 type QueueModerationAction = 'approve' | 'reject';
@@ -323,7 +324,7 @@ const AdminModerationPage: React.FC = () => {
                       {item.type ?? 'Item'} — {item.name ?? item.id}
                     </div>
                     <div className="mt-1 text-xs text-gray-500">
-                      Submitted {item.createdAt ? new Date(item.createdAt).toLocaleString() : '—'}
+                      Submitted {item.createdAt ? formatDisplayDateTime(item.createdAt) : '—'}
                     </div>
                   </div>
                   {canReview ? (

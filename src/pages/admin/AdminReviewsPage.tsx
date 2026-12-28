@@ -13,6 +13,7 @@ import {
 import { unwrapApiResponse } from '@/types/auth';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { toast } from 'sonner';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'All statuses' },
@@ -67,7 +68,7 @@ const formatDate = (value?: string | null) => {
   if (!value) return '-';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleString();
+  return formatDisplayDateTime(date);
 };
 
 const formatNumber = (value: number) => new Intl.NumberFormat('en-NG').format(value);

@@ -24,6 +24,7 @@ import type { MeasurementPoint, MeasurementPointCategory } from '@/types/sizing'
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import useDebounce from '@/hooks/useDebounce';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 type TabKey =
   | 'taxonomy'
@@ -363,7 +364,7 @@ const CategorySuggestionQueue: React.FC<{
                     ? ` · Proposed by ${suggestion.proposedByUser.username}`
                     : ''}
                   {suggestion.createdAt
-                    ? ` · ${new Date(suggestion.createdAt).toLocaleDateString()}`
+                    ? ` · ${formatDisplayDate(suggestion.createdAt)}`
                     : ''}
                 </p>
                 {suggestion.description ? (

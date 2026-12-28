@@ -14,6 +14,7 @@ import marketApi, {
 import { useConfirm } from '@/components/ui/useConfirm';
 import { getApiSecurityIdentity, getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
 import type { RootState } from '@/store';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 const targetTypeLabel: Record<MarketSignalTargetType, string> = {
   PRODUCT: 'Product',
@@ -42,11 +43,7 @@ const formatDate = (value?: string | null) => {
   if (!value) return 'Recently hidden';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Recently hidden';
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+  return formatDisplayDate(date);
 };
 
 const getSuppressionLabel = (suppression: MarketSuppression) => {

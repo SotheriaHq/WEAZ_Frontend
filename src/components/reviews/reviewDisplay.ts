@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '@/utils/dateDisplay';
 import type { ReviewPromptDto, ReviewSatisfaction, ReviewTargetType } from '@/api/ReviewApi';
 
 export const REVIEW_TEXT_MAX_LENGTH = 5000;
@@ -50,7 +51,7 @@ export const formatReviewDate = (value?: string | null) => {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return formatDisplayDate(date);
 };
 
 export const formatEditWindow = (value?: string | null) => {

@@ -16,6 +16,7 @@ import reviewApi, {
 import Button from '@/components/ui/Button';
 import { mergeEditedReview, myReviewTargetName } from './myReviewPresentation';
 import { queryKeys } from '@/query/queryKeys';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const EMPTY_REVIEWS: ReviewDto[] = [];
 
@@ -35,7 +36,7 @@ const FILTER_OPTIONS: Array<{ value: ReviewFilter; label: string }> = [
 const editWindowLabel = (review: ReviewDto) => {
   if (review.canEdit) return 'Editable now';
   if (!review.editWindowExpiresAt) return 'Edit unavailable';
-  return `Edit window expired ${new Date(review.editWindowExpiresAt).toLocaleString()}`;
+  return `Edit window expired ${formatDisplayDateTime(review.editWindowExpiresAt)}`;
 };
 
 function MyReviewsForBuyer({ buyerId }: { buyerId: string }) {

@@ -42,6 +42,7 @@ import {
   sanitizePhoneInput,
 } from '@/utils/phoneNumber';
 import { useSmartBack } from '@/hooks/useSmartBack';
+import { formatDisplayDate, formatDisplayDateTime } from '@/utils/dateDisplay';
 
 export interface CustomOrderComposerPageProps {
   configurationIdOverride?: string | null;
@@ -1044,7 +1045,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
                 <div className="font-semibold">Review measurements before checkout</div>
                 <p className="mt-1">
                   {measurementsLastUpdatedAtMs
-                    ? `Your saved profile was last updated on ${new Date(measurementsLastUpdatedAtMs).toLocaleDateString()}. Review or refresh these values before placing the order if that is older than 14 days.`
+                    ? `Your saved profile was last updated on ${formatDisplayDate(measurementsLastUpdatedAtMs)}. Review or refresh these values before placing the order if that is older than 14 days.`
                     : 'There is no recent measurement-update timestamp on your profile yet. Review these values carefully before placing the order.'}
                 </p>
               </div>
@@ -1300,7 +1301,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
                     </>
                   ) : null}
                   <div className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-200">
-                    {preview.quoteStatus === 'MANUAL_QUOTE_REQUIRED' ? 'Manual quote is required. Brand/admin review must decide this request before payment can begin.' : `Price lock ends ${new Date(preview.priceLockExpiresAt || '').toLocaleString()}.`}
+                    {preview.quoteStatus === 'MANUAL_QUOTE_REQUIRED' ? 'Manual quote is required. Brand/admin review must decide this request before payment can begin.' : `Price lock ends ${formatDisplayDateTime(preview.priceLockExpiresAt || '')}.`}
                     {preview.noDirectMatch ? <div className="mt-2">No direct size label match was found. {preview.conversionGuidance ?? 'Nearest band guidance has been applied.'}</div> : null}
                   </div>
                   {preview.noDirectMatch ? (

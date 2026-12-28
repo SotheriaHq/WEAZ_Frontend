@@ -11,6 +11,7 @@ import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHea
 import TextField from '@/components/forms/TextField';
 import TextAreaField from '@/components/forms/TextAreaField';
 import Button from '@/components/ui/Button';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const identity = () => securityIdentityFromToken(getStoredAccessToken(), value => atob(value));
 function RecoveryContent() {
@@ -40,12 +41,12 @@ function RecoveryContent() {
       <SettingsSectionHeading>{flow.canContinueWithoutReview ? 'Continue account recovery' : mfaRecoveryLabels[flow.request.status]}</SettingsSectionHeading>
       <p>Reference: <span className="break-all">{flow.request.id}</span></p>
       <p>{mfaRecoveryApprovalSummary(flow.request)}</p>
-      <p>Request expiry: {new Date(flow.request.expiresAt).toLocaleString()}</p>
+      <p>Request expiry: {formatDisplayDateTime(flow.request.expiresAt)}</p>
       {flow.request.message ? <p>{flow.request.message}</p> : null}
       {flow.request.reviewChanged ? <p role="alert">An approval is no longer valid. Cancel this request and ask for a new review.</p> : null}
       {flow.expired ? <p role="status">This recovery request or approval has expired. Refresh to see the next step.</p> : null}
       {flow.canEnroll ? <>
-        <p>Approval expires: {flow.request.approvedUntil ? new Date(flow.request.approvedUntil).toLocaleString() : 'Check status again'}.</p>
+        <p>Approval expires: {flow.request.approvedUntil ? formatDisplayDateTime(flow.request.approvedUntil) : 'Check status again'}.</p>
         <p>Your old methods stay active until the replacement works. Completing recovery retires old methods, old recovery codes and other signed-in sessions.</p>
       </> : null}
       {flow.request.status === 'PENDING_REVIEW' && !flow.canContinueWithoutReview ? <p>No automatic approval is available. Check back after the support review.</p> : null}

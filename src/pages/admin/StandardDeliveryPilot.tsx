@@ -4,6 +4,7 @@ import { unwrapApiResponse } from '@/types/auth';
 import type { AdminUser, AdminBrand, AdminProduct } from '@/types/admin';
 import type { ProductDto, ProductVariant } from '@/api/ProductApi';
 import Button from '@/components/ui/Button';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const ROOT = '/admin/finance/standard-delivery-pilot';
 const uuid = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
@@ -157,7 +158,7 @@ function PilotWorkspace({initialPermit}:{initialPermit:PermitCapability|null}) {
     <div className="mt-3 space-y-3">
       <p className="text-sm">Review one existing sandbox shopper, seller and stocked variant for a two-hour pilot. Global settings remain unchanged. This does not authorize an additional charge.</p>
       {fallbackActive && <section className="space-y-2 rounded-xl bg-surface-container-low p-3" aria-label="Current active test pilot">
-        <p>The sole active pilot expires {new Date(fallbackActive.expiresAt).toLocaleString()}. {fallbackActive.reference ? 'Bound payment reference: '+fallbackActive.reference : 'Not yet bound to checkout.'}</p>
+        <p>The sole active pilot expires {formatDisplayDateTime(fallbackActive.expiresAt)}. {fallbackActive.reference ? 'Bound payment reference: '+fallbackActive.reference : 'Not yet bound to checkout.'}</p>
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={revokeApproved} disabled={busy} onChange={e=>setRevokeApproved(e.target.checked)} />I approve revoking this sole active pilot; it will not issue a refund or cancel an order.</label>
         <Button type="button" variant="secondary" disabled={busy||!revokeApproved} onClick={revoke}>Revoke active pilot</Button>
       </section>}
@@ -175,7 +176,7 @@ function PilotWorkspace({initialPermit}:{initialPermit:PermitCapability|null}) {
           {([['Shopper',preview.shopperLabel],['Seller',preview.sellerLabel],['Product',preview.productLabel],['Variant',preview.variantLabel],['Destination','Lagos, Nigeria'],['Duration','2 hours · Paystack TEST']] as const).map(([k,v])=><div key={k}><dt>{k}</dt><dd className="font-semibold break-words">{v}</dd></div>)}
         </dl>
         {active ? <>
-          <p role="status">Pilot active until {new Date(active.expiresAt).toLocaleString()}. {active.reference ? 'One checkout already bound: '+active.reference : 'No checkout bound.'}</p>
+          <p role="status">Pilot active until {formatDisplayDateTime(active.expiresAt)}. {active.reference ? 'One checkout already bound: '+active.reference : 'No checkout bound.'}</p>
           <label className="flex gap-2 text-sm"><input type="checkbox" checked={revokeApproved} disabled={busy} onChange={e=>setRevokeApproved(e.target.checked)} />I approve revoking this exact pilot; it will not issue a refund or cancel an order.</label>
           <Button type="button" variant="secondary" disabled={busy||!revokeApproved} onClick={revoke}>Revoke exact pilot</Button>
         </> : (fallbackActive||preview.anotherPilotActive) ? <p role="alert">Another pilot is active. No new pilot can be issued.</p> : <>

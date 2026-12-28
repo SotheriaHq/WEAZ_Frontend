@@ -13,6 +13,7 @@ import { queryClient } from '@/query/queryClient';
 import { useBrandPatchState } from '@/context/BrandPatchContext';
 import { publicBrandIdentity } from '@/utils/publicBrandIdentity';
 import { patchToastMessage } from '@/lib/patchPresentation';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 type ViewMode = 'grid' | 'list' | 'compact';
 
@@ -210,7 +211,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           {brand.patchedAt && (
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="h-3 w-3 text-calm" />
-              <span>Patched {new Date(brand.patchedAt).toLocaleDateString()}</span>
+              <span>Patched {formatDisplayDate(brand.patchedAt)}</span>
             </span>
           )}
         </div>
@@ -275,7 +276,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           {brand.patchedAt && (
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="h-3 w-3 text-calm" />
-              Patched {new Date(brand.patchedAt).toLocaleDateString()}
+              Patched {formatDisplayDate(brand.patchedAt)}
             </span>
           )}
         </div>

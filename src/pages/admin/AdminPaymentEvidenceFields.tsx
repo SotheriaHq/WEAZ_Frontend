@@ -1,3 +1,4 @@
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 import type { ReactNode } from 'react';
 
 const fields: Record<string, string> = {
@@ -33,7 +34,7 @@ function formatValue(key: string, value: unknown, currency: string): ReactNode {
   }
   if (Array.isArray(value) && key === 'reasons') return value.filter(item => typeof item === 'string' && /^[A-Z0-9_]{1,80}$/.test(item)).join(', ').replaceAll('_', ' ');
   if (typeof value !== 'string' || value.length > 180 || /https?:\/\//i.test(value)) return null;
-  if (key.endsWith('At') && Number.isFinite(Date.parse(value))) return new Date(value).toLocaleString();
+  if (key.endsWith('At') && Number.isFinite(Date.parse(value))) return formatDisplayDateTime(value);
   if (/^[A-Z_]+$/.test(value)) return value.replaceAll('_', ' ');
   return value;
 }

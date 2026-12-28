@@ -1,11 +1,12 @@
 import React from 'react';
 import type { CustomOrderTimelineEvent } from '@/api/CustomOrderApi';
 import { humanizeCustomOrderToken } from './customOrderFormatting';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const formatDateTime = (value?: string | null) => {
   if (!value) return '—';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '—' : formatDisplayDateTime(date);
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

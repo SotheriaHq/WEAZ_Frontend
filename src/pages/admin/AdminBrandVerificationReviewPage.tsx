@@ -30,6 +30,7 @@ import {
   verificationInfoItemLabel,
   verificationInfoItemMessage,
 } from '@/types/verification';
+import { formatDisplayDate, formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const REQUEST_FIELD_OPTIONS = [
   { value: 'cacNumber', label: 'CAC number' },
@@ -84,13 +85,13 @@ const formatBytes = (size?: number | null) => {
 const formatDateTime = (value?: string | null) => {
   if (!value) return NOT_PROVIDED;
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? NOT_PROVIDED : parsed.toLocaleString();
+  return Number.isNaN(parsed.getTime()) ? NOT_PROVIDED : formatDisplayDateTime(parsed);
 };
 
 const formatDate = (value?: string | null) => {
   if (!value) return NOT_PROVIDED;
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? NOT_PROVIDED : parsed.toLocaleDateString();
+  return Number.isNaN(parsed.getTime()) ? NOT_PROVIDED : formatDisplayDate(parsed);
 };
 
 const humanizeEnum = (value?: unknown) => {
@@ -1232,7 +1233,7 @@ function VerificationReview({ id }: { id: string }) {
                 >
                   <p className="text-sm text-gray-700 dark:text-gray-300">{note.text}</p>
                   <p className="mt-2 text-xs text-gray-500">
-                    {new Date(note.createdAt).toLocaleString()}
+                    {formatDisplayDateTime(note.createdAt)}
                   </p>
                 </article>
               ))}

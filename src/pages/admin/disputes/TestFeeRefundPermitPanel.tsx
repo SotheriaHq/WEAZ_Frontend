@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getApiSessionScope } from '@/api/httpClient';
 import { testFeeRefundPermitApi, type TestFeeRefundPermitPreview, type TestFeeRefundPermitIssued } from '@/api/TestFeeRefundPermitApi';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const referencePattern = /^[A-Za-z0-9_-]{1,120}$/;
@@ -114,7 +115,7 @@ export default function TestFeeRefundPermitPanel(binding: Binding) {
         <dt>Permit lifetime</dt><dd>10 minutes · one use</dd>
       </dl>
       <p>{preview.description}</p>
-      {issued ? <p role="status">Permit issued for this TEST reference. Expires {new Date(issued.expiresAt).toLocaleString()}. No refund submitted. Only the independent claim owner may proceed through the normal dispute flow.</p>
+      {issued ? <p role="status">Permit issued for this TEST reference. Expires {formatDisplayDateTime(issued.expiresAt)}. No refund submitted. Only the independent claim owner may proceed through the normal dispute flow.</p>
         : preview.activePermit ? <p role="status">An admission permit is already active. No new permit or refund will be created here.</p>
         : <>
           <label className="block">Reason for this exact sandbox test

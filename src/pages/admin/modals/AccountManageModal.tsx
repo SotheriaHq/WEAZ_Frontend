@@ -22,6 +22,7 @@ import {
   type AdminPermissionCode,
 } from '@/constants/adminPermissions';
 import { toast } from 'sonner';
+import { formatDisplayDate, formatDisplayDateTime } from '@/utils/dateDisplay';
 
 
 interface Props {
@@ -235,7 +236,7 @@ const formatMoney = (amount: number, currency: string) => {
 };
 
 const formatDate = (value?: string | null) =>
-  value ? new Date(value).toLocaleDateString() : '—';
+  value ? formatDisplayDate(value) : '—';
 
 const humanize = (value: string) =>
   value.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
@@ -732,7 +733,7 @@ const AccountManageModal: React.FC<Props> = ({
               <div className="rounded-xl border border-gray-200/80 bg-white/70 px-3 py-2 dark:border-white/10 dark:bg-black/20">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Created</p>
                 <p className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
-                  {detail?.createdAt ? new Date(detail.createdAt).toLocaleString() : detailLoading ? 'Loading…' : '—'}
+                  {detail?.createdAt ? formatDisplayDateTime(detail.createdAt) : detailLoading ? 'Loading…' : '—'}
                 </p>
               </div>
             </div>
@@ -743,13 +744,13 @@ const AccountManageModal: React.FC<Props> = ({
                 {detail?.adminSuspendedReason && (
                   <p>
                     <span className="font-semibold">Suspended:</span> {detail.adminSuspendedReason}
-                    {detail.adminSuspendedAt ? ` · ${new Date(detail.adminSuspendedAt).toLocaleString()}` : ''}
+                    {detail.adminSuspendedAt ? ` · ${formatDisplayDateTime(detail.adminSuspendedAt)}` : ''}
                   </p>
                 )}
                 {detail?.deactivatedReason && (
                   <p>
                     <span className="font-semibold">Deactivated:</span> {detail.deactivatedReason}
-                    {detail.deactivatedAt ? ` · ${new Date(detail.deactivatedAt).toLocaleString()}` : ''}
+                    {detail.deactivatedAt ? ` · ${formatDisplayDateTime(detail.deactivatedAt)}` : ''}
                   </p>
                 )}
               </div>

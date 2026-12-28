@@ -12,6 +12,7 @@ import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { unwrapApiResponse } from '@/types/auth';
 import { toast } from 'sonner';
 import useDebounce from '@/hooks/useDebounce';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 type ContentTab = 'products' | 'designs' | 'collections' | 'review';
 
@@ -608,7 +609,7 @@ const AdminContentManagementPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 text-xs text-gray-500 dark:text-gray-400">
-                          {new Date(design.createdAt).toLocaleDateString()}
+                          {formatDisplayDate(design.createdAt)}
                         </td>
                         {canModerateCollections && (
                           <td className="px-4 py-3.5">

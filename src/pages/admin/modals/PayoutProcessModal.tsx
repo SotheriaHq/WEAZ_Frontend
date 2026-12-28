@@ -10,6 +10,7 @@ import type { AdminPayout, AdminPayoutDetail } from '@/types/admin';
 import { toast } from 'sonner';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { unwrapApiResponse } from '@/types/auth';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 interface Props {
   payout: AdminPayout | null;
@@ -55,7 +56,7 @@ function formatDateTime(value?: string | null) {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString();
+  return formatDisplayDateTime(date);
 }
 
 const PayoutProcessModal: React.FC<Props> = ({

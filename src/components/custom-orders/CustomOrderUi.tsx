@@ -3,6 +3,7 @@ import type { CustomOrderProgressStage } from '@/api/CustomOrderApi';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import Tabs from '@/components/Tabs';
 import { humanizeCustomOrderToken } from './customOrderFormatting';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const stageLabelMap: Record<CustomOrderProgressStage, string> = {
   ORDER_PLACED: '🧾 Order Placed',
@@ -71,7 +72,7 @@ const formatPrimitiveValue = (value: unknown) => {
 
     const parsedDate = new Date(trimmed);
     if (!Number.isNaN(parsedDate.getTime()) && /[-/:TZ]/.test(trimmed)) {
-      return parsedDate.toLocaleString();
+      return formatDisplayDateTime(parsedDate);
     }
 
     if (/^[A-Z0-9_]+$/.test(trimmed) && trimmed.includes('_')) {
@@ -160,7 +161,7 @@ export const formatDateTime = (value?: string | null) => {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString();
+  return formatDisplayDateTime(date);
 };
 
 export const getRelativeDeadlineText = (value?: string | null) => {

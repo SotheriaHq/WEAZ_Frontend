@@ -6,6 +6,7 @@ import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { unwrapApiResponse } from '@/types/auth';
 import { adminReviewDetailPath } from '@/lib/adminReviewRoutes';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import { formatDisplayDate, formatDisplayDateTime } from '@/utils/dateDisplay';
 
 
 const humanAction = (action: string): string => {
@@ -143,7 +144,7 @@ const relativeTime = (dateStr: string) => {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   if (days < 7) return `${days}d ago`;
-  return new Date(dateStr).toLocaleDateString();
+  return formatDisplayDate(dateStr);
 };
 
 
@@ -330,7 +331,7 @@ const AdminAuditPage: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-4 mt-3 pt-3 border-t border-gray-100/60 dark:border-white/5 text-[11px] text-gray-400 dark:text-gray-500">
                       <span>
                         <span className="font-semibold text-gray-500 dark:text-gray-400">Date:</span>{' '}
-                        {new Date(log.createdAt).toLocaleString()}
+                        {formatDisplayDateTime(log.createdAt)}
                       </span>
                       {log.ipAddress && (
                         <span>

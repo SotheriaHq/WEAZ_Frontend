@@ -16,6 +16,7 @@ import { adminEmailChangeApi } from '@/api/AdminApi';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useAuth } from '@/context/AuthContext';
 import PasswordInput from '@/components/forms/PasswordInput';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 type EmailSettings = {
   scenarios: Record<string, boolean>;
@@ -64,11 +65,7 @@ const formatDateTime = (value: string) => {
     return value;
   }
 
-  const datePart = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+  const datePart = formatDisplayDate(date);
 
   const timePart = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',

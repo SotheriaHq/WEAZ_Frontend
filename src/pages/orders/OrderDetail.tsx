@@ -18,6 +18,7 @@ import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { queryClient } from '@/query/queryClient';
 import { describeRefund } from '@/lib/refundPresentation';
 import { useSmartBack } from '@/hooks/useSmartBack';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const formatCurrency = (amount: number, currency: string) =>
   new Intl.NumberFormat('en-NG', {
@@ -29,7 +30,7 @@ const formatDateTime = (value?: string | null) => {
   if (!value) return null;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
-  return parsed.toLocaleString();
+  return formatDisplayDateTime(parsed);
 };
 
 const getStatusBadgeClasses = (status: string) => {

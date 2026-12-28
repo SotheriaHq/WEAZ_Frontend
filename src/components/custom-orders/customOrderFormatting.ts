@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '@/utils/dateDisplay';
 export const formatMeasurementLabel = (rawKey: string) =>
   String(rawKey ?? '')
     .trim()
@@ -159,5 +160,5 @@ export const customOrderOverdueNote = (
   if (!promisedProductionAt || !productionOpenStatuses.has(String(status ?? ''))) return null;
   const deadline = new Date(promisedProductionAt);
   if (Number.isNaN(deadline.getTime()) || deadline.getTime() >= now.getTime()) return null;
-  return `Overdue since ${deadline.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  return `Overdue since ${formatDisplayDate(deadline)}`;
 };

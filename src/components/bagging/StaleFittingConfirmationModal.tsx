@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import type { BagStatus } from '@/api/StoreApi';
 import { formatMeasurementLabel } from '@/utils/measurementLabels';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 type BagProductInput = {
   id: string;
@@ -71,13 +72,13 @@ export default function StaleFittingConfirmationModal({
                 <div className="flex items-center justify-between gap-4">
                   <dt>Last updated</dt>
                   <dd className="font-semibold text-theme">
-                    {measurementUpdatedAt ? new Date(measurementUpdatedAt).toLocaleDateString() : 'Unknown'}
+                    {measurementUpdatedAt ? formatDisplayDate(measurementUpdatedAt) : 'Unknown'}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-4">
                   <dt>Review due</dt>
                   <dd className="font-semibold text-theme">
-                    {staleAt ? new Date(staleAt).toLocaleDateString() : 'Now'}
+                    {staleAt ? formatDisplayDate(staleAt) : 'Now'}
                   </dd>
                 </div>
               </dl>

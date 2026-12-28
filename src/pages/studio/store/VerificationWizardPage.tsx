@@ -56,6 +56,7 @@ import {
   PHONE_INVALID_MESSAGE,
   PHONE_REQUIRED_MESSAGE,
 } from '@/utils/phoneNumber';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const DOCUMENT_UPLOADS = [
   { key: 'ownerPhotoKey', label: 'Owner Selfie / Photo', documentType: 'OWNER_PHOTO', hint: 'Frontal clear portrait of store owner or director.' },
@@ -1398,7 +1399,7 @@ function VerificationWizardContent() {
                             <p className="font-bold">✅ Verification letter digitally signed</p>
                             <p className="mt-0.5 text-[11px] text-emerald-800 dark:text-emerald-300">
                               {lastSignedAt
-                                ? `Signed on ${new Date(lastSignedAt).toLocaleString()}`
+                                ? `Signed on ${formatDisplayDateTime(lastSignedAt)}`
                                 : 'Signature captured for submission attempt.'}
                             </p>
                           </div>

@@ -6,6 +6,7 @@ import { getApiSecurityIdentity } from '@/api/httpClient';
 import Modal from '@/components/ui/Modal';
 import { SettingsSectionHeading } from './SettingsSectionHeading';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const action = 'rounded-xl bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary shadow-sm disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
 const deviceName = (device: SecurityDevice) => device.key === 'unidentified'
@@ -41,7 +42,7 @@ function DeviceCard({ device, authority }: { device: SecurityDevice; authority: 
   const history = sessions.data?.items.filter(session => !session.isActive) ?? [];
   return <div className="min-w-0 space-y-3 break-words py-4">
     <h3 className="text-base font-semibold">{deviceName(device)}</h3>
-    <p className="text-sm text-gray-500 dark:text-gray-400">{device.isCurrentDevice ? 'This installation · ' : ''}{device.activeSessionCount} active · {device.sessionCount} recent sessions · Last active {new Date(device.lastUsedAt).toLocaleString()}</p>
+    <p className="text-sm text-gray-500 dark:text-gray-400">{device.isCurrentDevice ? 'This installation · ' : ''}{device.activeSessionCount} active · {device.sessionCount} recent sessions · Last active {formatDisplayDateTime(device.lastUsedAt)}</p>
     <div className="flex flex-wrap gap-3">
       <button type="button" className={action} aria-haspopup="dialog" aria-expanded={open} onClick={() => {
         if (getApiSecurityIdentity() === authority.identity) { setCursor(null); setOpen(true); }
@@ -62,7 +63,7 @@ function DeviceCard({ device, authority }: { device: SecurityDevice; authority: 
             {active.length ? active.map(session => <div key={session.id} className="space-y-2 py-2">
               <p className="font-semibold">{session.context}{session.isCurrentSession ? ' · Current session' : ''}</p>
               <p className="text-sm">Active{session.isCurrentSource ? ' · Source for this Studio session' : ''}{session.ipAddressMasked ? ' · Network ' + session.ipAddressMasked : ''}</p>
-              <p className="text-sm">Signed in {new Date(session.createdAt).toLocaleString()} · Last active {new Date(session.lastUsedAt ?? session.createdAt).toLocaleString()}</p>
+              <p className="text-sm">Signed in {formatDisplayDateTime(session.createdAt)} · Last active {formatDisplayDateTime(session.lastUsedAt ?? session.createdAt)}</p>
               {!session.isCurrentSession && !session.isCurrentSource ? <button type="button" className={action} disabled={revoke.isPending} onClick={() => confirm(session.id)}>Sign out session</button> : null}
             </div>) : <p>No active sessions on this page.</p>}
           </section>
@@ -71,7 +72,7 @@ function DeviceCard({ device, authority }: { device: SecurityDevice; authority: 
             {history.length ? history.map(session => <div key={session.id} className="space-y-2 py-2">
               <p className="font-semibold">{session.context}</p>
               <p className="text-sm">{session.endedReason === 'SECURITY_UPGRADE' ? 'Ended during security upgrade' : 'Signed out or expired'}{session.ipAddressMasked ? ' · Network ' + session.ipAddressMasked : ''}</p>
-              <p className="text-sm">Signed in {new Date(session.createdAt).toLocaleString()} · Last active {new Date(session.lastUsedAt ?? session.createdAt).toLocaleString()}</p>
+              <p className="text-sm">Signed in {formatDisplayDateTime(session.createdAt)} · Last active {formatDisplayDateTime(session.lastUsedAt ?? session.createdAt)}</p>
             </div>) : <p>No recent sign-in history on this page.</p>}
           </section>
         </> : null}

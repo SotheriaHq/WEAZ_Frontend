@@ -5,6 +5,7 @@ import type { ReviewDto, ReviewPromptDto, ReviewSatisfaction, SubmitReviewPayloa
 import SatisfactionSelector from './SatisfactionSelector';
 import StarRatingInput from './StarRatingInput';
 import { promptTitle, REVIEW_TEXT_MAX_LENGTH, targetLabel } from './reviewDisplay';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type ReviewFormModalProps = {
   open: boolean;
@@ -128,7 +129,7 @@ export default function ReviewFormModal({
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500 dark:text-gray-400">
           <span>{reviewText.length}/{REVIEW_TEXT_MAX_LENGTH}</span>
           {mode === 'edit' && review?.editWindowExpiresAt ? (
-            <span>Edit window expires {new Date(review.editWindowExpiresAt).toLocaleString()}</span>
+            <span>Edit window expires {formatDisplayDateTime(review.editWindowExpiresAt)}</span>
           ) : null}
         </div>
 

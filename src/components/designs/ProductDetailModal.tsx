@@ -28,6 +28,7 @@ import {
 } from '@/components/media/contentDisplayPresets';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { BAG_IT_LABEL } from '@/constants/bagging';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 export interface ProductDetailData {
   id: string;
@@ -289,8 +290,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     const maxDate = new Date(today);
     minDate.setDate(today.getDate() + minDays);
     maxDate.setDate(today.getDate() + maxDays);
-    const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
-    return `${minDate.toLocaleDateString('en-US', options)} - ${maxDate.toLocaleDateString('en-US', options)}`;
+    return `${formatDisplayDate(minDate, { year: false })} - ${formatDisplayDate(maxDate, { year: false })}`;
   };
 
   return (

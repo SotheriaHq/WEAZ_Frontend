@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {apiClient} from '@/api/httpClient';
 import {unwrapApiResponse} from '@/types/auth';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type Check={id:string;applicantId:string;state:string;capacity:string;reason?:string;unattributedReceipt?:string;createdAt:string;verifiedAt?:string;expiresAt?:string;
   firstName?:string;lastName?:string;personalBank?:string;submittedFirst?:string;submittedLast?:string;verifiedFirst?:string;verifiedLast?:string};
@@ -20,8 +21,8 @@ export default function IdentityReviewHistory({brandId}:{brandId:string}) {
       <p>First name: {row.firstName||'Unavailable'} · Last name: {row.lastName||'Unavailable'} · Linked personal account: {row.personalBank||'Unavailable'}</p>
       <p>{[['First name',row.firstName],['Last name',row.lastName],['Linked personal account',row.personalBank]]
         .filter(([,state])=>state!=='VERIFIED').map(([label])=>label+' outstanding').join(', ') || 'All mandatory personal checks verified'}</p>
-      <p>Requested {new Date(row.createdAt).toLocaleString()}{row.verifiedAt && ' · Verified '+new Date(row.verifiedAt).toLocaleString()}
-        {row.expiresAt && ' · Expires '+new Date(row.expiresAt).toLocaleString()}</p>
+      <p>Requested {formatDisplayDateTime(row.createdAt)}{row.verifiedAt && ' · Verified '+formatDisplayDateTime(row.verifiedAt)}
+        {row.expiresAt && ' · Expires '+formatDisplayDateTime(row.expiresAt)}</p>
       {row.unattributedReceipt && <p>Customer event awaiting reconciliation: {row.unattributedReceipt.replaceAll('_',' ')}</p>}
       {row.reason&&<p>{row.reason.replaceAll('_',' ')}</p>}
       {['FAILED','REVIEW','VERIFIED'].includes(row.state)&&<button type="button" onClick={async()=>{

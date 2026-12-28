@@ -3,11 +3,12 @@ import type {
   CustomOrderDelayEligibility,
   CustomOrderDispute,
 } from '@/api/CustomOrderApi';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const formatDateTime = (value?: string | null) => {
   if (!value) return null;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? null : formatDisplayDateTime(date);
 };
 
 const unavailableCopy = (

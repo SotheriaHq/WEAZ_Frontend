@@ -70,6 +70,7 @@ import { useCachedResource } from '@/hooks/useCachedResource';
 import { queryClient } from '@/query/queryClient';
 import { useRealtime } from '@/realtime/RealtimeProvider';
 import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
+import { formatDisplayDate, formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const STANDARD_STATUS_OPTIONS = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED', 'COMPLETED'] as const;
 const CUSTOM_STATUS_OPTIONS = ['ALL', 'PENDING', 'UP_NEXT', 'ACTIVE', 'IN_DELIVERY', 'HELD', 'CANCELLED', 'COMPLETED', 'ISSUES'] as const;
@@ -128,18 +129,14 @@ const formatCurrency = (amount: number, currency: string): string =>
 const formatDate = (iso: string): string => {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return '';
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: '2-digit',
-    year: 'numeric',
-  }).format(parsed);
+  return formatDisplayDate(parsed);
 };
 
 const formatDateTimeValue = (value?: string | null): string => {
   if (!value) return 'Recorded';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return 'Recorded';
-  return parsed.toLocaleString();
+  return formatDisplayDateTime(parsed);
 };
 
 const textValue = (value: unknown, fallback = 'Not provided'): string => {

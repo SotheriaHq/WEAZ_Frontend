@@ -41,6 +41,7 @@ import Button from '@/components/ui/Button';
 import { planNotice } from '@/lib/subscriptionPlanNotice';
 import { PlanNoticeBanner } from '@/components/custom-orders/PlanNoticeBanner';
 import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const money =(amount: number) =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(
@@ -49,8 +50,7 @@ const money =(amount: number) =>
 
 const date = (value?: string | null) =>
   value
-    ? new Date(value).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' }) +
-      ' WAT'
+    ? formatDisplayDateTime(value, { timeZone: 'Africa/Lagos' }) + ' WAT'
     : 'Not scheduled';
 
 export default function SubscriptionBillingSettings() {

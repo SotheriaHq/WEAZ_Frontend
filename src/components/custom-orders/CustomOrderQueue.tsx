@@ -27,6 +27,7 @@ import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { queryClient } from '@/query/queryClient';
 
 import { useQueueTick } from './useQueueTick';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 export { useQueueTick } from './useQueueTick';
 
 export function queueRemainingMs(queue: QueuePresenter, monotonicNow: number) {
@@ -105,9 +106,7 @@ export function QueueFacts({ queue, orderStatus }: { queue?: QueuePresenter | nu
             <div>
               Cancellation deadline:{' '}
               <time dateTime={queue.queueExpiresAt}>
-                {new Date(queue.queueExpiresAt).toLocaleString('en-NG', {
-                  timeZone: 'Africa/Lagos',
-                })}{' '}
+                {formatDisplayDateTime(queue.queueExpiresAt, { timeZone: 'Africa/Lagos' })}{' '}
                 WAT
               </time>
             </div>

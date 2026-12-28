@@ -8,6 +8,7 @@ import type { NormalizedNotification } from '@/utils/notificationAdapter';
 import { resolveBagNotificationLinks, isAdminVerificationVisitNotification, notificationActionLabel } from '@/utils/notificationRouting';
 import { trackOnce, createTelemetryEvent } from '@/utils/notificationTelemetry';
 import './NotificationItem.css';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 function isRouteyPreview(preview?: string | null): boolean {
   if (!preview) return false;
@@ -24,7 +25,7 @@ function timeAgo(dateString: string): string {
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
   if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
   
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return formatDisplayDate(date, { year: false });
 }
 
 export interface NotificationItemProps {

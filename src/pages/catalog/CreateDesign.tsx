@@ -117,6 +117,7 @@ import { addClientDiagnostic } from '@/utils/clientDiagnostics';
 import { TourOverlay, type TourStep } from '@/components/ui/TourOverlay';
 import { useOneTimeTour } from '@/hooks/useOneTimeTour';
 import { useSmartBack } from "@/hooks/useSmartBack";
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 
 
@@ -2062,7 +2063,7 @@ const CreateDesignInner: React.FC = () => {
                     <p className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300">
                       Title and description can only be updated once every 30 days.
                       {nextTitleEditDate
-                        ? ` Next edit available on ${nextTitleEditDate.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}.`
+                        ? ` Next edit available on ${formatDisplayDate(nextTitleEditDate)}.`
                         : ""}
                     </p>
                   )}

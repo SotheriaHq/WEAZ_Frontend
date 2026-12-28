@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { resolveParticipantDisplayName } from '@/utils/participantDisplayName';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type ContextType = 'CUSTOM_ORDER' | 'STANDARD_ORDER' | 'INQUIRY';
 type ActorSurface = 'BUYER' | 'BRAND' | 'ADMIN';
@@ -29,7 +30,7 @@ interface PendingAttachment {
 
 const formatTimestamp = (value: string) => {
   try {
-    return new Date(value).toLocaleString();
+    return formatDisplayDateTime(value);
   } catch {
     return value;
   }

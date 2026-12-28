@@ -18,6 +18,7 @@ import { heldFundsIconDef } from '@/components/icons/definitions/held-funds';
 import { frozenFundsIconDef } from '@/components/icons/definitions/frozen-funds';
 import { customMadeIconDef } from '@/components/icons/definitions/custom-made';
 import { formatCustomOrderCode } from '@/components/custom-orders/customOrderFormatting';
+import { formatDisplayDate, formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const STATUS_THEME: Record<string, string> = {
   PENDING_APPROVAL: 'bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200',
@@ -838,7 +839,7 @@ const FinancePage: React.FC = () => {
                     <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
                       <div>{String(hold.releaseCondition || 'MANUAL').replaceAll('_', ' ')}</div>
                       <div className="mt-1 text-xs">
-                        {hold.nextReleaseAt ? `Next: ${new Date(hold.nextReleaseAt).toLocaleString()}` : 'Awaiting completion milestone'}
+                        {hold.nextReleaseAt ? `Next: ${formatDisplayDateTime(hold.nextReleaseAt)}` : 'Awaiting completion milestone'}
                       </div>
                     </td>
                     <td className="px-3 py-2 sm:px-4">
@@ -961,7 +962,7 @@ const FinancePage: React.FC = () => {
                         {transaction.counterparty || 'Buyer'}
                       </td>
                       <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
-                        {new Date(transaction.createdAt).toLocaleString()}
+                        {formatDisplayDateTime(transaction.createdAt)}
                       </td>
                       <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-gray-900 dark:text-white">
                         {formatCurrency(
@@ -1029,7 +1030,7 @@ const FinancePage: React.FC = () => {
                       {payout.reference || `#${String(payout.id).slice(0, 8)}`}
                     </td>
                     <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
-                      {new Date(payout.createdAt).toLocaleDateString()}
+                      {formatDisplayDate(payout.createdAt)}
                     </td>
                     <td className="px-3 py-2 sm:px-4 font-bold tabular-nums text-gray-900 dark:text-white">
                       {formatCurrency(Number(payout.amount || 0))}
@@ -1089,7 +1090,7 @@ const FinancePage: React.FC = () => {
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     {selectedHeldFund.counterparty || 'Buyer'}
                     {selectedHeldFund.nextReleaseAt
-                      ? ` • Next release ${new Date(selectedHeldFund.nextReleaseAt).toLocaleString()}`
+                      ? ` • Next release ${formatDisplayDateTime(selectedHeldFund.nextReleaseAt)}`
                       : ' • Waiting for milestone completion'}
                   </p>
                 </div>
@@ -1171,9 +1172,9 @@ const FinancePage: React.FC = () => {
                           </div>
                           <div className="text-xs text-gray-500 dark:text-gray-400">
                             {item?.releasedAt
-                              ? `Released ${new Date(item.releasedAt).toLocaleString()}`
+                              ? `Released ${formatDisplayDateTime(item.releasedAt)}`
                               : item?.eligibleAt
-                                ? `Eligible ${new Date(item.eligibleAt).toLocaleString()}`
+                                ? `Eligible ${formatDisplayDateTime(item.eligibleAt)}`
                                 : 'Awaiting milestone'}
                           </div>
                         </div>
@@ -1228,7 +1229,7 @@ const FinancePage: React.FC = () => {
                   </h3>
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     {selectedTransaction.counterparty || 'Buyer'} •{' '}
-                    {new Date(selectedTransaction.createdAt).toLocaleString()}
+                    {formatDisplayDateTime(selectedTransaction.createdAt)}
                   </p>
                 </div>
 
