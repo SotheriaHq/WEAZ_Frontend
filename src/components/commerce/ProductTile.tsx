@@ -95,17 +95,24 @@ export interface ProductTilePriceProps {
   compareAt?: string | null;
   className?: string;
   children?: React.ReactNode;
+  /** Prefer whole thousands groups when a compact listing needs to wrap. */
+  groupedWrap?: boolean;
 }
 
-function ProductTilePrice({ price, compareAt, className = '', children }: ProductTilePriceProps) {
+function ProductTilePrice({ price, compareAt, className = '', children, groupedWrap = false }: ProductTilePriceProps) {
+  const amount = (value: string) => groupedWrap
+    ? value.split(/(?<=,)(?=\d{3}(?:[,.]|$))/).map((part, index) => (
+      <React.Fragment key={index}>{index > 0 && <wbr />}{part}</React.Fragment>
+    ))
+    : value;
   return (
     <div className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 ${className}`}>
       <span className="min-w-0 [overflow-wrap:anywhere] text-sm font-black tracking-tight aru-price-current sm:text-base">
-        {price}
+        {amount(price)}
       </span>
       {compareAt ? (
         <span className="min-w-0 [overflow-wrap:anywhere] text-[11px] font-medium aru-price-former sm:text-xs">
-          {compareAt}
+          {amount(compareAt)}
         </span>
       ) : null}
       {children}
@@ -186,9 +193,9 @@ export function BagItButton({
       <span ref={bagMotion.ref} className={`wiez-bag-it-chip aru-motion-wrap${mutedOrdersOff ? " relative top-2" : ""}`} aria-hidden="true">
         <AruIcon name="bag-it" size={compact ? 13 : 16} active={live} theme="light" />
       </span>
-      <span className={`break-words${mutedOrdersOff ? " relative top-2" : ""}`}>{busy ? 'Bagging…' : label}</span>
+      <span data-bag-it-label className={`break-words${mutedOrdersOff ? " relative top-2" : ""}`}>{busy ? 'Bagging…' : label}</span>
       {live ? (
-        <span aria-hidden="true" className="font-bold">
+        <span data-bag-it-arrow aria-hidden="true" className="font-bold">
           ›
         </span>
       ) : null}

@@ -509,6 +509,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                       handleBodyClick(n);
                     }}
                     onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         handleMarkRead(n.id);

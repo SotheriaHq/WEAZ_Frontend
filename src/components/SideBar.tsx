@@ -1,3 +1,4 @@
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { isOwnProfilePath } from '@/lib/navigation';
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -40,6 +41,7 @@ const formatBadge = (count: number) => (count > 99 ? '99+' : String(count));
 
 interface SidebarProps {
   overlayOnly?: boolean;
+  settingsOverlay?: boolean;
 }
 
 const SidebarLink: React.FC<SidebarLinkProps> = ({
@@ -134,7 +136,7 @@ const SidebarLink: React.FC<SidebarLinkProps> = ({
   );
 };
 
-export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false, settingsOverlay = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch<AppDispatch>();
@@ -160,6 +162,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
   const notificationsUnread = useSelector(
     (state: RootState) => state.notifications.unreadCount,
   );
+
+  const settingsPanelRef = React.useRef<HTMLDivElement>(null);
+  useFocusTrap({ active: settingsOverlay && isSidebarOpen, containerRef: settingsPanelRef, onEscape: () => dispatch(closeSidebar()), preventFocusScroll: true });
 
   if (overlayOnly && !isSidebarOpen) {
     return null;
@@ -362,6 +367,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
 
       {/* OVERLAY SIDEBAR (Always rendered but translated when closed) */}
       <div
+        ref={settingsPanelRef}
+        role={settingsOverlay ? "dialog" : undefined}
+        aria-modal={settingsOverlay && isSidebarOpen ? true : undefined}
+        aria-label={settingsOverlay ? "Main navigation" : undefined}
         className={`fixed left-0 top-0 h-full z-layer-sidebar shadow-xl w-[240px] wiez-chrome-surface rounded-r-lg flex flex-col overflow-hidden transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,0.61,0.36,1)] ${
           isSidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-full opacity-0 pointer-events-none'
         }`}
@@ -369,7 +378,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false }) => {
         <div className="h-16 shrink-0 px-4 sm:px-5 flex items-center justify-start">
           <button
             onClick={() => dispatch(toggleSidebar())}
-            aria-label="Toggle sidebar"
+            aria-label={settingsOverlay ? "Close sidebar" : "Toggle sidebar"}
             className="inline-flex h-9 w-9 items-center justify-center mr-1 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 transition-colors"
           >
             <AruIconGlyph def={menuIconDef} size={20} active={isSidebarOpen} />

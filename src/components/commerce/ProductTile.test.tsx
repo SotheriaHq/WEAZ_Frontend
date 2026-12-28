@@ -137,6 +137,16 @@ describe('listing price roles', () => {
     expect(screen.getByText('Save 20%')).not.toHaveClass('aru-price-current', 'aru-price-former');
   });
 
+  it('keeps grouped owner amounts intact while allowing thousands separator line breaks', () => {
+    const { container } = render(<ProductTile.Price groupedWrap price="₦987,654,321.25" compareAt="₦1,234,567,890.25" />);
+    const current=container.querySelector('.aru-price-current');
+    const former=container.querySelector('.aru-price-former');
+    expect(current?.textContent).toBe('₦987,654,321.25');
+    expect(former?.textContent).toBe('₦1,234,567,890.25');
+    expect(current?.querySelectorAll('wbr')).toHaveLength(2);
+    expect(former?.querySelectorAll('wbr')).toHaveLength(3);
+  });
+
   it('styles shopper Clips prices below the media in system ink', () => {
     render(<ContentTile title="Ada Eze" priceLabel="₦50,000" />);
     expect(screen.getByText('₦50,000')).toHaveClass('aru-price-current', 'font-bold');

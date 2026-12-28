@@ -26,6 +26,8 @@ import {
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import Button from '@/components/ui/Button';
+import { useScrollRestore } from '@/components/ScrollRestoreProvider';
+import { getApiSessionScope } from '@/api/httpClient';
 
 const NOTIFICATIONS_PAGE_SIZE = 30;
 
@@ -38,6 +40,10 @@ const NotificationsPage: React.FC = () => {
   );
   const currentUser = useSelector((s: RootState) => s.user.profile);
   const isAuthenticated = useSelector((s: RootState) => s.user.isAuthenticated);
+  // The location key is the exact history entry; the actor/session qualifier
+  // prevents a return anchor from being reused after account switching.
+  const entityReturnKey = `notifications-entity:${getApiSessionScope()}:${currentUser?.id ?? ''}:${location.key}`;
+  const { saveScrollPosition } = useScrollRestore(entityReturnKey, undefined, true);
   const isAdminConsoleUser =
     currentUser?.role === 'SuperAdmin' || currentUser?.role === 'Admin';
 
@@ -113,12 +119,20 @@ const NotificationsPage: React.FC = () => {
   );
 
   const handleOpenEntity = useCallback(
-    (to: string) => {
+    (to: string, _label: string, opener?: HTMLButtonElement) => {
+      if (opener?.id) {
+        saveScrollPosition(entityReturnKey, window.scrollY, undefined, undefined, {
+          elementId: opener.id,
+          viewportTop: opener.getBoundingClientRect().top,
+          route: location.pathname + location.search + location.hash,
+          restoreFocus: true,
+        });
+      }
       navigate(to, {
         state: { returnTo: '/notifications', returnLabel: '👈 Back to notifications' },
       });
     },
-    [navigate],
+    [entityReturnKey, location.hash, location.pathname, location.search, navigate, saveScrollPosition],
   );
 
   const handleMarkRead = useCallback(

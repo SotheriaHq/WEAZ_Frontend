@@ -54,9 +54,9 @@ async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, st
       let items=naturalFixture?[product,secondProduct,thirdProduct,...extraProducts]:storeCounts?[product,secondProduct,...extraProducts]:[product,...extraProducts];
       if(searchFixture&&query==='ow'){await new Promise(resolve=>setTimeout(resolve,500));return ok({catalogScope,items:[scopedProduct({...product,id:'stale-search-fixture',name:'Owner stale response'})],total:1,hasNextPage:false,nextCursor:null});}
       if(footerFixture) items=[
-        {...product,name:'Lagos Teal Woven Tailored Set',price:1000,effectivePrice:1000},
-        {...product,id:'footer-long-price',name:'Navy Silver Ceremony Kaftan Product Lifecycle Fixture',thumbnail:landscapeCover,images:[{url:landscapeCover}],price:987654321.25,effectivePrice:987654321.25,...(visitor ? {brand:{...product.brand,acceptsOrders:false}} : {})},
-        {...product,id:'footer-sale',name:'Indigo Ivory Jacquard Midi Fixture',thumbnail:squareCover,images:[{url:squareCover}],price:123456789.25,salePrice:87654321.25,effectivePrice:87654321.25,isOnSale:true},
+        {...product,name:'Lagos Teal Woven Tailored Set',price:visitor?1000:95000,effectivePrice:visitor?1000:95000,...(!visitor?{totalStock:123456}:{})},
+        {...product,id:'footer-long-price',name:'Navy Silver Ceremony Kaftan Product Lifecycle Fixture',thumbnail:landscapeCover,images:[{url:landscapeCover}],price:987654321.25,effectivePrice:987654321.25,...(!visitor?{totalStock:2,isLowStock:true}:{}),...(visitor ? {brand:{...product.brand,acceptsOrders:false}} : {})},
+        {...product,id:'footer-sale',name:'Indigo Ivory Jacquard Midi Fixture',thumbnail:squareCover,images:[{url:squareCover}],price:123456789.25,salePrice:87654321.25,effectivePrice:87654321.25,isOnSale:true,...(!visitor?{publicationStatus:'DRAFT',isActive:false,totalStock:0}:{})},
       ];
       if(category) items=items.filter(item=>item.categorySlug===category);
       if(query) items=items.filter(item=>item.name.toLowerCase().includes(query));
@@ -969,8 +969,8 @@ for (const theme of ['light', 'dark'] as const) for (const item of headerCases) 
   });
 }
 
-for (const width of [320, 390, 760, 1024, 1280, 1440, 1920]) {
-  test(`Studio product footers use their card width instead of price length at ${width}px`, async ({page}, info) => {
+for (const width of [320, 390, 711, 760, 853, 1024, 1280, 1440, 1920]) {
+  test(`Studio owner price and Bag It always share one row at ${width}px`, async ({page}, info) => {
     await page.setViewportSize({width,height:950});
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await installOwnerMocks(page,false,false,true,false,'light',false,false,false,'active');
@@ -978,6 +978,10 @@ for (const width of [320, 390, 760, 1024, 1280, 1440, 1920]) {
     await dismissConsent(page);
     const footers=page.locator('[data-product-tile-footer]');
     await expect(footers).toHaveCount(3,{timeout:30000});
+    const draftReminder=page.getByRole('heading',{name:'Continue your draft?',exact:true});
+    await expect(draftReminder).toBeVisible();
+    await page.getByRole('button',{name:'Later',exact:true}).click();
+    await expect(draftReminder).toHaveCount(0);
     if(width===1280){
       // Reproduce the reported tiled-browser card width on the real Studio grid.
       for(let attempt=0;attempt<4;attempt++){
@@ -994,25 +998,38 @@ for (const width of [320, 390, 760, 1024, 1280, 1440, 1920]) {
       const action=footer.querySelector('[data-product-tile-footer-actions]')!;
       const button=action.querySelector('button')!;
       const f=footer.getBoundingClientRect(), p=price.getBoundingClientRect(), a=action.getBoundingClientRect(), b=button.getBoundingClientRect();
-      const body=footer.closest('[data-studio-product-body]')!, title=body.querySelector('h3')!, meta=body.querySelector('[data-studio-product-meta]')!;
-      const status=meta.querySelector('div > span:last-child')!, label=[...button.querySelectorAll('span')].find(el=>el.textContent==='Bag It')!;
-      const rects=(el:Element)=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length};
-      return {width:f.width, breakpoint:12.5*parseFloat(getComputedStyle(document.documentElement).fontSize), stacked:a.top>=p.bottom-1, inside:b.right<=f.right+1&&b.left>=f.left-1&&p.right<=f.right+1,
-        gap:a.top-p.bottom, maxOverflow:Math.max(price.scrollWidth-price.clientWidth,action.scrollWidth-action.clientWidth,button.scrollWidth-button.clientWidth,meta.scrollWidth-meta.clientWidth), text:price.textContent,
-        leftGap:b.left-f.left, titleGap:meta.getBoundingClientRect().top-title.getBoundingClientRect().bottom, metaGap:f.top-meta.getBoundingClientRect().bottom, labelLines:rects(label), statusLines:rects(status), buttonHeight:b.height};
+      const body=footer.closest('[data-studio-product-body]')!, title=body.querySelector('h3')!, meta=body.querySelector('[data-studio-product-meta]')!, edit=body.querySelector('[data-studio-product-edit]')!;
+      const status=meta.querySelector('div > span:last-child')!, stock=meta.querySelector(':scope > span')!, label=button.querySelector('[data-bag-it-label]')!, icon=button.querySelector('svg')!;
+      const rects=(el:Element)=>{const range=document.createRange();range.selectNodeContents(el);return [...range.getClientRects()]};
+      const labelVisible=getComputedStyle(label).display!=='none';
+      const e=edit.getBoundingClientRect(),m=meta.getBoundingClientRect(),priceLabel=price.querySelector('.aru-price-current')!;
+      return {width:f.width, compactThreshold:11*parseFloat(getComputedStyle(document.documentElement).fontSize), sameRow:Math.abs((a.top+a.bottom)-(p.top+p.bottom))<2&&p.right<=b.left+1, inside:b.right<=f.right+1&&b.left>=f.left-1&&p.right<=f.right+1,
+        maxOverflow:Math.max(price.scrollWidth-price.clientWidth,action.scrollWidth-action.clientWidth,button.scrollWidth-button.clientWidth,meta.scrollWidth-meta.clientWidth), text:price.textContent,
+        titleGap:m.top-title.getBoundingClientRect().bottom, metaGap:f.top-m.bottom, labelVisible, labelLines:rects(label).length, statusLines:rects(status).length,
+        iconWidth:icon.getBoundingClientRect().width, buttonHeight:b.height, buttonWidth:b.width, priceWidth:p.width, priceFont:Number.parseFloat(getComputedStyle(priceLabel).fontSize),
+        priceLines:new Set(rects(priceLabel).filter(r=>r.width>0).map(r=>Math.round(r.top))).size,
+        editAbove:e.bottom<=f.top+1&&e.left>=m.right-1&&e.top<m.bottom, stockVisible:rects(stock).every(r=>r.left>=m.left-1&&r.right<=m.right+1),metaText:meta.textContent};
     }));
+    console.log('Studio owner price/action geometry',width,JSON.stringify(geometry));
     expect(geometry.every(card=>Math.abs(card.width-geometry[0].width)<2)).toBe(true);
-    expect(geometry.every(card=>card.stacked===(card.width<card.breakpoint))).toBe(true);
-    if(width===1280) expect(geometry.every(card=>!card.stacked)).toBe(true);
-    expect(geometry.every(card=>card.inside && card.maxOverflow<=1)).toBe(true);
-    if(geometry[0].stacked) expect(geometry.every(card=>card.gap>=-1&&card.gap<=5&&Math.abs(card.leftGap)<=1)).toBe(true);
-    expect(geometry.every(card=>card.labelLines===1&&card.statusLines===1&&card.buttonHeight>=29)).toBe(true);
-    expect(geometry.every(card=>card.titleGap>=-1&&card.titleGap<=7&&card.metaGap>=-1&&card.metaGap<=6)).toBe(true);
-    console.log('Studio compact footer geometry',width,JSON.stringify(geometry));
+    expect(geometry.every(card=>card.sameRow&&card.inside&&card.maxOverflow<=1)).toBe(true);
+    expect(geometry.every(card=>card.labelVisible===(card.width>card.compactThreshold)&&card.labelLines===(card.labelVisible?1:0)&&card.statusLines===1&&card.buttonHeight>=35&&card.buttonWidth>=35&&card.iconWidth>=12&&card.priceFont>=14)).toBe(true);
+    expect(geometry.every(card=>card.priceWidth>card.buttonWidth&&card.editAbove&&card.stockVisible)).toBe(true);
+    expect(geometry.every(card=>card.titleGap>=-1&&card.titleGap<=12&&card.metaGap>=-1&&card.metaGap<=12)).toBe(true);
+    expect(geometry.some(card=>card.metaText?.includes('123456 in stock'))).toBe(true);
+    expect(geometry.some(card=>card.metaText?.includes('2 in stock'))).toBe(true);
+    expect(geometry.some(card=>card.metaText?.includes('Draft')&&card.metaText?.includes('Out of stock'))).toBe(true);
+    expect(geometry.some(card=>card.text?.includes('95,000')&&card.priceLines===1)).toBe(true);
     expect(geometry.some(card=>card.text?.includes('987,654,321.25'))).toBe(true);
     expect(geometry.some(card=>card.text?.includes('123,456,789.25')&&card.text?.includes('87,654,321.25'))).toBe(true);
+    const firstCard=footers.first().locator('xpath=ancestor::article[1]');
+    const edit=firstCard.getByRole('button',{name:'Edit product',exact:true});
+    const bag=firstCard.getByRole('button',{name:'Bag It',exact:true});
+    await edit.focus();await expect(edit).toBeFocused();
+    await page.keyboard.press('Tab');await expect(bag).toBeFocused();
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath('studio-product-footer.png'),fullPage:true});
+    await firstCard.locator('xpath=..').screenshot({path:info.outputPath('studio-product-grid.png')});
   });
 }
 
@@ -1023,12 +1040,17 @@ test('Studio compact disabled Bag It controls keep the same footer geometry',asy
   await dismissConsent(page);
   const footers=page.locator('[data-product-tile-footer]');
   await expect(footers).toHaveCount(3,{timeout:30000});
+  const draftReminder=page.getByRole('heading',{name:'Continue your draft?',exact:true});
+  await expect(draftReminder).toBeVisible();
+  await page.getByRole('button',{name:'Later',exact:true}).click();
+  await expect(draftReminder).toHaveCount(0);
   for(const footer of await footers.all()){
     await expect(footer.getByRole('button',{name:'Bag It'})).toBeDisabled();
     expect(await footer.evaluate(el=>{
       const price=el.querySelector('[data-product-tile-footer-price]')!.getBoundingClientRect();
       const actions=el.querySelector('[data-product-tile-footer-actions]')!;
-      return actions.getBoundingClientRect().top>=price.bottom-1&&actions.scrollWidth<=actions.clientWidth+1;
+      const a=actions.getBoundingClientRect();
+      return Math.abs((a.top+a.bottom)-(price.top+price.bottom))<2&&price.right<=a.left+1&&actions.scrollWidth<=actions.clientWidth+1;
     })).toBe(true);
   }
 });
