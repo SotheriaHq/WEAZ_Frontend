@@ -165,6 +165,54 @@ export const plainCustomOrderValue = (value: unknown): unknown => {
   return value;
 };
 
+
+/** Brand activity uses concise queue/stage titles and excludes redundant transport metadata. */
+const brandQueueActivityLabels: Record<string, string> = {
+  QUEUE_PLACED: 'Paid and in the queue',
+  QUEUE_UP_NEXT: 'Next in line',
+  QUEUE_ACTIVE: 'Brand can start production',
+  QUEUE_RETAINED: 'Queue position retained',
+  QUEUE_CANCELLED: 'Order cancelled',
+  ORDER_REFUND_REQUESTED: 'Refund started',
+  ORDER_PARTIAL_REFUND_REQUESTED: 'Partial refund started',
+  QUEUE_REFUND_NEEDS_ATTENTION: 'ARU is checking this refund',
+  QUEUE_REFUND_PROCESSED: 'Refund sent',
+};
+
+export const customOrderBrandActivityLabel = (eventType: string, payload?: Record<string, unknown> | null): string => {
+  if (eventType === 'QUEUE_UPDATED') {
+    const kind = typeof payload?.kind === 'string' ? payload.kind : '';
+    return brandQueueActivityLabels[kind] ?? 'Queue updated';
+  }
+  if (eventType === 'PROGRESS_STAGE_CHANGED' && typeof payload?.stage === 'string' && payload.stage.trim()) {
+    return humanizeCustomOrderToken(payload.stage);
+  }
+  return customOrderPlainLabel(eventType);
+};
+
+const timelineInternalKeys = new Set([
+  'id', 'orderId', 'brandId', 'buyerId', 'userId', 'configurationId',
+  'configurationVersionId', 'checkoutIntentId', 'chartVersionId', 'sourceId',
+  'payoutId', 'fileId', 'mediaId', 'threadId', 'messageId', 'actorId',
+]);
+const timelineUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Presentation only: preserve meaningful details and recorded zero, omit duplicate labels and missing values. */
+export const customOrderBrandActivityDetails = (
+  eventType: string,
+  payload?: Record<string, unknown> | null,
+): Record<string, unknown> => {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(payload ?? {})) {
+    if (timelineInternalKeys.has(key) || value === null || value === undefined) continue;
+    if (typeof value === 'string' && (!value.trim() || timelineUuid.test(value.trim()))) continue;
+    if (eventType === 'QUEUE_UPDATED' && (key === 'kind' || key === 'sequence')) continue;
+    if (eventType === 'PROGRESS_STAGE_CHANGED' && key === 'stage' && typeof value === 'string') continue;
+    result[key] = plainCustomOrderValue(value);
+  }
+  return result;
+};
+
 const productionOpenStatuses = new Set(['ACCEPTED', 'IN_PRODUCTION']);
 
 /**
