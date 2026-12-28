@@ -99,4 +99,16 @@ describe('brand timeline wording (ORDER-06)', () => {
     expect(customOrderBrandActivityLabel('PROGRESS_STAGE_CHANGED', { stage: 'DESIGN_MODE' })).toBe('Design Mode');
     expect(customOrderBrandActivityDetails('PROGRESS_STAGE_CHANGED', { stage: 'DESIGN_MODE', note: 'Sewing underway' })).toEqual({ note: 'Sewing underway' });
   });
+
+  it('uses plain extension and exception-review activity while preserving meaningful details', () => {
+    const extension = { sequence: 2, targetType: 'PRODUCTION', requestedExtraDays: 3, reason: 'Fixture delay', respondByAt: '2026-12-29T12:00:00Z' };
+    expect(customOrderBrandActivityDetails('EXTENSION_REQUESTED', extension)).toEqual({
+      targetType: 'Production', requestedExtraDays: 3, reason: 'Fixture delay', respondByAt: '2026-12-29T12:00:00Z',
+    });
+    expect(extension.sequence).toBe(2);
+    const exception = { kind: 'EXCEPTION_REVIEW_REQUEST', status: 'NEW', requestedQuoteTotal: null, reason: 'Fixture review' };
+    expect(customOrderBrandActivityLabel('ADMIN_ESCALATED', exception)).toBe('Exception review requested');
+    expect(customOrderBrandActivityDetails('ADMIN_ESCALATED', exception)).toEqual({ status: 'NEW', reason: 'Fixture review' });
+    expect(customOrderBrandActivityDetails('OTHER_EVENT', { sequence: 0 })).toEqual({ sequence: 0 });
+  });
 });
