@@ -24,6 +24,17 @@ deploy lands during a run the report says so, and the run should be repeated.
 Other options: `--line=PRIV-04`, `--flow=guest-layout`, `--show` to watch,
 `list` to see every flow, `signout brand` to forget a sign-in.
 
+## Replay a bug
+
+Every bug a live demo finds gets a replay named after it in `flows/replays.mjs`.
+It goes back to the place where the bug showed and says whether it is still
+there. Run it once the fix is live:
+
+```
+node scripts/live-sit/run.mjs --line=D2-01       # one bug
+node scripts/live-sit/run.mjs --bugs             # all of them
+```
+
 ## Test records
 
 `--writes` also makes a private draft product, design and collection, edits,

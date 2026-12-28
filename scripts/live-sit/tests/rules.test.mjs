@@ -7,6 +7,7 @@ import { FORBIDDEN_WRITES, assertSitUrl, createPermits, decide } from '../guard.
 import { NAME_PREFIX, UnknownOutcomeError, createLedger, outcomeOf } from '../ledger.mjs';
 import { redact } from '../redact.mjs';
 import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
+import { pastQuarters } from '../flows/replays.mjs';
 import { FLOWS, lineResults, selectFlows } from '../run.mjs';
 
 const API = 'https://api.weaz.me';
@@ -120,6 +121,17 @@ test('writing flows stay out unless asked for, and share one lock', () => {
   assert.deepEqual(selectFlows({ line: 'priv-05' }).map((flow) => flow.id), ['shopper-order-privacy', 'brand-order-staff-ids']);
 });
 
+test('every bug replay can be run alone by its bug number', () => {
+  const replays = FLOWS.filter((flow) => flow.bug);
+  assert.ok(replays.length >= 15 && replays.every((flow) => !flow.writes && flow.id.startsWith(`replay-${flow.bug.toLowerCase()}`)));
+  assert.deepEqual(selectFlows({ line: 'd2-01' }).map((flow) => flow.id), ['replay-d2-01']);
+  assert.equal(selectFlows({ line: 'LC-04' }).length, 3);
+  assert.deepEqual(selectFlows({ bugs: true }), replays);
+  const now = new Date('2026-12-28T00:00:00Z');
+  assert.deepEqual(pastQuarters('Expected: Q1 2025', now), ['Q1 2025']);
+  assert.deepEqual(pastQuarters('Expected: Q4 2026 or Q1 2027', now), []);
+});
+
 test('the words the flows look for are still in the app', () => {
   const words = {
     'components/orders/BuyerContactMaskedNote.tsx': 'Full email and phone shown once you dispatch the order',
@@ -129,6 +141,12 @@ test('the words the flows look for are still in the app', () => {
     'pages/orders/OrderDetail.tsx': 'Reviews are temporarily unavailable',
     'pages/admin/AdminCustomOrdersPage.tsx': 'Open disputes {entry.currentOpenDisputes',
     'features/orders/customOrderLifecyclePresentation.ts': "label: 'Issue under review'",
+    'components/market/composed/MarketListToolbar.tsx': 'Sort &amp; filter',
+    'components/market/composed/MarketFilterSheet.tsx': 'Show results',
+    'components/auth/AuthRequiredPrompt.tsx': "title: 'Sign in to view your bag'",
+    'constants/bagging.ts': "MY_BAG_LABEL = 'My Bag'",
+    'components/catalog/CatalogStoreSearchInput.tsx': 'data-testid="catalog-store-typeahead"',
+    'components/catalog/CatalogShopTab.tsx': "'Price: Low to High'",
     'components/seo/SeoHead.tsx': "'/account/reviews': `My Reviews | ${PRODUCT_NAME}`",
   };
   for (const [file, text] of Object.entries(words)) assert.ok(readFileSync(new URL(`../../../src/${file}`, import.meta.url), 'utf8').includes(text), `${file}: ${text}`);
