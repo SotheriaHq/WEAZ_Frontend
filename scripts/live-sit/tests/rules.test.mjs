@@ -176,6 +176,7 @@ test('replays start by themselves on a new build, a few at a time, and name the 
     live = 'b3';
     assert.equal(await call({ run: async () => ({ build: 'b3', buildChangedDuringRun: true, flows: [] }) }), 'changed');
     assert.equal(await call({ run: async (batch) => ({ build: 'b3', flows: batch.map((flow) => ({ id: flow.id, state: 'BLOCKED', reason: 'Fewer requests (429).', checks: [] })) }) }), 'replayed');
+    assert.match(said.join(), /\(429\)/);
     assert.equal(await call(), 'replayed'); // Neither try above counted.
     live = 'b4'; assert.equal(await call({ follow: () => 'moved' }), 'moved');
     assert.equal(await call({ readBuild: async () => { throw new Error('offline'); } }), 'unknown');

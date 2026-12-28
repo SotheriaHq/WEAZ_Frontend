@@ -78,6 +78,8 @@ export async function replayNewBuild({ home, roles, flows, run, readBuild = live
   if (report.build !== build || report.buildChangedDuringRun) { say('BLOCKED new-build  the site changed during the replays. They run again next time.'); return 'changed'; }
   for (const flow of batch) {
     const result = report.flows.find((item) => item.id === flow.id);
+    // Too many requests says nothing about the bug. It stays due, and the queue can see why.
+    if (/\(429\)/.test(result?.reason ?? '')) say(`BLOCKED ${flow.bug}  ${result.reason}`);
     if (!result || /\(429\)/.test(result.reason ?? '')) continue;
     const now = outcome(result); const before = past(flow)?.judged ?? null;
     const row = { bug: flow.bug, line: flow.closes ?? null, role: flow.role, title: flow.title, build, at: new Date().toISOString(), verdict: verdict(before, now), judged: now === 'BLOCKED' ? before : now, why: now === 'PASS' ? '' : redact(reasonOf(result)) };
