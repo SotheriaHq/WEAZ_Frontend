@@ -36,7 +36,7 @@ export interface NotificationItemProps {
   onDelete?: (id: string) => void;
   fullPage?: boolean;
   isAdminConsoleUser?: boolean;
-  onOpenEntity?: (to: string, label: string) => void;
+  onOpenEntity?: (to: string, label: string, opener?: HTMLButtonElement) => void;
 }
 
 export const NotificationItem = React.memo<NotificationItemProps>(
@@ -104,15 +104,17 @@ export const NotificationItem = React.memo<NotificationItemProps>(
     const entityLinks = resolveBagNotificationLinks(notification);
 
     const handleEntityClick = useCallback(
-      (event: React.MouseEvent, link: { to: string; label: string }) => {
+      (event: React.MouseEvent<HTMLButtonElement>, link: { to: string; label: string }) => {
         event.stopPropagation();
         handleMarkRead();
-        onOpenEntity?.(link.to, link.label);
+        onOpenEntity?.(link.to, link.label, event.currentTarget);
       },
       [handleMarkRead, onOpenEntity],
     );
 
     const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+      // Nested entity/action buttons have their own keyboard activation.
+      if (e.target !== e.currentTarget) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         handleMarkRead();
@@ -211,6 +213,7 @@ export const NotificationItem = React.memo<NotificationItemProps>(
                   onClick={(event) => handleEntityClick(event, entityLinks.content!)}
                   aria-label={`Open ${entityLinks.content.label}`}
                   data-testid="notification-entity-content"
+                  id={fullPage ? `notification-entity-${encodeURIComponent(id)}-content` : undefined}
                 >
                   {entityLinks.content.label}
                 </button>
@@ -227,6 +230,7 @@ export const NotificationItem = React.memo<NotificationItemProps>(
                   onClick={(event) => handleEntityClick(event, entityLinks.brand!)}
                   aria-label={`Open ${entityLinks.brand.label}'s catalogue`}
                   data-testid="notification-entity-brand"
+                  id={fullPage ? `notification-entity-${encodeURIComponent(id)}-brand` : undefined}
                 >
                   {entityLinks.brand.label}
                 </button>
@@ -268,6 +272,7 @@ export const NotificationItem = React.memo<NotificationItemProps>(
     return (
       prevProps.notification.id === nextProps.notification.id &&
       prevProps.notification.isRead === nextProps.notification.isRead &&
+      prevProps.onOpenEntity === nextProps.onOpenEntity &&
       Boolean(prevProps.onDelete) === Boolean(nextProps.onDelete) && prevProps.fullPage === nextProps.fullPage && prevProps.isAdminConsoleUser === nextProps.isAdminConsoleUser
     );
   }

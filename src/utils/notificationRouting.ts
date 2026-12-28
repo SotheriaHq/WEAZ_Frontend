@@ -68,7 +68,7 @@ export function resolveBagNotificationLinks(
         content,
         brand:
             brandId && brandName
-                ? { to: `/profile/${encodeURIComponent(brandId)}`, label: brandName }
+                ? { to: `/profile/${encodeURIComponent(brandId)}?tab=Store`, label: brandName }
                 : null,
     };
 }

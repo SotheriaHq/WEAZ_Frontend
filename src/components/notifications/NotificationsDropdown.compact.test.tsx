@@ -110,6 +110,37 @@ describe('global dropdown notification previews', () => {
     expect(screen.getAllByText(body,{exact:true})).toHaveLength(1);
   });
 
+  it('lets the read bag catalogue link own its activation instead of the parent bag row', () => {
+    scope.role = 'User';
+    scope.type = 'REGULAR';
+    scope.item = { id: 'bag-read', type: 'BAG_ITEM_ADDED', message: 'Your fixture garment was bagged.',
+      isRead: true, payload: { productId: 'product-1', productName: 'Fixture garment', brandId: 'brand-1', brandName: 'Fixture Brand' } };
+    mount();
+    const link = screen.getByRole('button', { name: "Open Fixture Brand's catalogue" });
+    fireEvent.keyDown(link, { key: 'Enter' });
+    expect(screen.getByTestId('current-path')).not.toHaveTextContent('/bag');
+    fireEvent.click(link);
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/profile/brand-1?tab=Store');
+  });
+
+  it('keeps full-page entity activation independent of the row and exposes a stable exact opener', () => {
+    const props = { onAvatarClick: vi.fn(), onUsernameClick: vi.fn(), onBodyClick: vi.fn(), onMarkRead: vi.fn(), onOpenEntity: vi.fn(), fullPage: true };
+    const notification = normalizeNotification({ id: 'read-entity', type: 'BAG_ITEM_ADDED',
+      message: 'Your fixture garment was bagged.', isRead: true,
+      payload: { productId: 'product-1', productName: 'Fixture garment', brandId: 'brand-1', brandName: 'Fixture Brand' } });
+    render(<NotificationItem {...props} notification={notification} />);
+    const link = screen.getByRole('button', { name: "Open Fixture Brand's catalogue" });
+    fireEvent.keyDown(link, { key: 'Enter' });
+    fireEvent.keyDown(link, { key: ' ' });
+    expect(props.onBodyClick).not.toHaveBeenCalled();
+    expect(props.onMarkRead).not.toHaveBeenCalled();
+    expect(link).toHaveAttribute('id', 'notification-entity-read-entity-brand');
+    fireEvent.click(link);
+    expect(props.onOpenEntity).toHaveBeenCalledWith('/profile/brand-1?tab=Store', 'Fixture Brand', link);
+    expect(props.onMarkRead).not.toHaveBeenCalled();
+    expect(props.onBodyClick).not.toHaveBeenCalled();
+  });
+
   it('fits a narrow screen with gutters and retains View all', () => {
     vi.stubGlobal('innerWidth', 260);
     mount();
