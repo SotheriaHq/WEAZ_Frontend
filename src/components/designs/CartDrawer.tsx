@@ -62,6 +62,15 @@ const CartItemThumbnail: React.FC<{ src: string; alt: string }> = ({ src, alt })
   );
 };
 
+// Two sizes of one piece are two lines, so the buttons name the size and color too.
+const bagLineName = (item: { product: { name: string }; selectedSize?: string | null; selectedColor?: string | null }) =>
+  [item.product.name, item.selectedSize && `size ${item.selectedSize}`, item.selectedColor && `color ${item.selectedColor}`]
+    .filter(Boolean)
+    .join(', ');
+
+const bagBins = (panel: HTMLElement | null) =>
+  Array.from(panel?.querySelectorAll<HTMLElement>('[data-bag-remove]') ?? []);
+
 const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
@@ -94,6 +103,10 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
   const bagRequestGeneration = useRef(0);
   const [updatingCustomLineId, setUpdatingCustomLineId] = useState<string | null>(null);
   const [drawerView, setDrawerView] = useState<'bag' | 'checkout'>('bag');
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  // Which line's bin takes focus once a removal settles; null means the heading.
+  const [focusRequest, setFocusRequest] = useState<{ lineId: string | null } | null>(null);
 
   const refreshCustomBag = useCallback(async () => {
     const generation = ++bagRequestGeneration.current;
@@ -139,6 +152,21 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
     return () => { bagRequestGeneration.current += 1; };
   }, [dispatch, isAuthenticated, isOpen, refreshCustomBag]);
 
+  useEffect(() => {
+    if (!focusRequest || isLoading || updatingCustomLineId) return;
+    setFocusRequest(null);
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const bin = bagBins(panelRef.current).find((element) => element.dataset.bagRemove === focusRequest.lineId);
+    (bin ?? headingRef.current)?.focus();
+  }, [focusRequest, isLoading, updatingCustomLineId]);
+
+  const lineAfter = (lineId: string): string | null => {
+    const ids = bagBins(panelRef.current).map((element) => element.dataset.bagRemove ?? '');
+    const index = ids.indexOf(lineId);
+    return ids[index + 1] ?? ids[index - 1] ?? null;
+  };
+
   const formatPrice = (price: number, preferredCurrency?: string) => {
     return formatMoney(price, preferredCurrency || currency || 'NGN');
   };
@@ -170,18 +198,23 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
   };
 
   const handleRemoveItem = async (itemId: string) => {
+    const next = lineAfter(itemId);
     try {
       await dispatch(removeFromCart(itemId)).unwrap();
+      setFocusRequest({ lineId: next });
       toast.success('Item removed from bag');
     } catch (error: any) {
+      setFocusRequest({ lineId: itemId });
       toast.error(error || 'Failed to remove item');
     }
   };
 
   const handleRemoveCustomLine = async (sessionId: string) => {
+    const next = lineAfter(sessionId);
     setUpdatingCustomLineId(sessionId);
     try {
       await customOrdersBuyerApi.removeCheckoutBagLine(sessionId);
+      setFocusRequest({ lineId: next });
       setCustomBagItems((current) => {
         const nextItems = current.filter((item) => item.sessionId !== sessionId);
         dispatch(setCustomBagCount(nextItems.length));
@@ -189,6 +222,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
       });
       toast.success('Custom request removed from bag');
     } catch (error: any) {
+      setFocusRequest({ lineId: sessionId });
       toast.error(error?.response?.data?.message || 'Failed to remove custom request');
     } finally {
       setUpdatingCustomLineId(null);
@@ -287,7 +321,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
   }
 
   const panel = (
-              <div className={pageMode ? "rounded-xl border border-theme bg-[color:var(--surface-base)] min-h-[55vh] flex flex-col" : "h-full bg-white/[0.98] dark:bg-gray-950/[0.98] backdrop-blur-2xl wiez-lg-backdrop border-l border-white/30 dark:border-white/10 shadow-2xl flex flex-col"}>
+              <div ref={panelRef} className={pageMode ? "rounded-xl border border-theme bg-[color:var(--surface-base)] min-h-[55vh] flex flex-col" : "h-full bg-white/[0.98] dark:bg-gray-950/[0.98] backdrop-blur-2xl wiez-lg-backdrop border-l border-white/30 dark:border-white/10 shadow-2xl flex flex-col"}>
               {drawerView === 'checkout' ? (
                 <div className="h-full overflow-y-auto">
                   <Suspense
@@ -308,7 +342,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
               {/* Header */}
               <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200/60 dark:border-gray-800/60">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+                  <h2 ref={headingRef} tabIndex={-1} className="text-sm font-bold text-gray-900 outline-none dark:text-white">
                     Your Bag
                   </h2>
                   {combinedQuantity > 0 && (
@@ -411,8 +445,9 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                           type="button"
                           onClick={() => handleRemoveItem(item.id)}
                           disabled={isLoading}
-                          aria-label={`Remove ${item.product.name}`}
-                          className="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center text-gray-500 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 after:absolute after:-inset-2 after:content-[''] disabled:opacity-50"
+                          data-bag-remove={item.id}
+                          aria-label={`Remove ${bagLineName(item)}`}
+                          className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center text-gray-500 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 after:absolute after:-inset-2 after:content-[''] disabled:opacity-50"
                         >
                           <Trash2 size={12} />
                         </button>
@@ -442,7 +477,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                         <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
                           {/* Top: Name + Brand */}
                           <div 
-                            className="cursor-pointer group/link"
+                            className="cursor-pointer pr-8 group/link"
                             onClick={() => {
                               dispatch(closeCartDrawer());
                               navigate(`/products/${item.productId}`);
@@ -477,7 +512,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                               <button
                                 onClick={() => handleQuantityChange(item.id, item.quantity - 1)}
                                 disabled={item.quantity <= 1 || isLoading || cartLineQuantityBlocked(item)}
-                                aria-label={`Decrease quantity for ${item.product.name}`}
+                                aria-label={`Decrease quantity for ${bagLineName(item)}`}
                                 className="w-6 h-6 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                               >
                                 <Minus size={10} />
@@ -488,7 +523,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                               <button
                                 onClick={() => handleQuantityChange(item.id, item.quantity + 1)}
                                 disabled={isLoading || cartLineQuantityBlocked(item) || (cartLineQuantityLimit(item) !== null && item.quantity >= cartLineQuantityLimit(item)!)}
-                                aria-label={`Increase quantity for ${item.product.name}`}
+                                aria-label={`Increase quantity for ${bagLineName(item)}`}
                                 className="w-6 h-6 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 transition-colors"
                               >
                                 <Plus size={10} />
@@ -518,7 +553,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                               {cartLineQuantityLimit(item) === null ? (
                                 <>Stock could not be confirmed. <button type="button" onClick={() => void dispatch(fetchCart({force:true}))} className="font-semibold underline">Refresh bag</button></>
                               ) : cartLineQuantityLimit(item) === 0 ? (
-                                <>This selection is unavailable. <button type="button" aria-label={`Remove ${item.product.name}`} disabled={isLoading} onClick={() => void handleRemoveItem(item.id)} className="font-semibold underline">Remove selection</button> before checkout.</>
+                                <>This selection is unavailable. <button type="button" data-bag-remove={item.id} aria-label={`Remove ${bagLineName(item)}`} disabled={isLoading} onClick={() => void handleRemoveItem(item.id)} className="font-semibold underline">Remove selection</button> before checkout.</>
                               ) : (
                                 <>Only {cartLineQuantityLimit(item)} available for this selection. <button type="button" disabled={isLoading} onClick={() => void handleQuantityChange(item.id, cartLineQuantityLimit(item)!)} className="font-semibold underline">Reduce to {cartLineQuantityLimit(item)}</button></>
                               )}
@@ -556,6 +591,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                             >
                               <button
                                 type="button"
+                                data-bag-remove={customLine.sessionId}
                                 aria-label={`Remove ${customLine.sourceTitle}`}
                                 onClick={() => void handleRemoveCustomLine(customLine.sessionId)}
                                 disabled={updatingCustomLineId === customLine.sessionId}

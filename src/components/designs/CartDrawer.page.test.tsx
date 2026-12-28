@@ -165,4 +165,24 @@ describe('routed shopper bag',()=>{
     expect(screen.getByTestId('route')).toHaveTextContent('/bag');
   });
 
+  it('tells two sizes of one piece apart and moves focus on after a removal', async () => {
+    const line=(id:string,selectedSize:string)=>({id,productId:'product',quantity:1,itemTotal:1000,selectedSize,selectedColor:'Teal',product:{id:'product',name:'Coat',price:1000,effectivePrice:1000,isOnSale:false,sizes:[],colors:[],totalStock:5},brand:{id:'brand',name:'Atelier',currency:'NGN'}});
+    Object.assign(mocks.state.cart,{items:[line('m','M'),line('l','L')],subtotal:2000,totalQuantity:2});
+    mocks.list.mockResolvedValue({items:[]});
+    mocks.remove.mockImplementation(payload=>({type:'remove',payload}));
+    mocks.dispatch.mockImplementation(action=>action?.type==='remove'?{unwrap:async()=>{
+      const items=(mocks.state.cart.items as {id:string}[]).filter(item=>item.id!==action.payload);
+      Object.assign(mocks.state.cart,{items,subtotal:items.length*1000,totalQuantity:items.length});
+    }}:undefined);
+    render(<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode/></MemoryRouter>);
+    await waitFor(()=>expect(screen.getByRole('button',{name:'Checkout'})).toBeEnabled());
+    expect(screen.getByRole('button',{name:'Decrease quantity for Coat, size L, color Teal'})).toBeInTheDocument();
+    const first=screen.getByRole('button',{name:'Remove Coat, size M, color Teal'});
+    first.focus();
+    fireEvent.click(first);
+    const second=screen.getByRole('button',{name:'Remove Coat, size L, color Teal'});
+    await waitFor(()=>expect(second).toHaveFocus());
+    fireEvent.click(second);
+    await waitFor(()=>expect(screen.getByRole('heading',{name:'Your Bag'})).toHaveFocus());
+  });
 });
