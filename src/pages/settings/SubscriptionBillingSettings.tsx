@@ -40,6 +40,7 @@ import { SubscriptionPaymentMethods } from '@/components/custom-orders/Subscript
 import Button from '@/components/ui/Button';
 import { planNotice } from '@/lib/subscriptionPlanNotice';
 import { PlanNoticeBanner } from '@/components/custom-orders/PlanNoticeBanner';
+import { showNotice } from '@/components/ui/NoticeModal';
 import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
 
 const money =(amount: number) =>
@@ -321,12 +322,17 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
         );
       } else await launch(result);
     } catch (error: unknown) {
-      toast.error(
-        getFriendlyErrorMessage(
+      // ARU's reason for refusing a plan payment can be long, and a toast
+      // leaves after a few seconds. Show it in a notice that stays until closed.
+      showNotice({
+        title: 'Payment not started',
+        tone: 'blocked',
+        message: getFriendlyErrorMessage(
           error,
           'Unable to initialize subscription checkout.',
         ),
-      );
+        dismissLabel: 'OK',
+      });
     } finally {
       setBusy(false);
     }
@@ -1006,9 +1012,13 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
               </div>
 
               <p role="status" aria-live="polite">
-                {quoteExpired ? 'This price quote expired. Review a fresh price before paying.' : 'This price is held for up to five minutes while you verify your identity.'}
+                {quoteExpired
+                  ? 'This price quote expired. Review a fresh price before paying.'
+                  : 'Identity check passed. This price is held for five minutes: tick the box below to agree, then pay.'}
               </p>
-              <Button variant="secondary" disabled={busy} onClick={() => void loadPreview(selectedTier)}>Review fresh price</Button>
+              {quoteExpired ? (
+                <Button variant="secondary" disabled={busy} onClick={() => void loadPreview(selectedTier)}>Review fresh price</Button>
+              ) : null}
               <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                 Upgrades take effect immediately upon payment confirmation with the difference prorated to the second for your remaining billing cycle. Downgrades take effect on your next Lagos billing anniversary without refunding the current period.
               </p>

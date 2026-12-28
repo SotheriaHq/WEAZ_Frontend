@@ -63,3 +63,17 @@ describe('batch 3 second round', () => {
     expect(settings).toContain('!item.unfinished &&');
   });
 });
+
+describe('plan price review (PC-BR1, PC-BR3)', () => {
+  const billing = () => read('src/pages/settings/SubscriptionBillingSettings.tsx');
+  it('says the identity check passed and what comes next, and offers a fresh price only after expiry', () => {
+    const page = billing();
+    expect(page).toContain('Identity check passed. This price is held for five minutes: tick the box below to agree, then pay.');
+    expect(page).toContain("{quoteExpired ? (\n                <Button variant=\"secondary\" disabled={busy} onClick={() => void loadPreview(selectedTier)}>Review fresh price</Button>");
+  });
+  it('shows a refused plan payment in a notice that stays open', () => {
+    const page = billing();
+    expect(page).toContain("title: 'Payment not started'");
+    expect(page).toContain('showNotice({');
+  });
+});
