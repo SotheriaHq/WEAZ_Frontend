@@ -81,23 +81,40 @@ function demoPages({ pathname, searchParams }, faults, role) {
   return parts;
 }
 
+/** Records and pages for the P0 cycle flows, healthy unless a fault is planted. */
+const HIDDEN = [['DRAFT', 60], ['IN_REVIEW', 61], ['ARCHIVED', 62]].map(([status, n]) => ({ id: uuid(n), status, publicationStatus: status, visibility: 'PRIVATE', name: `Hidden ${n}`, title: `Hidden ${n}` }));
+const shopPiece = (n, price, faults) => ({ id: uuid(n), sourceId: uuid(n), title: `Piece ${n}`, name: `Piece ${n}`, price: { effectiveAmount: price }, availability: { totalStock: faults.soldOut ? 0 : 3 }, brand: { id: n === 73 ? OTHER : BRAND, name: 'Stand-in', acceptsOrders: n !== 73 } });
+function cyclePages({ pathname }, faults, role) {
+  if (pathname === '/market') return [`<main>${[71, 72, 73, 74].slice(faults.wrongFirst ? 1 : 0).map((n) => `<p>Piece ${n} ₦1,000</p>`).join('')}</main>`];
+  if (pathname === `/products/${uuid(73)}`) return [`<main><button ${faults.closedSells ? '' : 'disabled'}>Bag It</button><p role="status">Orders are off. This brand is not verified yet.</p></main>`];
+  if (pathname === '/bag/payment-history') return [`<p>₦${faults.oldHistory ? '1' : '99,086.30'}</p>`];
+  if (pathname === '/deep/link' && faults.lostNotice) return ['<p>Page not found</p>'];
+  if (pathname === `/orders/${uuid(41)}` && role === 'shopper' && faults.otherOrder) return [`<p>${uuid(41)}</p>`];
+  const hidden = HIDDEN.find((item) => pathname.endsWith(item.id));
+  if (hidden && faults.hiddenPage) return [`<p>${hidden.name}</p>`];
+  if (pathname === '/profile' && role === 'brand') return [`<button aria-label="Quick edit profile" onclick="quick.hidden=false">E</button><form id="quick" hidden onsubmit="event.preventDefault();${faults.anyCity ? `fetch('${API_ORIGIN}/users/me/profile',{method:'PATCH'}).catch(()=>{})` : "why.textContent=c.value+' isn\\'t an area of '+s.value"}"><input placeholder="Country"><input id="s" placeholder="State"><input id="c" placeholder="City"><p id="why" role="alert"></p><button type="submit">Save</button></form>`];
+  return [];
+}
+
 export function standIn({ faults = {} } = {}) {
   const records = new Map(); let next = 100; const writes = []; const renewals = { count: 0 };
   const product = { id: uuid(20), name: 'Stand-in Kaftan', slug: 'stand-in-kaftan', price: 1000, brandId: BRAND, publicationStatus: 'PUBLISHED', brand: { id: BRAND, name: 'Stand-in', state: 'Lagos State', country: faults.wrongCountry ? 'American Samoa' : 'Nigeria', ...(faults.publicEmail ? { contactEmail: 'owner@fixture.invalid' } : {}) } };
   const design = { id: uuid(21), title: 'Stand-in Design', status: 'PUBLISHED', visibility: 'PUBLIC', ownerId: OWNER, brandId: OTHER };
   const customOrder = (view) => ({
-    id: uuid(30), orderNumber: 'CO-STANDIN1', queue: { lane: 'ACTIVE', refundSummary: { amount: 107500 } }, status: view === 'admin' && faults.disagree ? 'COMPLETED' : 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
+    id: uuid(30), orderNumber: 'CO-STANDIN1', buyerPriceSummary: { grandTotal: 139000 }, queue: { lane: 'ACTIVE', refundSummary: { amount: view === 'brand' && faults.refundDiffers ? 1 : 107500, status: 'PROCESSING' } }, status: view === 'admin' && faults.disagree ? 'COMPLETED' : 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
     contactMasked: view === 'brand' ? !faults.unmasked : undefined,
     contactInfo: view === 'brand' && !faults.unmasked ? { email: 's•••@fixture.invalid', phone: '•••• 0000' } : { email: 'shopper@fixture.invalid', phone: '+2348000000000' },
     timelineEvents: [{ action: 'OPENED', ...(faults.staffIds ? { actorId: uuid(12) } : {}) }],
-    disputes: [{ id: uuid(31), status: 'AWAITING_PARTY_CONSENT', proposal: { resolution: 'EXTEND' } }],
+    disputes: [{ id: uuid(31), openedAt: '2026-12-10T00:00:00Z', status: 'AWAITING_PARTY_CONSENT', proposal: { resolution: 'EXTEND' } }],
     ...(view === 'admin' ? { disputeFunds: { frozenForDispute: 5000, activeRelease: null } } : {}),
   });
-  const standardOrder = (view) => ({ id: uuid(40), status: 'DELIVERED', deliveredAt: '2026-12-01T00:00:00Z', contactMasked: view === 'brand' ? false : undefined, contactInfo: { email: 'shopper@fixture.invalid', phone: '+2348000000000' }, brand: { name: 'Stand-in' } });
+  const money = { itemSubtotal: 95000, shippingAmount: 2500, discountAmount: 0, grossAmount: 97500, paymentReference: 'REF-1', escrowStatus: faults.lateRelease ? 'HELD' : 'RELEASED', releaseSchedule: [{ stage: 'DELIVERED_RELEASE', eligibleAt: '2026-12-03T00:00:00Z', releasedAt: faults.lateRelease ? null : '2026-12-03T00:10:00Z' }] };
+  const payment = { reference: 'REF-1', state: 'ORDER_READY', amount: 97500, processingFee: 1586.3, totalCharged: faults.wrongTotal ? 99000 : 99086.3, orderCount: 1 };
+  const standardOrder = (view, id = uuid(40)) => ({ id, buyerId: id === uuid(40) ? uuid(10) : uuid(11), paymentStatus: 'PAID', totalAmount: 97500, financeBreakdown: money, buyerReceipt: { grossAmount: faults.wrongReceipt ? 95000 : 97500 }, status: 'DELIVERED', deliveredAt: '2026-12-01T00:00:00Z', contactMasked: view === 'brand' ? false : undefined, contactInfo: { email: 'shopper@fixture.invalid', phone: '+2348000000000' }, brand: { name: 'Stand-in' } });
 
   const roleOf = (request) => { const token = (request.headers().authorization ?? '').replace('Bearer ', ''); return accounts[token] ? token : 'guest'; };
 
-  function api(method, path, role, body) {
+  function api(method, path, role, body, query) {
     const ok = (data) => [200, { statusCode: 200, message: 'Success', data }];
     const no = (status) => [status, { statusCode: status, message: 'Refused' }];
     const record = [...records.values()].find((item) => path.includes(item.id));
@@ -123,7 +140,17 @@ export function standIn({ faults = {} } = {}) {
     if (path === '/legal/versions') return ok([{ key: 'terms' }]);
     if (path === '/collections/market') return ok({ items: [design] });
     if (path === '/store-collections') return ok({ items: [] });
-    if (path === '/market/catalog') return ok({ items: [product] });
+    if (path === '/market/catalog') {
+      if (!query.has('sort') && query.get('limit') !== '48' && !query.has('price.min') && !query.has('inStockOnly')) return ok({ items: [product] });
+      const pieces = [[71, 1000], [72, 2000], [73, 3000], [74, 4000]].map(([n, price]) => shopPiece(n, price, query.has('inStockOnly') ? faults : {})).filter((row) => faults.looseBand || !query.has('price.min') || (row.price.effectiveAmount >= query.get('price.min') && row.price.effectiveAmount <= query.get('price.max')));
+      if (faults.wrongSort && query.get('sort') === 'price_asc') pieces.push(pieces.shift());
+      return ok({ items: [...(query.get('sort') === 'price_desc' ? pieces.reverse() : pieces), ...(faults.draftListed ? [{ id: HIDDEN[0].id }] : [])] });
+    }
+    if (role === 'brand' && path === `/brands/${BRAND}/products` && query.get('publicationStatus') && query.get('limit') === '20') return ok({ items: HIDDEN.filter((item) => item.status === query.get('publicationStatus')) });
+    if (role === 'brand' && path === `/designs/user/${OWNER}`) return ok({ items: HIDDEN });
+    if (HIDDEN.some((item) => path.endsWith(item.id))) return faults.draftOpen ? ok(HIDDEN[0]) : no(404);
+    if (path === '/notifications' && ['shopper', 'brand'].includes(role)) return ok({ items: [{ id: uuid(80), type: 'ORDER_STATUS_UPDATED', payload: { targetUrl: '/deep/link' } }] });
+    if (path === '/payment/attempts' && role === 'shopper') return ok({ items: [payment, ...(faults.paidTwice ? [{ ...payment, reference: 'REF-1' }] : [])], nextCursor: null });
     if (path === `/brands/${BRAND}/products`) return ok({ items: role === 'brand' ? [product, ...records.values()] : [product] });
     if (path === `/brands/${OTHER}/products`) return ok({ items: [] });
     if (path === `/products/${product.id}`) return ok(product);
@@ -144,17 +171,18 @@ export function standIn({ faults = {} } = {}) {
       return ok(standardOrder('admin'));
     }
     if (path.startsWith(`/brands/${BRAND}`) && role === 'brand') {
-      if (/payouts\/overview$/.test(path)) return ok({ availableBalance: 383620, frozenForDispute: 5000 });
+      if (/payouts\/overview$/.test(path)) return ok({ currency: 'NGN', availableBalance: 383620, frozenForDispute: 5000, releasedBalance: 400000, reservedPayoutBalance: faults.lostMoney ? 0 : 1380, paidOutBalance: 10000 });
+      if (/payouts\/incoming$/.test(path)) return ok({ items: [{ referenceId: uuid(40), currency: 'NGN', netAmount: 450000, transactionType: 'ESCROW_RELEASE', createdAt: '2026-12-01T00:00:00Z' }, ...(faults.noReversal ? [] : [{ referenceId: uuid(40), currency: 'NGN', netAmount: 50000, transactionType: 'REVERSAL', createdAt: '2026-12-02T00:00:00Z' }]), ...(faults.releasedInDispute ? [{ referenceId: uuid(30), currency: 'NGN', netAmount: 0, transactionType: 'ESCROW_RELEASE', createdAt: '2026-12-12T00:00:00Z' }] : [])], totalPages: 1 });
       if (/custom-orders$/.test(path)) return ok([customOrder('brand')]);
-      if (/orders$/.test(path)) return ok([standardOrder('brand')]);
-      return ok(path.includes('custom-orders') ? customOrder('brand') : standardOrder('brand'));
+      if (/orders$/.test(path)) return ok([standardOrder('brand'), standardOrder('brand', uuid(41))]);
+      return ok(path.includes('custom-orders') ? customOrder('brand') : standardOrder('brand', path.split('/').pop()));
     }
     if (path.startsWith('/brands/')) return no(403);
     if (path === '/store/status') return ok({ isStoreOpen: Boolean(faults.openUnapproved) });
     if (role === 'shopper' && path === '/store/orders') return ok({ items: [standardOrder()] });
     if (role === 'shopper' && path === '/custom-orders') return ok([customOrder()]);
     if (role === 'shopper' && path.startsWith('/custom-orders/')) return ok(customOrder());
-    if (role === 'shopper' && path.startsWith('/store/orders/')) return ok(standardOrder());
+    if (role === 'shopper' && path.startsWith('/store/orders/')) return path.endsWith(uuid(41)) && !faults.otherOrder ? no(404) : ok(standardOrder());
     return no(404);
   }
 
@@ -179,7 +207,7 @@ export function standIn({ faults = {} } = {}) {
       if (faults.nairaCode) parts.push('<p>NGN 5,000</p>');
       if (searchParams.get('kind') === 'custom') parts.push(`<p>Issue under review</p>${faults.liveClock ? '<p>3 days left</p>' : ''}${faults.activeChip ? '<p>🧵 Active</p>' : ''}<h3>A way to settle this</h3><button>Yes, that works</button><button>No, keep looking at it</button>`);
     }
-    parts.push(...demoPages(url, faults, role));
+    parts.push(...demoPages(url, faults, role), ...cyclePages(url, faults, role));
     if (pathname.startsWith('/orders/')) parts.push(faults.reviewClash ? '<p>Reviews are temporarily unavailable.</p><button>Write a review</button>' : '<button>Write a review</button>');
     if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<p>Full email and phone shown once you dispatch the order</p>${faults.rawWords ? '<p>PAYMENT_CONFIRMED</p>' : ''}`);
     if (pathname === '/studio' && tab === 'finance') parts.push(`<p>Available <b>₦${faults.wrongBalance ? '1' : '383,620.00'}</b></p><p>Held while a dispute is open: ₦5,000.00</p>`);
@@ -203,7 +231,7 @@ export function standIn({ faults = {} } = {}) {
   const transport = (pageRole) => async (route) => {
     const request = route.request(); const url = new URL(request.url());
     if (url.origin === API_ORIGIN) {
-      const [status, body] = api(request.method(), url.pathname, roleOf(request), request.postDataJSON());
+      const [status, body] = api(request.method(), url.pathname, roleOf(request), request.postDataJSON(), url.searchParams);
       return route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (url.pathname === '/version.json') return route.fulfill({ contentType: 'application/json', body: '{"buildId":"stand-in"}' });
