@@ -98,6 +98,14 @@ const StatCard: React.FC<{ label: string; value: number; tone: string }> = ({ la
   </div>
 );
 
+/** Enter or Space on the card itself opens it; keys on buttons inside the card keep their own meaning. */
+const openCardFromKeyboard = (event: React.KeyboardEvent<HTMLElement>, open: () => void) => {
+  if (event.target !== event.currentTarget) return;
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  open();
+};
+
 const MyOrders: React.FC = () => {
   const location = useLocation();
   const buyerId = useSelector((state: RootState) => state.user.profile?.id ?? null);
@@ -115,11 +123,25 @@ const MyOrders: React.FC = () => {
       else params.delete('view');
       return params;
     }, { replace: true });
-  const [activeTab, setActiveTab] = useState<BuyerOrderTab>('all');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [customStatusFilter, setCustomStatusFilter] = useState('ALL');
-  const [customSearchQuery, setCustomSearchQuery] = useState('');
+  // Tab, status and search live in the address too, so Back from an order lands on the same list.
+  const setParam = (key: string, value: string, fallback: string) =>
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      if (value && value !== fallback) params.set(key, value);
+      else params.delete(key);
+      return params;
+    }, { replace: true });
+  const tabParam = searchParams.get('tab');
+  const activeTab: BuyerOrderTab = standardTabs.some((entry) => entry.key === tabParam) ? (tabParam as BuyerOrderTab) : 'all';
+  const setActiveTab = (next: BuyerOrderTab) => setParam('tab', next, 'all');
+  const statusFilter = searchParams.get('status') || 'ALL';
+  const setStatusFilter = (next: string) => setParam('status', next, 'ALL');
+  const searchQuery = searchParams.get('q') ?? '';
+  const setSearchQuery = (next: string) => setParam('q', next, '');
+  const customStatusFilter = searchParams.get('customStatus') || 'ALL';
+  const setCustomStatusFilter = (next: string) => setParam('customStatus', next, 'ALL');
+  const customSearchQuery = searchParams.get('customQ') ?? '';
+  const setCustomSearchQuery = (next: string) => setParam('customQ', next, '');
   const deferredCustomSearchQuery = useDeferredValue(customSearchQuery);
   const listViewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -305,8 +327,8 @@ const MyOrders: React.FC = () => {
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">Custom order queue</p>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Open your made-to-measure workspaces, check messages, and follow delivery without leaving this page.</p>
               </div>
-              <button type="button" onClick={() => navigate('/custom-orders/new')} className="rounded-full px-4 py-2 text-sm font-semibold wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand">
-                Start custom order
+              <button type="button" onClick={() => navigate('/runway')} className="rounded-full px-4 py-2 text-sm font-semibold wiez-lg-surface wiez-lg-interactive wiez-lg-regular wiez-lg-borderless wiez-lg-tone-brand">
+                Find a design to order
               </button>
             </div>
             <div className="grid gap-3 lg:grid-cols-[1fr_220px]">
@@ -389,7 +411,11 @@ const MyOrders: React.FC = () => {
             return (
               <div
                 key={order.id}
+                role="link"
+                tabIndex={0}
+                aria-label={`Open order #${order.id.slice(0, 8).toUpperCase()}`}
                 onClick={() => navigate(`/orders/${order.id}`)}
+                onKeyDown={(event) => openCardFromKeyboard(event, () => navigate(`/orders/${order.id}`))}
                 className="group relative cursor-pointer rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition-all hover:shadow-md dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
               >
                 <div className="flex gap-4">
@@ -493,8 +519,16 @@ const MyOrders: React.FC = () => {
             return (
               <div
                 key={order.id}
+                role="link"
+                tabIndex={0}
+                aria-label={`Open custom order ${order.sourceTitle || ''}`.trim()}
                 onClick={() =>
                   navigate(`/profile?tab=orders&kind=custom&orderId=${encodeURIComponent(order.id)}`)
+                }
+                onKeyDown={(event) =>
+                  openCardFromKeyboard(event, () =>
+                    navigate(`/profile?tab=orders&kind=custom&orderId=${encodeURIComponent(order.id)}`),
+                  )
                 }
                 className="group relative cursor-pointer rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition-all hover:shadow-md dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
               >
