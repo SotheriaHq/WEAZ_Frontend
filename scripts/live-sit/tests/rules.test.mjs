@@ -10,7 +10,7 @@ import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatc
 import { pastQuarters } from '../flows/replays.mjs';
 import { codeNames, sizeGaps } from '../flows/replays-later.mjs';
 import { followSit, replayNewBuild } from '../new-build.mjs';
-import { createAllowance, createRenewals, tokenEnds } from '../session.mjs';
+import { createAllowance, createPacer, createRenewals, pageGapMs, tokenEnds } from '../session.mjs';
 import { FLOWS, lineResults, selectFlows } from '../run.mjs';
 
 const API = 'https://api.weaz.me';
@@ -142,6 +142,13 @@ test('one page renews the session and the others share the answer', async () => 
   const token = `h.${Buffer.from('{"exp":100}').toString('base64url')}.s`;
   assert.equal(tokenEnds(JSON.stringify({ data: { accessToken: token } })), 100_000);
   assert.equal(tokenEnds('not json'), null);
+});
+
+test('the wait between pages can be made longer, never shorter than a second', async () => {
+  assert.deepEqual([undefined, '', 'x', '-5', '0', '0.2', '1', '12', '12000', '999999'].map((value) => pageGapMs(value ?? '')), [1000, 1000, 1000, 1000, 1000, 1000, 1000, 12_000, 12_000, 60_000]);
+  const at = []; const pace = createPacer({ atOnce: 3, gapMs: 60 });
+  await Promise.all([1, 2, 3].map(() => pace(async () => { at.push(Date.now()); })));
+  assert.ok(at[1] - at[0] >= 50 && at[2] - at[1] >= 50, String(at.map((time) => time - at[0])));
 });
 
 test('renewals are counted across runners and stop short of the site limit', async () => {

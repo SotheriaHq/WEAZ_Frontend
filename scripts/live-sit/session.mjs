@@ -19,8 +19,18 @@ export class BlockedError extends Error {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * The wait between page opens. ARU_LIVE_GAP makes it longer when other windows on
+ * this network use SIT too: 12 and 12000 both mean twelve seconds. Never below one.
+ */
+export function pageGapMs(value = process.env.ARU_LIVE_GAP) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return 1000;
+  return Math.min(60_000, Math.max(1000, number < 1000 ? number * 1000 : number));
+}
+
 /** Spaces page opens and caps how many run at once, across every role. */
-export function createPacer({ atOnce = 4, gapMs = 1000 } = {}) {
+export function createPacer({ atOnce = 4, gapMs = pageGapMs() } = {}) {
   let running = 0; let last = 0; const waiting = [];
   return async function paced(task) {
     if (running >= atOnce) await new Promise((resolve) => waiting.push(resolve));

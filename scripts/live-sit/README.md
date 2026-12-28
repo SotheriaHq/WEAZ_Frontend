@@ -91,6 +91,8 @@ node scripts/live-sit/run.mjs --writes
   minute for one network address. The runner renews once per role and shares the
   answer between its pages, so it does not use up what other windows need. Runners
   on one computer count their renewals together and stop at five a minute.
+- Pages open at least one second apart. `ARU_LIVE_GAP=12` makes that twelve
+  seconds, for when other windows on the same network use SIT too.
 - Sign-ins stay in `.tmp/live-sit/profiles`, which Git ignores. Passwords are
   typed by a person into the site and are never read. Results hold no email,
   phone number, token or full id.

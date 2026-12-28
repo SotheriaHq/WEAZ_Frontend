@@ -9,7 +9,7 @@ import { createLedger, outcomeOf, UnknownOutcomeError } from './ledger.mjs';
 import { unwrap } from './checks.mjs';
 import { redact } from './redact.mjs';
 import { followSit, replayNewBuild } from './new-build.mjs';
-import { BlockedError, ROLES, createPacer, createSessions } from './session.mjs';
+import { BlockedError, ROLES, createPacer, createSessions, pageGapMs } from './session.mjs';
 import guestFlows from './flows/guest.mjs';
 import shopperFlows from './flows/shopper.mjs';
 import brandFlows from './flows/brand.mjs';
@@ -186,7 +186,8 @@ async function main(argv) {
   if (options.flow === 'new-build') {
     const roles = typeof options.role === 'string' ? options.role.split(',') : rolesHere.length ? rolesHere : ['guest', ...Object.keys(ROLES).filter((role) => existsSync(join(HOME, 'profiles', role)))];
     const outcome = await replayNewBuild({
-      home: HOME, roles, flows: FLOWS, follow: () => followSit(resolve(HOME, '..', '..')),
+      // With a long wait between pages a turn holds fewer replays, so it still ends within a few minutes.
+      home: HOME, roles, flows: FLOWS, atATime: pageGapMs() >= 5000 ? 5 : 14, follow: () => followSit(resolve(HOME, '..', '..')),
       run: async (flows) => {
         const sessions = await createSessions({ home: HOME, show: Boolean(options.show), pace: createPacer({ atOnce: Math.min(4, Number(options.pages) || 2) }) });
         try { return await runFlows({ flows, sessions, home: HOME, say: () => {} }); } finally { await sessions.closeAll(); }
