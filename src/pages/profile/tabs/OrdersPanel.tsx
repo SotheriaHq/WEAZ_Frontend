@@ -7,6 +7,7 @@ import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrde
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
 import { buyerInactiveProductionPresentation, buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
+import { withProfileOrder } from '@/features/orders/profileOrderLink';
 import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -1697,12 +1698,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   useEffect(() => {
     if (!initialSelection || mode !== 'full') return;
     setActiveView(initialSelection.kind);
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set('kind', initialSelection.kind);
-      next.set('orderId', initialSelection.id);
-      return next;
-    });
+    setSearchParams((prev) => withProfileOrder(prev, initialSelection));
     setSelectedCustomPreview(
       initialSelection.kind === 'custom'
         ? customOrders.find((item) => item.id === initialSelection.id) ?? null
@@ -1760,12 +1756,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
       return;
     }
 
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set('kind', nextSelection.kind);
-      next.set('orderId', nextSelection.id);
-      return next;
-    });
+    setSearchParams((prev) => withProfileOrder(prev, nextSelection));
     setActiveView(nextSelection.kind);
     if (nextSelection.kind === 'custom') {
       setSelectedCustomPreview(
