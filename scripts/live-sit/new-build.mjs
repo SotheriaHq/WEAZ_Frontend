@@ -52,7 +52,7 @@ function writeBoard(home) {
     ...rows.map((row) => `| ${row.bug} | ${row.line ?? 'none'} | ${row.verdict} | ${row.build} | ${row.at.slice(0, 16).replace('T', ' ')} | ${clean(row.title)} (${row.role}) | ${clean(row.why)} |`), ''].join('\n'));
 }
 
-export async function replayNewBuild({ home, roles, flows, run, readBuild = liveWebBuild, follow = () => 'current', say = console.log, atATime = 8 }) {
+export async function replayNewBuild({ home, roles, flows, run, readBuild = liveWebBuild, follow = () => 'current', say = console.log, atATime = 14 }) {
   const build = await readBuild().catch(() => null);
   if (!build) { say('BLOCKED new-build  weaz.me did not say which build is live.'); return 'unknown'; }
   mkdirSync(home, { recursive: true });

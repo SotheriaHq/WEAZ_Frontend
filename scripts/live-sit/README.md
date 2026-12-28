@@ -42,7 +42,7 @@ node scripts/live-sit/run.mjs --flow=new-build
 ```
 
 This reads which web build is live. If that build was already replayed it stops
-at once. If not, it replays up to eight bugs, those still open first, and leaves
+at once. If not, it replays up to fourteen bugs, those still open first, and leaves
 the rest for the next call. Put it in anything that calls it again and again.
 Each line of its output names the bug, the checklist line and what changed:
 `FIXED`, `GONE`, `STILL THERE`, `CAME BACK` or `NOT JUDGED`. The full list is in
