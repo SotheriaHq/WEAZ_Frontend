@@ -789,17 +789,27 @@ const ProfilePage: React.FC = () => {
   }, [isVisitorView, visitorProfile?.isStoreOpen, storeStatus?.isStoreOpen]);
   const storeTabStatus = isOwner ? brandProfile?.storeStatus : visitorProfile?.storeStatus;
   const storeTabOpen = isOwner ? storeStatus?.isStoreOpen : visitorProfile?.isStoreOpen;
+  const canonicalAvailability = isOwner ? brandProfile?.storeAvailability : visitorProfile?.storeAvailability;
+  const canonicalRaw = typeof canonicalAvailability === 'string' ? canonicalAvailability.trim().toUpperCase() : '';
+  const explicitAvailability = canonicalRaw === 'OPEN' || canonicalRaw === 'CLOSED' || canonicalRaw === 'LIMITED'
+    ? canonicalRaw
+    : null;
   const resolvedStoreTabAvailability = resolveStoreAvailabilityState({ storeStatus: storeTabStatus, isStoreOpen: storeTabOpen });
-  // Do not advertise a store as open against the authoritative setup/closure state.
   const storeTabVerificationStatus = isOwner ? brandProfile?.verificationStatus : visitorProfile?.verificationStatus;
+  // Prefer the additive canonical display state. Explicitly closed setup and
+  // known non-approved verification cannot produce an Open badge.
+  // If an older server omits it, preserve the previous legacy display rules.
   const storeTabAvailability = isOwner && storeStatus?.isSetupComplete === false
     ? 'CLOSED'
-    : typeof storeTabStatus === 'string' && storeTabStatus.trim().toUpperCase() === 'UNKNOWN'
-      ? 'UNKNOWN'
-      : resolvedStoreTabAvailability === 'OPEN' && storeTabOpen === false
+    : explicitAvailability !== null
+      ? storeTabOpen === false
         ? 'CLOSED'
-        // An open store whose brand is not approved shows Orders off on every product.
-        : capStoreAvailabilityForOrders(resolvedStoreTabAvailability, storeTabVerificationStatus);
+        : capStoreAvailabilityForOrders(explicitAvailability, storeTabVerificationStatus)
+      : typeof storeTabStatus === 'string' && storeTabStatus.trim().toUpperCase() === 'UNKNOWN'
+        ? 'UNKNOWN'
+        : resolvedStoreTabAvailability === 'OPEN' && storeTabOpen === false
+          ? 'CLOSED'
+          : capStoreAvailabilityForOrders(resolvedStoreTabAvailability, storeTabVerificationStatus);
 
   const shopBrandId = routeBrandId ?? ownerBrandId ?? '';
   
