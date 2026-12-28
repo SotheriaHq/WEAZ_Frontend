@@ -1,4 +1,5 @@
 import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef, useSyncExternalStore } from 'react';
+import { needsDarkMark, resolveColorSwatch } from '@/utils/colorSwatch';
 import { PanelLeftClose } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
@@ -58,11 +59,6 @@ const SORT_OPTIONS = [
   { value: 'popular', label: 'Most Popular' },
 ];
 
-const COLOR_HEX_MAP: Record<string, string> = {
-  Black: '#000000', White: '#FFFFFF', Navy: '#1E3A5F', Red: '#DC2626',
-  Green: '#16A34A', Blue: '#2563EB', Pink: '#EC4899', Brown: '#92400E',
-  Gray: '#6B7280', Purple: '#9333EA', Yellow: '#EAB308', Orange: '#EA580C',
-};
 
 const areSavedMapsEqual = (left: Record<string, boolean>, right: Record<string, boolean>) => {
   const leftKeys = Object.keys(left);
@@ -617,6 +613,14 @@ function CatalogShopTabSession({
     return Array.from(colorSet).sort();
   }, [products]);
 
+  const brandColorHexCodes = useMemo(() => {
+    const codes: Record<string, string> = {};
+    for (const p of products as Array<{ colorHexCodes?: Record<string, string> | null }>) {
+      if (p.colorHexCodes && typeof p.colorHexCodes === 'object') Object.assign(codes, p.colorHexCodes);
+    }
+    return codes;
+  }, [products]);
+
   const availableSizes = useMemo(() => {
     const sizeSet = new Set<string>();
     for (const p of products) {
@@ -1055,7 +1059,7 @@ function CatalogShopTabSession({
             </div>
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={onSale} onChange={(event)=>setOnSale(event.currentTarget.checked)}/> On sale only</label>
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={inStockOnly} onChange={(event)=>setInStockOnly(event.currentTarget.checked)}/> In stock only</label>
-            {availableColors.length > 0 && <fieldset><legend className="text-xs font-semibold">Colors</legend><div className="flex flex-wrap gap-1">{availableColors.map(color=><button key={color} type="button" aria-pressed={selectedColors.includes(color)} onClick={()=>setSelectedColors(previous=>previous.includes(color)?previous.filter(value=>value!==color):[...previous,color])} className={`rounded-md border px-2 py-1 text-xs ${selectedColors.includes(color) ? "bg-purple-600 text-white" : "bg-transparent"}`}>{color}</button>)}</div></fieldset>}
+            {availableColors.length > 0 && <fieldset><legend className="text-xs font-semibold">Colors</legend><div className="flex flex-wrap gap-1">{availableColors.map(color=><button key={color} type="button" aria-pressed={selectedColors.includes(color)} onClick={()=>setSelectedColors(previous=>previous.includes(color)?previous.filter(value=>value!==color):[...previous,color])} className={`inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2 py-1 text-xs transition-transform dark:bg-white/10 ${selectedColors.includes(color) ? "scale-105 font-semibold" : ""}`}><span aria-hidden="true" className="h-3.5 w-3.5 rounded-full" style={{ background: resolveColorSwatch(color, brandColorHexCodes) }} />{color}</button>)}</div></fieldset>}
             {availableSizes.length > 0 && <fieldset><legend className="text-xs font-semibold">Sizes</legend><div className="flex flex-wrap gap-1">{availableSizes.map(size=><button key={size} type="button" aria-pressed={selectedSizes.includes(size)} onClick={()=>setSelectedSizes(previous=>previous.includes(size)?previous.filter(value=>value!==size):[...previous,size])} className={`rounded-md border px-2 py-1 text-xs ${selectedSizes.includes(size) ? "bg-purple-600 text-white" : "bg-transparent"}`}>{size}</button>)}</div></fieldset>}
             <button type="button" className="text-xs font-semibold text-purple-600" onClick={()=>{clearFilters();setSearch('');setSortBy('newest');}}>Clear all</button>
           </div>
@@ -1262,30 +1266,31 @@ function CatalogShopTabSession({
                     <div className="flex flex-wrap gap-2">
                       {availableColors.map((color) => {
                         const isSelected = selectedColors.includes(color);
-                        const hex = COLOR_HEX_MAP[color] ?? '#CBD5E1';
+                        const fill = resolveColorSwatch(color, brandColorHexCodes);
                         return (
                           <button
                             key={color}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() =>
                               setSelectedColors((prev) =>
                                 isSelected ? prev.filter((c) => c !== color) : [...prev, color]
                               )
                             }
-                            className={`group relative h-8 w-8 rounded-full border-2 transition-all ${
-                              isSelected
-                                ? 'border-gray-400 ring-2 ring-gray-300 dark:ring-white/20 scale-110'
-                                : 'border-gray-200 dark:border-white/20 hover:scale-105'
+                            className={`inline-flex items-center gap-2 rounded-full bg-gray-100 py-1 pl-1 pr-3 text-xs text-gray-800 transition-transform dark:bg-white/10 dark:text-gray-100 ${
+                              isSelected ? 'scale-105 font-semibold' : 'hover:scale-[1.02]'
                             }`}
-                            style={{ backgroundColor: hex }}
-                            aria-label={color}
-                            title={color}
                           >
-                            {isSelected && (
-                              <span className="absolute inset-0 flex items-center justify-center">
-                                <svg className="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke={hex === '#FFFFFF' || hex === '#EAB308' ? '#000' : '#fff'} strokeWidth="2.5"><path d="M3 8.5l3.5 3.5L13 4.5" /></svg>
-                              </span>
-                            )}
+                            <span
+                              aria-hidden="true"
+                              className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                              style={{ background: fill }}
+                            >
+                              {isSelected && (
+                                <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke={needsDarkMark(fill) ? '#000' : '#fff'} strokeWidth="2.5"><path d="M3 8.5l3.5 3.5L13 4.5" /></svg>
+                              )}
+                            </span>
+                            {color}
                           </button>
                         );
                       })}
@@ -1407,6 +1412,7 @@ function CatalogShopTabSession({
         }}
         categories={categories}
         availableColors={availableColors}
+        colorHexCodes={brandColorHexCodes}
         availableSizes={availableSizes}
       />
     </div>
