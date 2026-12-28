@@ -1,4 +1,5 @@
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
+import MediaRenderer from '@/components/media/MediaRenderer';
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AlertCircle, EyeOff, RefreshCcw, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -283,7 +284,14 @@ const HiddenContentForActor: React.FC<{ actorId: string | null }> = ({ actorId }
                 >
                   <div className="flex min-w-0 items-center gap-3">
                   {suppression.target?.image ? (
-                    <img src={suppression.target.image} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                    <MediaRenderer
+                      kind="image"
+                      src={suppression.target.image}
+                      alt=""
+                      fit="cover"
+                      className="h-14 w-14 shrink-0 overflow-hidden rounded-xl"
+                      loading="lazy"
+                    />
                   ) : null}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
