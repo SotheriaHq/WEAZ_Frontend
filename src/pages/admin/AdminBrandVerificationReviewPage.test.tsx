@@ -79,10 +79,13 @@ it.each(['Close', 'Escape'])('returns to the queue on %s without visit access', 
   hasPermission.mockReturnValue(false);
   const { router, approve } = await openReview();
   fireEvent.click(approve);
-  await screen.findByRole('dialog');
+  const dialog = await screen.findByRole('dialog');
   expect(screen.queryByText('Open verification visits')).toBeNull();
-  if (method === 'Escape') fireEvent.keyDown(document, { key: 'Escape' });
-  else fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  if (method === 'Escape') {
+    // Match a real keyboard interaction after the asynchronous focus trap activates.
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' });
+  } else fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   await screen.findByRole('link', { name: /Review Store/ });
   expect(router.state.location.search).toBe('?tab=in-review');
   expect(screen.queryByRole('dialog')).toBeNull();

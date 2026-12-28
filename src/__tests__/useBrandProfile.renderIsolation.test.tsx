@@ -213,6 +213,8 @@ describe('useBrandProfile render isolation', () => {
       tags: ['OldTag'],
       hashtags: ['OldTag'],
       verified: true,
+      storeStatus: 'OPEN',
+      storeAvailability: 'LIMITED',
       verificationStatus: 'APPROVED',
       verificationBadgeVisible: true,
       verifiedExplanationUrl: null,
@@ -256,6 +258,7 @@ describe('useBrandProfile render isolation', () => {
     const initialHook: BrandProfileHookState = latestHook;
     expect(initialHook.displayData.description).toBe('A stable luxury catalog.');
     expect(initialHook.displayData.hashtags).toEqual(['Luxury', 'Ready-to-wear']);
+    await waitFor(() => expect((latestHook as BrandProfileHookState | null)?.brandProfile?.storeAvailability).toBe('LIMITED'));
 
     await act(async () => {
       store.dispatch(
@@ -283,5 +286,6 @@ describe('useBrandProfile render isolation', () => {
     expect(updatedHook.displayData.country).toBe('Ghana');
     expect(updatedHook.displayData.state).toBe('Greater Accra');
     expect(updatedHook.displayData.city).toBe('Accra');
+    expect(updatedHook.brandProfile?.storeAvailability).toBe('LIMITED');
   });
 });
