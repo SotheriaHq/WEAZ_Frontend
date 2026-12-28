@@ -17,9 +17,11 @@ type Props = {
   targetType: CommentTarget;
   targetId: string;
   className?: string;
+  /** Lets the owner of the design or collection remove comments on it, as the desktop view does. */
+  contentOwnerId?: string;
 };
 
-const CommentThreadForViewer: React.FC<Props> = ({ targetType, targetId, className }) => {
+const CommentThreadForViewer: React.FC<Props & { viewerId?: string }> = ({ targetType, targetId, className, contentOwnerId, viewerId }) => {
   const queryClient = useQueryClient();
   const [items, setItems] = React.useState<CommentV2Dto[]>([]);
   const [hasNext, setHasNext] = React.useState(false);
@@ -142,12 +144,12 @@ const CommentThreadForViewer: React.FC<Props> = ({ targetType, targetId, classNa
       <div className="divide-y divide-white/20">
         {items.map((c) => (
           <div key={c.id} className="py-3">
-            <CommentItem comment={c} onThread={handleThread} onReply={loadReplies} onDelete={handleDelete} />
+            <CommentItem comment={c} onThread={handleThread} onReply={loadReplies} onDelete={handleDelete} currentUserId={viewerId} contentOwnerId={contentOwnerId} />
             {/* Children */}
             {c.children && c.children.length > 0 && (
               <div className="pl-10 mt-1 space-y-2">
                 {c.children.map((r) => (
-                  <CommentItem key={r.id} comment={r} onThread={handleThread} onReply={loadReplies} onDelete={handleDelete} />
+                  <CommentItem key={r.id} comment={r} onThread={handleThread} onReply={loadReplies} onDelete={handleDelete} currentUserId={viewerId} contentOwnerId={contentOwnerId} />
                 ))}
               </div>
             )}
@@ -169,7 +171,8 @@ const CommentThreadForViewer: React.FC<Props> = ({ targetType, targetId, classNa
 
 const CommentThread: React.FC<Props> = (props) => {
   const viewer = useSelector((state: RootState) => state.user.profile?.id ?? 'guest');
-  return <CommentThreadForViewer key={viewer} {...props} />;
+  // Pass the viewer so their own comments offer Delete here too, the same as the desktop panel.
+  return <CommentThreadForViewer key={viewer} {...props} viewerId={viewer === 'guest' ? undefined : viewer} />;
 };
 export default CommentThread;
 

@@ -82,6 +82,8 @@ describe('the report form', () => {
     [DELIVERED, '2026-12-27T10:00:00Z', /72 hours to report a problem ended on 27 Dec 2026/],
     ['COMPLETED', '2026-12-29T10:00:00Z', /takes no new report/],
     ['IN_PRODUCTION', null, /for 72 hours after this order is delivered/],
+    ['REFUND_IN_PROGRESS', null, /has stopped and won’t be delivered/],
+    ['CANCELLED_BY_BUYER_PRE_ACCEPTANCE', null, /question about your refund/],
   ])('shows no form for %s with a window ending %s', (status, windowEndsAt, words) => {
     render(<ReportIssueForm status={status} windowEndsAt={windowEndsAt} busy={false} onReport={vi.fn()} now={NOW} />);
     expect(screen.getByText(words)).toBeInTheDocument();

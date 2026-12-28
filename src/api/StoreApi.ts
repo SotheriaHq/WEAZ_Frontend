@@ -121,6 +121,8 @@ export interface BagStatus {
     colors: string[];
     quantity: number;
     stock: number;
+    /** Added on the page from the bag itself; the server names only the newest line. */
+    baggedSelections?: Array<{ size: string | null; color: string | null; quantity: number }>;
   };
   custom: {
     available: boolean;

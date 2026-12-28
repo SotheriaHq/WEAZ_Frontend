@@ -40,6 +40,24 @@ export function releaseProblem(finance, now = Date.now()) {
   return finance.escrowStatus === 'HELD' || finance.escrowStatus === 'PARTIALLY_RELEASED' ? (now - due > 3_600_000 ? 'due more than an hour ago, and still held' : null) : null;
 }
 
+/** Dates of one order that do not follow each other. Missing dates are skipped. */
+export function datesOutOfOrder(order) {
+  const steps = [['placed', order.createdAt], ['paid', order.paidAt ?? order.financeBreakdown?.paidAt], ['delivered', order.deliveredAt], ['receipt confirmed', order.buyerConfirmedDeliveryAt], ['completed', order.completedAt]].filter(([, at]) => at).map(([name, at]) => [name, new Date(at).getTime()]);
+  const wrong = steps.slice(1).filter(([, at], i) => at < steps[i][1] - 60_000).map(([name], i) => `${name} before ${steps[steps.findIndex((step) => step[0] === name) - 1][0]}`);
+  if (order.promisedProductionAt && order.promisedDeliveryAt && new Date(order.promisedDeliveryAt) < new Date(order.promisedProductionAt)) wrong.push('delivery promised before production');
+  return wrong;
+}
+
+/** Places in a brand's queue must be different and lie inside the queue. */
+export function queueProblems(orders) {
+  const waiting = orders.filter((order) => order.queue?.position);
+  const places = waiting.map((order) => order.queue.position);
+  const wrong = places.filter((place, i) => places.indexOf(place) !== i).map((place) => `two orders at place ${place}`);
+  for (const { queue } of waiting) if (queue.position > queue.waitingCount) wrong.push(`place ${queue.position} of ${queue.waitingCount}`);
+  for (const { queue, status } of orders) if (queue?.position && /^(COMPLETED|CLOSED|DISPUTED|REFUND_IN_PROGRESS|CANCELLED\w*)$/.test(status)) wrong.push(`${status.toLowerCase()} order still has a place`);
+  return wrong;
+}
+
 /** The page a notice opens, or null when the notice names none. */
 export function noticeTarget(notice) {
   const raw = notice.payload?.targetUrl ?? notice.targetUrl;
@@ -130,6 +148,26 @@ export default [
         const total = Number(order.totalAmount ?? order.buyerPriceSummary?.grandTotal);
         ctx.check('Its page shows none of it', !view.crashed && !view.text.includes(String(order.orderNumber ?? order.id)) && (!total || kind === 'custom' || !view.text.includes(grouped(total))), view.crashed);
       });
+    },
+  },
+  {
+    id: 'shopper-order-dates', role: 'shopper', lines: { 'ORDER-01': 'part', 'ORDER-02': 'part' },
+    title: 'The dates of every order follow each other',
+    async run(ctx) {
+      const orders = await buyerOrders(ctx);
+      if (!orders.length) return ctx.blocked('This shopper has no orders.');
+      for (const item of orders) { const wrong = datesOutOfOrder(item.order); ctx.check(`${nameOf(item)}: dates follow each other`, wrong.length === 0, wrong, [item.kind === 'custom' ? 'ORDER-02' : 'ORDER-01']); }
+    },
+  },
+  {
+    id: 'brand-queue-in-order', role: 'brand', lines: { 'ORDER-02': 'part' },
+    title: 'The custom order queue gives each order its own place',
+    async run(ctx) {
+      const orders = (await brandOrders(ctx)).filter((item) => item.kind === 'custom').map((item) => item.order);
+      if (!orders.some((order) => order.queue)) return ctx.blocked('No custom order here carries queue details.');
+      const wrong = queueProblems(orders);
+      ctx.check('Places are different, inside the queue, and gone when an order has ended', wrong.length === 0, wrong.slice(0, 5));
+      if (!orders.some((order) => order.queue?.position)) ctx.note('No order is waiting right now, so only ended orders were judged.');
     },
   },
   noticeFlow('shopper', { 'SHOP-01': 'part' }),

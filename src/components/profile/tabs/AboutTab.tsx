@@ -86,9 +86,9 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex items-end p-8">
             <div>
-              <h1 className="text-4xl md:text-5xl font-bold text-white mb-2">
+              <h2 className="text-4xl md:text-5xl font-bold text-white mb-2">
                 {brandData.brandName}
-              </h1>
+              </h2>
               <p className="text-xl text-white/90">
                 {brandData.businessType || 'Fashion Brand'}
               </p>
@@ -99,8 +99,7 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
 
       {/* Brand Story */}
       <section className="bg-white dark:bg-gray-900 rounded-2xl p-8 shadow-sm border border-gray-200 dark:border-gray-700">
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-          <span className="w-1 h-8 bg-gradient-to-b from-purple-600 to-pink-600 rounded-full"></span>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
           Our Story
         </h2>
         <div className="prose prose-lg max-w-none dark:prose-invert">
@@ -115,8 +114,8 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
         {/* Business Type Card */}
         <Card variant="elevated" padding="lg" className="hover:shadow-xl transition-shadow">
           <div className="flex flex-col items-center text-center">
-            <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center mb-4">
-              <Building2 className="w-8 h-8 text-white" />
+            <div className="w-16 h-16 bg-gray-100 dark:bg-white/10 rounded-2xl flex items-center justify-center mb-4">
+              <Building2 className="w-8 h-8 text-gray-700 dark:text-gray-200" />
             </div>
             <h3 className="font-semibold text-gray-900 dark:text-white text-lg mb-2">
               Business Type
@@ -135,8 +134,8 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
         {/* Location Card */}
         <Card variant="elevated" padding="lg" className="hover:shadow-xl transition-shadow">
           <div className="flex flex-col items-center text-center">
-            <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl flex items-center justify-center mb-4">
-              <MapPin className="w-8 h-8 text-white" />
+            <div className="w-16 h-16 bg-gray-100 dark:bg-white/10 rounded-2xl flex items-center justify-center mb-4">
+              <MapPin className="w-8 h-8 text-gray-700 dark:text-gray-200" />
             </div>
             <h3 className="font-semibold text-gray-900 dark:text-white text-lg mb-2">
               Location
@@ -150,8 +149,8 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
         {/* Specialties Card */}
         <Card variant="elevated" padding="lg" className="hover:shadow-xl transition-shadow">
           <div className="flex flex-col items-center text-center">
-            <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center mb-4">
-              <Tag className="w-8 h-8 text-white" />
+            <div className="w-16 h-16 bg-gray-100 dark:bg-white/10 rounded-2xl flex items-center justify-center mb-4">
+              <Tag className="w-8 h-8 text-gray-700 dark:text-gray-200" />
             </div>
             <h3 className="font-semibold text-gray-900 dark:text-white text-lg mb-2">
               Specialties
@@ -159,7 +158,7 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
             <div className="flex flex-wrap gap-2 justify-center mt-2">
               {brandData.tags.length > 0 ? (
                 brandData.tags.map((tag) => (
-                  <Badge key={tag} variant="primary" size="sm">
+                  <Badge key={tag} variant="default" size="sm">
                     {tag}
                   </Badge>
                 ))
@@ -173,7 +172,7 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
 
       {/* Social Links Section */}
       {socialLinks.length > 0 && (
-        <section className="text-center py-12 bg-gradient-to-r from-neutral-50 via-pink-50 to-indigo-50 dark:from-neutral-900/20 dark:via-pink-900/20 dark:to-indigo-900/20 rounded-2xl border border-calm-border">
+        <section className="text-center py-12 bg-gray-50 dark:bg-white/5 rounded-2xl">
           <h3 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
             Connect With Us
           </h3>

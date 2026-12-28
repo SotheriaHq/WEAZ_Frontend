@@ -5,6 +5,10 @@ import { formatDayTime } from '@/lib/dayTime';
 import { ISSUE_TYPES, MAX_ISSUE_PHOTOS, type IssueReport } from './reportIssue';
 
 const MIN_WORDS = 10;
+const SUPPORT_EMAIL = 'support@weaz.me';
+
+/** Nothing will be delivered on these, so the 72 hours never start. */
+const STOPPED = new Set(['REFUND_IN_PROGRESS', 'REJECTED_BY_BRAND', 'CANCELLED_BY_BUYER_PRE_ACCEPTANCE']);
 
 export function ReportIssueForm({ status, windowEndsAt, busy, onReport, now = Date.now() }: {
   status: string;
@@ -21,6 +25,13 @@ export function ReportIssueForm({ status, windowEndsAt, busy, onReport, now = Da
   const id = useId();
   const endsAt = windowEndsAt && Number.isFinite(Date.parse(windowEndsAt)) ? windowEndsAt : null;
   const delivered = status === 'DELIVERED_PENDING_BUYER_CONFIRMATION';
+
+  if (!endsAt && STOPPED.has(status)) {
+    return <p className="py-3 text-sm text-gray-600 dark:text-gray-300">
+      This order has stopped and won’t be delivered. If you have a question about your refund, write
+      to <a className="text-link underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+    </p>;
+  }
 
   if (!delivered || !endsAt || Date.parse(endsAt) < now) {
     return <p className="py-3 text-sm text-gray-600 dark:text-gray-300">

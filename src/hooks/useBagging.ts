@@ -12,7 +12,7 @@ import {
 import { useBagFlow } from '@/features/bagging/BagFlowProvider';
 import { BagApi } from '@/api/BagApi';
 import { getApiSessionScope } from '@/api/httpClient';
-import { isBagStockRejection } from '@/features/bagging/bagSelectorInventory';
+import { baggedSelectionsOf, canBagAnotherSelection, isBagStockRejection, withBaggedSelections } from '@/features/bagging/bagSelectorInventory';
 import {
   type BagDefaultAction,
   type BagPulseStatus,
@@ -197,14 +197,15 @@ export function useBagging() {
       const opener = options.restoreFocusTo === undefined ? (document.activeElement instanceof HTMLElement ? document.activeElement : null) : options.restoreFocusTo;
       const scope = getApiSessionScope();
       const status = statusByProductId[product.id] ?? (await prepareBag(product.id));
+      const choices = withBaggedSelections(status, baggedSelectionsOf(product.id, cartItems, status));
       if (bagFlow) {
-        bagFlow.openSelector(product, status, scope === getApiSessionScope() ? opener : null);
+        bagFlow.openSelector(product, choices, scope === getApiSessionScope() ? opener : null);
       } else {
-        options.onOpenSelector?.(status, product);
+        options.onOpenSelector?.(choices, product);
       }
       return status;
     },
-    [bagFlow, prepareBag, statusByProductId],
+    [bagFlow, cartItems, prepareBag, statusByProductId],
   );
 
   const beginCustomFlow = useCallback(
@@ -360,7 +361,11 @@ export function useBagging() {
         return { action: 'DISABLED', status };
       }
 
-      if (status.standard.alreadyBagged || status.custom.alreadyBagged) {
+      const wantedSize = options.size ?? product.selectedSize;
+      const wantedColor = options.color ?? product.selectedColor;
+      const bagged = baggedSelectionsOf(product.id, cartItems, status);
+      if ((status.standard.alreadyBagged || status.custom.alreadyBagged) &&
+          !canBagAnotherSelection(status, bagged, wantedSize, wantedColor)) {
         if (bagFlow) {
           bagFlow.openExistingBag(product, status);
         } else {
@@ -378,11 +383,12 @@ export function useBagging() {
       }
 
       if (status.ui.defaultAction === 'OPEN_SELECTOR') {
-        const selection = { ...product, selectedSize: options.size ?? product.selectedSize, selectedColor: options.color ?? product.selectedColor };
+        const selection = { ...product, selectedSize: wantedSize, selectedColor: wantedColor };
+        const choices = withBaggedSelections(status, bagged);
         if (bagFlow) {
-          bagFlow.openSelector(selection, status, scope === getApiSessionScope() ? opener : null);
+          bagFlow.openSelector(selection, choices, scope === getApiSessionScope() ? opener : null);
         } else {
-          options.onOpenSelector?.(status, selection);
+          options.onOpenSelector?.(choices, selection);
         }
         return { action: 'OPEN_SELECTOR', status };
       }
@@ -444,7 +450,7 @@ export function useBagging() {
       }
       return { action: status.ui.defaultAction, status };
     },
-    [addStandard, bagFlow, brandBagBlocked, dispatch, isAuthenticated, prepareBag],
+    [addStandard, bagFlow, brandBagBlocked, cartItems, dispatch, isAuthenticated, prepareBag],
   );
 
   const getPulseStatus = useCallback(

@@ -197,4 +197,8 @@ describe('Catalog Store interactive search',()=>{
    else Reflect.deleteProperty(Element.prototype,'scrollIntoView');
   }
  });
+ it('asks for only the categories this store uses',async()=>{
+  mount();await screen.findByRole('button',{name:'Linen product'});
+  await waitFor(()=>expect(mock.get).toHaveBeenCalledWith('/products/categories',expect.objectContaining({params:{brandId:brand}})));
+ });
 });

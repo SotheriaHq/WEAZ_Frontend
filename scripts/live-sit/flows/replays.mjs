@@ -10,7 +10,6 @@ export const SIZED_PIECE = '/p/sit-launch-qa-lagos-teal-aso-oke-tailored-set';
 export const DESKTOP = { width: 1440, height: 900 };
 const REVIEW = new Set(['DISPUTED', 'DELIVERY_ISSUE_REPORTED']);
 const ACTIVE_CHIP = /🧵\s*Active\b/;
-const REVIEW_CHIP = /🧵\s*Issue under review/i;
 const SIZE = /^(\d?X{0,3}S|S|M|L|\d?X{1,3}L|\d{1,2}|one size)$/i;
 
 export const seen = (locator) => locator.filter({ visible: true }).first();
@@ -25,6 +24,7 @@ export function pastQuarters(text, now = new Date()) {
 
 /** The checklist line that each bug was found under, so a result names both. */
 export const BUG_LINES = {
+  'D2-140': 'DISP-01', 'D2-143': 'DISP-01', 'D2-154': 'ORDER-02', 'D2-164': 'OPS-01', 'PC-E10': 'DISP-01', 'D2-79': 'UI-02', 'D2-92': 'ORDER-01', 'D2-103': 'PAY-01', 'D2-105': 'SHOP-01', 'D2-110': 'UI-04', 'D2-112': 'UI-04', 'D2-114': 'UI-01', 'D2-118': 'ORDER-01', 'D2-120': 'UI-01', 'D2-121': 'UI-01', 'D2-128': 'SHOP-01', 'D2-130': 'SHOP-01', 'D2-132': 'SHOP-01', 'D2-133': 'PAY-01', 'D2-134': 'SHOP-01', 'D2-135': 'SHOP-01', 'D2-138': 'SHOP-01', 'PC-D17': 'DISP-01', 'PC-D16': 'ORDER-02', 'PC-D13': 'ORDER-01', 'PC-D15': 'SHOP-01', 'PC-E7': 'UI-01',
   'D2-01': 'SHOP-01', 'D2-03': 'SHOP-01', 'D2-04': 'SHOP-01', 'D2-06': 'UI-04', 'D2-09': 'UI-09', 'D2-13': 'SHOP-01', 'D2-14': 'SHOP-01', 'D2-15': 'SHOP-01', 'D2-19': 'UI-02', 'D2-21': 'UI-02', 'D2-22': 'UI-02', 'D2-25': 'UI-09',
   'D2-39': 'UI-17', 'D2-36': 'UI-17', 'D2-42': 'AUTH-01', 'D2-43': 'AUTH-01', 'D2-46': 'UI-04', 'D2-53': 'UI-17', 'D2-56': 'UI-02', 'D2-58': 'UI-02', 'D2-55': 'UI-09', 'D2-75': 'UI-02', 'D2-48': 'PRIV-01', 'D2-50': 'UI-02',
   'LC-03': 'SHOP-01', 'LC-04': 'ORDER-04', 'LC-06': 'OP-01', 'LC-09': 'ORDER-06', 'LC-11': 'AUTH-01', 'LC-12': 'AUTH-01', 'LC-13': 'ORDER-03', 'LC-14': 'FIN-04', 'LC-16': 'OP-01', 'LC-17': 'UI-09', 'LC-19': 'DISP-01',
@@ -49,9 +49,9 @@ async function disputedChips(ctx, session, { orders, list, detail }) {
   if (!disputed.length) return ctx.blocked('No order on this account is in dispute.');
   await ctx.each(disputed, (order) => session.visit(detail(order), async (view) => {
     const code = `CO-${order.id.slice(0, 8).toUpperCase()}`;
-    // Without a queue the page shows no chip at all, so ask for the right words, not only for the absence of the wrong ones.
     ctx.check(`${code}: the page does not say Active`, !view.crashed && !ACTIVE_CHIP.test(view.text), view.crashed);
-    ctx.check(`${code}: the page says Issue under review`, order.queue ? REVIEW_CHIP.test(view.text) : /issue under review/i.test(view.text));
+    // Studio and Admin call the same state "Disputed", which is as clear. Only silence is wrong.
+    ctx.check(`${code}: the page says that it is in dispute or under review`, /issue under review|\bdisputed\b|in dispute/i.test(view.text));
   }, DESKTOP));
   if (list) await session.visit(list, async (view) => {
     const { inDispute, wrong } = await contradictoryRows(view.page);

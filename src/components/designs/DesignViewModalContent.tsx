@@ -12,7 +12,7 @@ import type { MarketItem } from '@/types/market';
 import { CommentsApi } from '@/api/CommentsApi';
 import { messagingApi } from '@/api/MessagingApi';
 import { resolveExistingBrandConversation } from '@/lib/resolveExistingBrandConversation';
-import useClipTarget from '@/features/clipping/useClipTarget';
+import useDesignClip from '@/features/clipping/useDesignClip';
 import DesignCommentsPanel from '@/components/designs/DesignCommentsPanel';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import useImagePreload from '@/hooks/useImagePreload';
@@ -23,7 +23,7 @@ import { selectIsMobile } from '@/features/uiSlice';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { formatPrice } from '@/utils/helpers';
 import { getAvatarFallback, resolveProfileImageSource } from '@/utils/profileImage';
-import LazyCustomOrderComposerPage from '@/components/custom-orders/LazyCustomOrderComposerPage';
+import CustomOrderWindow from '@/components/custom-orders/CustomOrderWindow';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import OrdersOffStamp from '@/components/commerce/OrdersOffStamp';
 import { useBagFlow } from '@/features/bagging/BagFlowProvider';
@@ -53,6 +53,7 @@ import {
   CONTENT_DISPLAY_MEDIA_CLASS,
   CONTENT_DISPLAY_RENDERER_CLASS,
 } from '@/components/media/contentDisplayPresets';
+import { isRateLimited, TOO_MANY_REQUESTS_MESSAGE } from '@/utils/errorMessage';
 import { useBrandPatchState } from '@/context/BrandPatchContext';
 import {
   patchButtonColorClasses,
@@ -63,7 +64,6 @@ import { buildDesignUrl } from '@/utils/publicUrlBuilder';
 import { buildBrandProfilePathFromMarketItem } from '@/utils/brandProfileRoute';
 import {
   fetchActiveCustomOrderConfigurationQuery,
-  useSavedStatusQuery,
 } from '@/query/queries';
 import ReportContentButton from '@/components/content-integrity/ReportContentButton';
 import { useDesignGalleryMedia } from './useDesignGalleryMedia';
@@ -127,8 +127,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const [showCommentEmojiPicker, setShowCommentEmojiPicker] = React.useState(false);
   const [postingComment, setPostingComment] = React.useState(false);
   const [externalComment, setExternalComment] = React.useState<CommentV2Dto | null>(null);
-  const [isSaved, setIsSaved] = React.useState(false);
-  const [saveBusy, setSaveBusy] = React.useState(false);
   const mobileClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const desktopClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const [messageOpen, setMessageOpen] = React.useState(false);
@@ -149,13 +147,11 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const isMobile = useSelector(selectIsMobile);
   const currentUserId = authProfile?.id;
   const dialogRef = React.useRef<HTMLDivElement>(null);
-  const customComposerRef = React.useRef<HTMLDivElement>(null);
   const [mobileDetailsOpen, setMobileDetailsOpen] = React.useState(false);
   const runwaySwipe = React.useRef<{x: number; y: number} | null>(null);
   const metaSwipeStartYRef = React.useRef<number | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { toggleClip } = useClipTarget();
   const bagFlow = useBagFlow();
   const itemId = item?.id ?? null;
   const itemCollectionId = item?.collectionId ?? null;
@@ -169,8 +165,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   });
   const activeMediaId = activeMedia?.id ?? itemId;
   const mediaPending = activeMedia?.status === 'pending';
-  const savedStatusQuery = useSavedStatusQuery('COLLECTION_MEDIA', activeMediaId, {
-    enabled: Boolean(open && activeMediaId && isAuth),
+  const { clipped: isSaved, busy: saveBusy, toggle: toggleDesignClip } = useDesignClip({
+    mediaId: activeMediaId, designId: itemCollectionId, enabled: open, isAuthenticated: isAuth,
   });
 
   const mediaPreloadUrls = React.useMemo(
@@ -275,11 +271,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     active: Boolean(open && item && !isEmbedded),
     onEscape: onClose,
   });
-  useFocusTrap({
-    containerRef: customComposerRef,
-    active: Boolean(open && item && customComposerOpen && customConfigurationId),
-    onEscape: () => setCustomComposerOpen(false),
-  });
 
 
   React.useEffect(() => {
@@ -357,16 +348,6 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       document.documentElement.style.overflow = originalHtmlOverflow;
     };
   }, [open, isEmbedded]);
-
-  React.useEffect(() => {
-    if (!open || !activeMediaId || !isAuth) {
-      setIsSaved((current) => (current ? false : current));
-      return;
-    }
-    if (typeof savedStatusQuery.data === 'boolean') {
-      setIsSaved((current) => (current === savedStatusQuery.data ? current : savedStatusQuery.data));
-    }
-  }, [activeMediaId, isAuth, open, savedStatusQuery.data]);
 
   React.useEffect(() => {
     if (!open || !canPatchBrand || !brandId) return;
@@ -493,8 +474,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     try {
       const next = await toggleStatus(item.brandId);
       toast.success(patchToastMessage(next, item.brandName));
-    } catch {
-      toast.error('Unable to update patch status right now.');
+    } catch (error) {
+      toast.error(isRateLimited(error) ? TOO_MANY_REQUESTS_MESSAGE : 'We couldn’t change your patch. Please try again.');
     }
   };
 
@@ -503,19 +484,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       toast.info(CLIP_OWN_CONTENT_TOAST);
       return;
     }
-    if (!activeMediaId || saveBusy) return;
-
-    try {
-      setSaveBusy(true);
-      await toggleClip({
-        targetType: 'COLLECTION_MEDIA',
-        targetId: activeMediaId,
-        clipped: isSaved,
-        isAuthenticated: isAuth,
-      });
-    } finally {
-      setSaveBusy(false);
-    }
+    await toggleDesignClip();
   };
 
   const handleShare = async () => {
@@ -646,34 +615,12 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
     </React.Suspense>
   ) : null;
   const customComposerOverlay =
-    customComposerOpen && customConfigurationId ? (
-      <OverlayPortal>
-        <div
-          className="fixed inset-0 z-layer-modal flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setCustomComposerOpen(false);
-            }
-          }}
-        >
-          <div ref={customComposerRef} tabIndex={-1} className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
-            <button
-              type="button"
-              aria-label="Close custom order composer"
-              onClick={() => setCustomComposerOpen(false)}
-              className="sticky top-2 float-right z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/80 text-slate-700 shadow-sm hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-            >
-              <span aria-hidden="true" className="text-base">×</span>
-            </button>
-            <LazyCustomOrderComposerPage
-              embedded
-              configurationIdOverride={customConfigurationId}
-              onClose={handleCustomOrderComposerDismiss}
-              onOrderCreated={handleCustomOrderComposerDismiss}
-            />
-          </div>
-        </div>
-      </OverlayPortal>
+    open && item && customComposerOpen && customConfigurationId ? (
+      <CustomOrderWindow
+        configurationId={customConfigurationId}
+        onClose={() => setCustomComposerOpen(false)}
+        onFinished={handleCustomOrderComposerDismiss}
+      />
     ) : null;
 
   if (isMobile && !embeddedPanel) {
