@@ -17,9 +17,13 @@ const neutralReset = 'If the account is eligible, we’ll send a password reset 
 
 type TraceEntry = { path:string; body:Record<string,unknown>; credentialsPresent:boolean; referrerPresent:boolean };
 type FetchPolicy = { credentials?: RequestCredentials; referrerPolicy?: ReferrerPolicy };
-type FixtureWindow = Window & { fixtureTokenFetchPolicies?: FetchPolicy[] };
+type FixtureWindow = Window & {
+  fixtureTokenFetchPolicies?: FetchPolicy[];
+  fixtureAuth12Events?: { removedSessionKeys: number; expiredEvents: number };
+};
+type ProfileFault = { page: Page; enabled: boolean; failures: number; recoveries: number };
 
-async function installFixture(context: BrowserContext, signedIn = false) {
+async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault) {
   const requests: TraceEntry[] = [];
   const deniedWrites: string[] = [];
   const deniedExternalDocuments: string[] = [];
@@ -67,6 +71,13 @@ async function installFixture(context: BrowserContext, signedIn = false) {
     const ok=(data:unknown)=>reply(200,{success:true,statusCode:200,message:'OK',data});
     if (method === 'OPTIONS') return route.fulfill({status:204,headers});
     if (['GET','POST'].includes(method) && /\/auth\/(profile|refresh|me)$/.test(path)) {
+      if (method === 'GET' && path.endsWith('/auth/profile') && profileFault && req.frame().page() === profileFault.page) {
+        if (profileFault.enabled) {
+          profileFault.failures++;
+          return reply(503,{message:'Synthetic temporary profile error'});
+        }
+        if (profileFault.failures) profileFault.recoveries++;
+      }
       return signedIn ? ok({accessToken:sessionToken,user:signedInProfile,...signedInProfile}) : reply(401,{message:'Unauthorized'});
     }
     if (method === 'GET') {
@@ -236,4 +247,50 @@ test('visible signed-out email verification posts once, scrubs token and offers 
   await assertTokenPolicy(page);
   expect(await page.evaluate(token=>[location.href,JSON.stringify(history.state),...Object.values(localStorage),...Object.values(sessionStorage)].some(value=>String(value).includes(token)),verificationToken)).toBe(false);
   fixture.assertIsolated();
+});
+
+test('AUTH12 keeps a healthy tab signed in during a transient profile failure in another tab', async ({page,context})=>{
+  await page.setViewportSize({width:1440,height:900});
+  const fault:ProfileFault={page,enabled:false,failures:0,recoveries:0};
+  const fixture=await installFixture(context,true,fault);
+  await page.goto('/size-charts');
+  await expect(page.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  const observer=await context.newPage();
+  await observer.setViewportSize({width:1440,height:900});
+  await observer.goto('/size-charts');
+  await expect(observer.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  await observer.evaluate(()=>{
+    const observed = {removedSessionKeys:0,expiredEvents:0};
+    (window as FixtureWindow).fixtureAuth12Events=observed;
+    window.addEventListener('storage',event=>{
+      if(event.storageArea===localStorage && event.newValue===null && /^(?:ARU|WIEZ|THREADLY)_(?:USER|ACCESS_TOKEN)$/.test(event.key ?? '')) observed.removedSessionKeys++;
+    });
+    window.addEventListener('auth:expired',()=>{observed.expiredEvents++;});
+  });
+
+  const healthy=async()=>{
+    await expect(observer.getByRole('button',{name:/Profile menu/})).toBeVisible();
+    await expect(observer.getByRole('button',{name:'Reconnect',exact:true})).toHaveCount(0);
+    expect(await observer.evaluate(id=>Boolean(localStorage.getItem('ARU_ACCESS_TOKEN')) && JSON.parse(localStorage.getItem('ARU_USER') ?? '{}').id===id,signedInProfile.id)).toBe(true);
+    expect(await observer.evaluate(()=>(window as FixtureWindow).fixtureAuth12Events)).toEqual({removedSessionKeys:0,expiredEvents:0});
+  };
+
+  fault.enabled=true;
+  const failure=page.waitForResponse(response=>new URL(response.url()).origin===fixtureApi && new URL(response.url()).pathname.endsWith('/auth/profile') && response.status()===503);
+  await page.reload();
+  await failure;
+  await expect(page.getByRole('button',{name:'Reconnect',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Profile menu/})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Sign In',exact:true})).toHaveCount(0);
+  expect(fault.failures).toBeGreaterThan(0);
+  await healthy();
+
+  fault.enabled=false;
+  await page.getByRole('button',{name:'Reconnect',exact:true}).click();
+  await expect.poll(()=>fault.recoveries).toBeGreaterThan(0);
+  await expect(page.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Reconnect',exact:true})).toHaveCount(0);
+  await healthy();
+  fixture.assertIsolated();
+  await observer.close();
 });
