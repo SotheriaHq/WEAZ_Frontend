@@ -322,5 +322,29 @@ describe('public Runway masonry card chrome', () => {
     renderDesignCard(baseUser, { ...baseItem, acceptsOrders: false }, { variant: 'runway' });
     const bagButtons = screen.getAllByRole('button', { name: 'Bag It' });
     for (const button of bagButtons) expect(button).toBeDisabled();
+    expect(screen.queryByRole('img', { name: 'Custom Order' })).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Custom Order available')).not.toBeInTheDocument();
+    expect(screen.getAllByTitle('Orders are off. This brand is not verified yet.').length).toBeGreaterThan(0);
+  });
+
+  it('keeps the custom availability marker and Bag It for an order-enabled Runway brand', () => {
+    renderDesignCard(baseUser, { ...baseItem, acceptsOrders: true }, { variant: 'runway' });
+    expect(screen.getByRole('img', { name: 'Custom Order' })).toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', { name: 'Bag It' })) expect(button).toBeEnabled();
+  });
+
+  it.each([true, false])('matches custom availability in the standard card menu (%s)', (acceptsOrders) => {
+    const { container } = renderDesignCard(null, { ...baseItem, acceptsOrders });
+    const menu = container.querySelector('button svg circle[cx="12"][cy="5"]')?.closest('button');
+    expect(menu).toBeInTheDocument();
+    fireEvent.click(menu!);
+    if (acceptsOrders) {
+      expect(screen.getByText('Custom Available')).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'Custom Order' })).toBeInTheDocument();
+    } else {
+      expect(screen.queryByText('Custom Available')).not.toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: 'Custom Order' })).not.toBeInTheDocument();
+    }
+    expect(screen.getByRole('button', { name: 'Stop seeing this' })).toBeInTheDocument();
   });
 });
