@@ -11,7 +11,7 @@ export const thirdApi = (path, role, faults) => {
   const done = role === 'shopper' && FINISHED.find((order) => path === `/custom-orders/${order.id}`);
   if (done) return done;
   if (path === `/designs/${DESIGN}/custom-order-configuration`) return { id: 'configuration' };
-  if (path === `/designs/${DESIGN}`) return { id: DESIGN, title: 'Navy Agbada', status: 'PUBLISHED' };
+  if (path === `/designs/${DESIGN}`) return { id: DESIGN, title: 'Navy Agbada', status: 'PUBLISHED', ownerId: '00000000-0000-4000-8000-000000000003' };
   if (role === 'shopper' && path === '/store/cart') return { items: [] };
   if (role === 'shopper' && path === '/custom-orders/checkout-bag') return { items: [] };
   if (role === 'admin' && path === '/admin/finance/escrow-holds') return { items: [{ id: 'h', referenceId: '00000000-0000-4000-8000-000000000030', holdType: 'CUSTOM_ORDER', status: faults.notFrozen ? 'RELEASED' : 'FROZEN', canManualRelease: Boolean(faults.notFrozen) }] };

@@ -3,6 +3,7 @@
 // tests can show that a flow fails when the site is wrong.
 import { API_ORIGIN, SITE_ORIGIN } from '../guard.mjs';
 import { FINISHED, thirdApi, thirdPages } from './stand-in-third.mjs';
+import { REFUNDING, fourthApi, fourthPages, fourthTitle } from './stand-in-fourth.mjs';
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const BRAND = uuid(1); const OTHER = uuid(2); const OWNER = uuid(3);
@@ -114,7 +115,7 @@ export function standIn({ faults = {} } = {}) {
     ...(view === 'admin' ? { disputeFunds: { frozenForDispute: 5000, activeRelease: null } } : {}),
   });
   const money = { itemSubtotal: 95000, shippingAmount: 2500, discountAmount: 0, grossAmount: 97500, paymentReference: 'REF-1', escrowStatus: faults.lateRelease ? 'HELD' : 'RELEASED', releaseSchedule: [{ stage: 'DELIVERED_RELEASE', eligibleAt: '2026-12-03T00:00:00Z', releasedAt: faults.lateRelease ? null : '2026-12-03T00:10:00Z' }] };
-  const payment = { reference: 'REF-1', state: 'ORDER_READY', amount: 97500, processingFee: 1586.3, totalCharged: faults.wrongTotal ? 99000 : 99086.3, orderCount: 1 };
+  const payment = { reference: 'REF-1', state: 'ORDER_READY', amount: 97500, processingFee: 1586.3, totalCharged: faults.wrongTotal ? 99000 : 99086.3, orderCount: 1, refunds: [{ orderId: uuid(35), orderType: 'CUSTOM', amount: 107500, currency: 'NGN', status: 'PROCESSING' }] };
   const standardOrder = (view, id = uuid(40)) => ({ id, buyerId: id === uuid(40) ? uuid(10) : uuid(11), paymentStatus: 'PAID', totalAmount: 97500, financeBreakdown: money, buyerReceipt: { grossAmount: faults.wrongReceipt ? 95000 : 97500 }, status: 'DELIVERED', deliveredAt: '2026-12-01T00:00:00Z', contactMasked: view === 'brand' ? false : undefined, contactInfo: { email: 'shopper@fixture.invalid', phone: '+2348000000000' }, brand: { name: 'Stand-in' } });
 
   const roleOf = (request) => { const token = (request.headers().authorization ?? '').split(/[ .]/).pop(); return accounts[token] ? token : 'guest'; };
@@ -156,6 +157,8 @@ export function standIn({ faults = {} } = {}) {
     if (HIDDEN.some((item) => path.endsWith(item.id))) return faults.draftOpen ? ok(HIDDEN[0]) : no(404);
     if (path === '/notifications' && ['shopper', 'brand'].includes(role)) return ok({ items: [{ id: uuid(80), type: 'ORDER_STATUS_UPDATED', payload: { targetUrl: '/deep/link' } }] });
     if (path === '/payment/attempts' && role === 'shopper') return ok({ items: [payment, ...(faults.paidTwice ? [{ ...payment, reference: 'REF-1' }] : [])], nextCursor: null });
+    const fourth = fourthApi(path, role, faults, query);
+    if (fourth) return ok(fourth);
     if (path === `/brands/${BRAND}/products`) return ok({ items: role === 'brand' ? [product, ...records.values()] : [product] });
     if (path === `/brands/${OTHER}/products`) return ok({ items: [] });
     if (path === `/products/${product.id}`) return ok(product);
@@ -189,7 +192,7 @@ export function standIn({ faults = {} } = {}) {
     if (path.startsWith('/brands/')) return no(403);
     if (path === '/store/status') return ok({ isStoreOpen: Boolean(faults.openUnapproved) });
     if (role === 'shopper' && path === '/store/orders') return ok({ items: [standardOrder()] });
-    if (role === 'shopper' && path === '/custom-orders') return ok([customOrder(), ...FINISHED]);
+    if (role === 'shopper' && path === '/custom-orders') return ok([customOrder(), ...FINISHED, REFUNDING]);
     if (role === 'shopper' && path.startsWith('/custom-orders/')) return ok(customOrder());
     if (role === 'shopper' && path.startsWith('/store/orders/')) return path.endsWith(uuid(41)) && !faults.otherOrder ? no(404) : ok(standardOrder());
     return no(404);
@@ -206,6 +209,7 @@ export function standIn({ faults = {} } = {}) {
     if ((faults.plainGuestTitles && ['/search', '/login', '/signup', '/trending'].includes(pathname)) || (faults.plainLegalTitle && ['/legal', '/admin/finance'].includes(pathname))) title = 'ARU';
     if (faults.echoTitle && pathname.startsWith('/market/sections/')) title = 'Live Check No Such List';
     if (faults.sameTitles && role === 'shopper') title = 'ARU';
+    title = fourthTitle(pathname, faults) ?? title;
     const parts = ['<h2>Stand-in page with enough words</h2>'];
     const photo = `<img alt="" width="80" height="80" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"/>')}">`;
     if (['/market', '/search'].includes(pathname) || pathname.startsWith('/p/')) parts.push(`<p>${product.name} ₦1,000</p>${photo}`);
@@ -216,7 +220,7 @@ export function standIn({ faults = {} } = {}) {
       if (faults.nairaCode) parts.push('<p>NGN 5,000</p>');
       if (searchParams.get('kind') === 'custom') parts.push(`<p>Issue under review</p>${faults.liveClock ? '<p>3 days left</p>' : ''}${faults.activeChip ? '<p>🧵 Active</p>' : ''}<h3>A way to settle this</h3><button>Yes, that works</button><button>No, keep looking at it</button>`);
     }
-    parts.push(...demoPages(url, faults, role), ...cyclePages(url, faults, role), ...thirdPages(url, faults, role));
+    parts.push(...demoPages(url, faults, role), ...cyclePages(url, faults, role), ...thirdPages(url, faults, role), ...fourthPages(url, faults, role));
     if (pathname.startsWith('/orders/')) parts.push(faults.reviewClash ? '<p>Reviews are temporarily unavailable.</p><button>Write a review</button>' : '<button>Write a review</button>');
     if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<p id="late"></p><script>fetch('${API_ORIGIN}/brands/${BRAND}/custom-orders/'+location.pathname.split('/').pop(),{headers:{Authorization:'Bearer ${bearer(role)}'}}).then(r=>r.json()).then(({data:o})=>{const due=new Date(o.promisedProductionAt);if(${Boolean(faults.alwaysLate)}||(!${Boolean(faults.neverLate)}&&o.status==='IN_PRODUCTION'&&due<new Date()))late.textContent='Overdue since '+due.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})})</script>`);
     if (pathname === '/runway' && role === 'shopper') parts.push(`<script>addEventListener('online',()=>{const me='${accounts.shopper.id}:${uuid(900)}:1:User';for(const [key,path] of [['offline_thread_queue_v1',x=>'/collections/'+x.id+'/reactions/thread'],['offline_comment_queue_v1',x=>'/api/v1/collections/'+x.targetId+'/comments']])for(const x of JSON.parse(localStorage.getItem(key)||'[]'))if(!${Boolean(faults.deafQueue)}&&(${Boolean(faults.anyonesQueue)}||x.ownerId===me))fetch('${API_ORIGIN}'+path(x),{method:'POST'}).catch(()=>{})})</script>`);
