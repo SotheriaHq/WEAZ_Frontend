@@ -167,10 +167,12 @@ const draftConfig={
   notes:null,isActive:true,currentVersion:1,fabricRuleBasis:{id:'fixture-basis',label:'Fixture basis',measurementKeys:points.map(point=>point.key)},
   rules:[{id:'fixture-rule',priority:1,conditionsJson:{},outputYards:'4',isFallback:true}],
 };
-async function installExistingDraft(page:Page,mode:'retry-save'|'publish'){
+async function installExistingDraft(page:Page,mode:'retry-save'|'publish'|'revision'|'published'){
   const unexpectedWrites:string[]=[];
   await installOwnerMocks(page,unexpectedWrites);
-  let medias:Array<Record<string,unknown>>=[],coverMediaId:string|undefined,status='DRAFT',draftVersion=3;
+  let medias:Array<Record<string,unknown>>=mode==='revision'||mode==='published'?requiredViews.map((viewSlot,index)=>({id:'fixture-media-'+index,fileUploadId:'fixture-file-'+index,viewSlot,orderIndex:index,file:{id:'fixture-file-'+index,url:cover}})):[],coverMediaId:string|undefined=mode==='revision'||mode==='published'?'fixture-media-0':undefined,status=mode==='revision'||mode==='published'?'PUBLISHED':'DRAFT',draftVersion=3;
+  let description='Existing synthetic commercial description';
+  const pendingRevision={submissionId:'fixture-revision-submission',status:'IN_REVIEW',description:'Synthetic proposed description awaiting independent review'};
   const initializations:unknown[]=[],uploads:string[]=[],finalizations:Array<{body:any;key:string}>=[],metadataWrites:unknown[]=[],orderedActions:string[]=[];
   let releaseFirstFinalize!:()=>void;
   const firstFinalizeBarrier=new Promise<void>(resolve=>{releaseFirstFinalize=resolve;});
@@ -178,16 +180,17 @@ async function installExistingDraft(page:Page,mode:'retry-save'|'publish'){
     status:statusCode,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PATCH,PUT,OPTIONS','access-control-allow-headers':route.request().headers()['access-control-request-headers']??'authorization,content-type,idempotency-key'},
     contentType:'application/json',body:JSON.stringify({statusCode,data,message:statusCode>=400?'Synthetic failure':'OK'}),
   });
-  const detail=()=>({id:existingDesignId,title:existingTitle,description:'Existing synthetic commercial description',minPrice:95000,maxPrice:140000,tags:['fixtureweave'],categoryId,subCategoryId:types[0].id,type:'EVERYBODY',visibility:'PRIVATE',status,publicationStatus:status,draftVersion,coverMediaId,medias,filters:[{dimensionId:'dimension-style',valueId:'fixture-style'}],customMeasurementKeys:points.map(point=>point.key)});
+  const detail=()=>({id:existingDesignId,title:existingTitle,description,minPrice:95000,maxPrice:140000,tags:['fixtureweave'],categoryId,subCategoryId:types[0].id,type:'EVERYBODY',visibility:mode==='revision'||mode==='published'?'PUBLIC':'PRIVATE',status,publicationStatus:status,draftVersion,coverMediaId,medias,filters:[{dimensionId:'dimension-style',valueId:'fixture-style'}],customMeasurementKeys:points.map(point=>point.key)});
   await page.route(new RegExp('/designs/'+existingDesignId+'(?:/|\\?|$)'),async route=>{
     const req=route.request(),path=new URL(req.url()).pathname,method=req.method();
     if(method==='OPTIONS')return route.fallback();
     if(path.endsWith('/designs/'+existingDesignId)&&method==='GET')return response(route,detail());
     if(path.endsWith('/designs/'+existingDesignId)&&method==='PATCH'){
       metadataWrites.push(req.postDataJSON());orderedActions.push('metadata');
-      return response(route,detail());
+      if(mode==='published')description=req.postDataJSON().description;
+      return response(route,mode==='revision'?{...detail(),pendingRevision}:detail());
     }
-    if(path.endsWith('/custom-order-configuration')&&method==='GET')return response(route,mode==='publish'?draftConfig:null,mode==='publish'?200:404);
+    if(path.endsWith('/custom-order-configuration')&&method==='GET')return response(route,mode!=='retry-save'?draftConfig:null,mode!=='retry-save'?200:404);
     if(path.endsWith('/media/initialize')&&method==='POST'){
       const body=req.postDataJSON();
       initializations.push(body);orderedActions.push('initialize');
@@ -206,6 +209,8 @@ async function installExistingDraft(page:Page,mode:'retry-save'|'publish'){
         // The real finalize response can be metadata-only. GET is authoritative.
         return response(route,{id:existingDesignId,status:'DRAFT',medias:[]});
       }
+      if(mode==='revision')return response(route,{...detail(),pendingRevision});
+      if(mode==='published')return response(route,detail());
       status='IN_REVIEW';return response(route,{id:existingDesignId,status,publicationStatus:status});
     }
     return route.fallback();
@@ -218,10 +223,10 @@ async function installExistingDraft(page:Page,mode:'retry-save'|'publish'){
   });
   await page.route(/\/custom-fabric-rule-bases(?:\?|$)/,route=>{
     if(route.request().method()!=='GET')return route.fallback();
-    return response(route,mode==='publish'?[draftConfig.fabricRuleBasis]:[]);
+    return response(route,mode!=='retry-save'?[draftConfig.fabricRuleBasis]:[]);
   });
   await page.route(/\/custom-order-configurations\/fixture-config(?:\?|$)/,route=>{
-    if(route.request().method()!=='PATCH'||mode!=='publish')return route.fallback();
+    if(route.request().method()!=='PATCH'||mode==='retry-save')return route.fallback();
     return response(route,draftConfig);
   });
   await page.route(/\/legal\/versions(?:\?|$)/,route=>response(route,{documents:['CONTENT_POLICY','COMMUNITY_GUIDELINES','COPYRIGHT_POLICY'].map(key=>({key,version:'fixture'}))}));
@@ -316,4 +321,60 @@ test('existing draft Go live waits for taxonomy hydration and durable media befo
   expect(fixture.uploads).toHaveLength(4);
   expect(fixture.getDetail().medias).toHaveLength(4);
   expect(fixture.unexpectedWrites).toEqual([]);
+});
+
+
+test('published pre-review edit reports a staged revision instead of false live success',async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  const fixture=await installExistingDraft(page,'revision');
+  await page.goto('/designs/'+existingDesignId+'/edit');
+  await dismissConsent(page);
+  await expect(page.getByPlaceholder("e.g., Summer Breeze '24")).toHaveValue(existingTitle,{timeout:30000});
+  await expect(page.getByText('Visual Assets (4/6)')).toBeVisible();
+  await page.getByPlaceholder('Inspired by the warm coastal breeze of Lagos...').fill('Synthetic proposed description awaiting independent review');
+  await page.getByRole('button',{name:/2\. Commercial & Sizing/}).click();
+  const update=page.getByRole('button',{name:'Update Design',exact:true});
+  await expect(update).toBeEnabled({timeout:30000});
+  await update.click();
+  const confirmation=page.getByRole('dialog',{name:'Review before taking design live'});
+  await confirmation.getByRole('button',{name:'Go live',exact:true}).click();
+  await expect.poll(()=>fixture.finalizations.length).toBe(1);
+  expect(fixture.finalizations[0].body).toMatchObject({action:'publish',shouldPublish:true,completions:[]});
+  expect(fixture.metadataWrites).toHaveLength(1);
+  expect(fixture.metadataWrites[0]).toMatchObject({description:'Synthetic proposed description awaiting independent review'});
+  expect(fixture.initializations).toHaveLength(0);
+  expect(fixture.uploads).toHaveLength(0);
+  expect(fixture.getDetail().status).toBe('PUBLISHED');
+  expect(fixture.unexpectedWrites).toEqual([]);
+  // The unchanged public revision remains PUBLISHED; the new revision is
+  // IN_REVIEW according to both mocked server mutation responses.
+  await expect(page.getByText('Design submitted for review.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Design is live.',{exact:true})).toHaveCount(0);
+});
+
+test('published direct edit without pending revision retains live success',async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  const fixture=await installExistingDraft(page,'published');
+  await page.goto('/designs/'+existingDesignId+'/edit');
+  await dismissConsent(page);
+  await expect(page.getByPlaceholder("e.g., Summer Breeze '24")).toHaveValue(existingTitle,{timeout:30000});
+  await expect(page.getByText('Visual Assets (4/6)')).toBeVisible();
+  await page.getByPlaceholder('Inspired by the warm coastal breeze of Lagos...').fill('Synthetic proposed description awaiting independent review');
+  await page.getByRole('button',{name:/2\. Commercial & Sizing/}).click();
+  const update=page.getByRole('button',{name:'Update Design',exact:true});
+  await expect(update).toBeEnabled({timeout:30000});
+  await update.click();
+  const confirmation=page.getByRole('dialog',{name:'Review before taking design live'});
+  await confirmation.getByRole('button',{name:'Go live',exact:true}).click();
+  await expect.poll(()=>fixture.finalizations.length).toBe(1);
+  expect(fixture.finalizations[0].body).toMatchObject({action:'publish',shouldPublish:true,completions:[]});
+  expect(fixture.metadataWrites).toHaveLength(1);
+  expect(fixture.metadataWrites[0]).toMatchObject({description:'Synthetic proposed description awaiting independent review'});
+  expect(fixture.initializations).toHaveLength(0);
+  expect(fixture.uploads).toHaveLength(0);
+  expect(fixture.getDetail().status).toBe('PUBLISHED');
+  expect(fixture.getDetail().description).toBe('Synthetic proposed description awaiting independent review');
+  expect(fixture.unexpectedWrites).toEqual([]);
+  await expect(page.getByText('Design is live.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Design submitted for review.',{exact:true})).toHaveCount(0);
 });
