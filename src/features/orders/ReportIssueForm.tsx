@@ -1,12 +1,10 @@
 import { useId, useRef, useState } from 'react';
 import type { CustomOrderIssueType } from '@/api/CustomOrderApi';
 import UniversalSelect from '@/components/forms/UniversalSelect';
+import { formatDayTime } from '@/lib/dayTime';
 import { ISSUE_TYPES, MAX_ISSUE_PHOTOS, type IssueReport } from './reportIssue';
 
 const MIN_WORDS = 10;
-const day = (value: string) => new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true,
-}).format(new Date(value));
 
 export function ReportIssueForm({ status, windowEndsAt, busy, onReport, now = Date.now() }: {
   status: string;
@@ -27,7 +25,7 @@ export function ReportIssueForm({ status, windowEndsAt, busy, onReport, now = Da
   if (!delivered || !endsAt || Date.parse(endsAt) < now) {
     return <p className="py-3 text-sm text-gray-600 dark:text-gray-300">
       {endsAt && Date.parse(endsAt) < now
-        ? `The 72 hours to report a problem ended on ${day(endsAt)}.`
+        ? `The 72 hours to report a problem ended on ${formatDayTime(endsAt)}.`
         : endsAt
           ? 'This order takes no new report. Message the maker if something is wrong.'
           : 'You can report a problem for 72 hours after this order is delivered.'}
@@ -49,7 +47,7 @@ export function ReportIssueForm({ status, windowEndsAt, busy, onReport, now = Da
       }
     }}>
       <p className="text-sm text-gray-600 dark:text-gray-300">
-        You can report until {day(endsAt)}. ARU then reviews it with you and the maker.
+        You can report until {formatDayTime(endsAt)}. ARU then reviews it with you and the maker.
       </p>
       <UniversalSelect label="What is wrong?" value={issueType} placeholder="Choose one"
         onChange={(value) => setIssueType(value as CustomOrderIssueType)} options={[...ISSUE_TYPES]} />

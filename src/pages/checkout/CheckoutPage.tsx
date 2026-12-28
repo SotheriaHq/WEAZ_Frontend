@@ -83,6 +83,7 @@ import {
 } from '@/pages/checkout/paymentFlow';
 import { AruIcon } from '@/components/icons/AruIcon';
 import { useSmartBack } from '@/hooks/useSmartBack';
+import { formatDayTime } from '@/lib/dayTime';
 
 
 const NIGERIAN_STATES = [
@@ -2184,6 +2185,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{line.sourceTitle}</p>
                           <p className="break-words text-xs text-slate-500 dark:text-slate-400">{line.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}</p>
                           <p className="break-words text-sm font-bold text-primary tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
+                          <p className="break-words text-xs text-slate-500 dark:text-slate-400">Price locked until {formatDayTime(line.priceLockExpiresAt)}</p>
                         </div>
                       </div>
                       <QueuePriceDisclosure summary={line.buyerPriceSummary} mode="summary" />

@@ -231,6 +231,33 @@ describe('CustomOrderComposerPage', () => {
     });
   });
 
+  it('leaves the measurement box for the shopper to tick when saved numbers are filled in', async () => {
+    getMyProfile.mockResolvedValue({
+      measurements: { WOMEN_WAIST: 70 }, preferredLengthUnit: 'CM', lastUpdatedAt: new Date().toISOString(),
+    });
+    getById.mockResolvedValue({
+      id: 'configuration-1', brandId: 'brand-1', sourceType: 'PRODUCT', sourceId: 'product-1', title: 'Bespoke blazer',
+      requiredMeasurementKeys: ['WOMEN_WAIST'], requiredFreeformPointIds: [], baseProductionCharge: '120000',
+      fabricCostPerYard: '10000', rushEnabled: false, rushFee: null, productionLeadDays: 7, deliveryMinDays: 2,
+      deliveryMaxDays: 5, deliveryScope: 'Nigeria', fabricSourcingMode: 'BRAND_SOURCED', isActive: true, currentVersion: 1,
+      brand: { id: 'brand-1', name: 'Ada Atelier' }, rules: [],
+      versions: [{ id: 'version-1', version: 1, createdAt: '2026-03-12T00:00:00.000Z' }],
+    });
+    render(
+      <MemoryRouter initialEntries={['/custom-orders/new?configurationId=configuration-1']}>
+        <Routes><Route path="/custom-orders/new" element={<CustomOrderComposerPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getAllByPlaceholderText('0')[0]).toHaveValue('70'));
+    const box = screen.getByText(/I confirm these measurement values/i).closest('label')!.querySelector('input')!;
+    expect(box).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /Lock price preview/i }));
+    expect(previewPrice).not.toHaveBeenCalled();
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: /Lock price preview/i }));
+    await waitFor(() => expect(previewPrice).toHaveBeenCalledTimes(1));
+  });
+
   it('flags each incomplete delivery field by name instead of only toasting', async () => {
     getById.mockResolvedValue({
       id: 'configuration-1',
