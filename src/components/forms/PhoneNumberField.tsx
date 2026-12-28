@@ -162,6 +162,7 @@ const PhoneNumberField: React.FC<PhoneNumberFieldProps> = ({
       <div className="flex items-start gap-2 w-full min-w-0">
         <div className={`${compactCountryLabel ? 'w-[6.75rem] whitespace-nowrap [&_button]:px-2.5' : 'w-[10rem]'} shrink-0`}>
           <UniversalSelect
+            ariaLabel="Country code"
             value={iso2}
             onChange={(next) => {
               const nextIso2 = next as CountryCode;

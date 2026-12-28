@@ -728,6 +728,7 @@ const AdminContentReviewPage: React.FC<AdminContentReviewPageProps> = ({ embedde
                     {canManage && report.status === 'OPEN' && (
                       <div className="grid min-w-[260px] gap-2">
                         <UniversalSelect
+                          ariaLabel="Report outcome"
                           value={draft.status}
                           onChange={(value) =>
                             setReportResolution((current) => ({

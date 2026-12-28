@@ -1101,6 +1101,7 @@ const AdminOrdersPage: React.FC = () => {
               <div className="flex flex-wrap md:flex-nowrap items-center gap-2 w-full md:w-auto overflow-x-auto scrollbar-none">
                 {activeTab === 'STANDARD' ? (
                   <UniversalSelect
+                    ariaLabel="Order status"
                     value={standardStatusFilter}
                     onChange={setStandardStatusFilter}
                     options={[
@@ -1118,6 +1119,7 @@ const AdminOrdersPage: React.FC = () => {
                 ) : (
                   <>
                     <UniversalSelect
+                      ariaLabel="Order status"
                       value={customStatusFilter}
                       onChange={setCustomStatusFilter}
                       options={[
@@ -1136,6 +1138,7 @@ const AdminOrdersPage: React.FC = () => {
                       fitContent
                     />
                     <UniversalSelect
+                      ariaLabel="Sort orders"
                       value={customSort}
                       onChange={(value) => setCustomSort(value as CustomSort)}
                       options={[

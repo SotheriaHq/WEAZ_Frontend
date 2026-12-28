@@ -305,7 +305,7 @@ const MyOrders: React.FC = () => {
                 </div>
                 <div className="grid gap-3 lg:grid-cols-[1fr_220px]">
                   <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search by order id or item name" className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950" />
-                  <UniversalSelect value={statusFilter} onChange={setStatusFilter} options={standardStatusOptions} />
+                  <UniversalSelect ariaLabel="Order status" value={statusFilter} onChange={setStatusFilter} options={standardStatusOptions} />
                 </div>
               </section>
             </>
@@ -333,7 +333,7 @@ const MyOrders: React.FC = () => {
             </div>
             <div className="grid gap-3 lg:grid-cols-[1fr_220px]">
               <input value={customSearchQuery} onChange={(event) => setCustomSearchQuery(event.target.value)} placeholder="Search by code, title, stage, or brand" className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950" />
-              <UniversalSelect value={customStatusFilter} onChange={setCustomStatusFilter} options={customStatusOptions} />
+              <UniversalSelect ariaLabel="Order status" value={customStatusFilter} onChange={setCustomStatusFilter} options={customStatusOptions} />
             </div>
           </section>
         </>

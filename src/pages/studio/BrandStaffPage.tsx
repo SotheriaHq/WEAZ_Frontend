@@ -196,6 +196,7 @@ const BrandStaffPage: React.FC = () => {
             className="rounded-2xl border border-black/10 bg-white px-4 py-3 text-sm dark:border-white/10 dark:bg-slate-950"
           />
           <UniversalSelect
+            ariaLabel="Role for the invited person"
             value={role}
             onChange={(value) => setRole(value as BrandMemberRole)}
             options={ROLE_OPTIONS}
@@ -242,6 +243,7 @@ const BrandStaffPage: React.FC = () => {
                       <span className="text-sm font-semibold">Owner</span>
                     ) : (
                       <UniversalSelect
+                        ariaLabel={`Role for ${formatIdentity(member)}`}
                         value={member.role}
                         onChange={(value) => void updateMemberRole(member.id, value as BrandMemberRole)}
                         options={ROLE_OPTIONS}

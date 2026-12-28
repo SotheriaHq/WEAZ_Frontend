@@ -18,6 +18,8 @@ export interface UniversalSelectOption {
 
 interface UniversalSelectProps {
   label?: string;
+  /** Names the list for screen readers when no visible label belongs to it. */
+  ariaLabel?: string;
   value: string;
   onChange: (value: string) => void;
   options: UniversalSelectOption[];
@@ -58,6 +60,7 @@ const enabledOptionNodes = (menu: HTMLElement | null): HTMLElement[] =>
 const UniversalSelect: React.FC<UniversalSelectProps> = ({
   required,
   label,
+  ariaLabel,
   value,
   onChange,
   options,
@@ -351,7 +354,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
             )}
             <div
               role="listbox"
-              aria-label={label ?? placeholder}
+              aria-label={label ?? ariaLabel ?? placeholder}
               className="max-h-56 space-y-1 overflow-y-auto overscroll-contain p-1 pr-1.5 scrollbar-wiez"
               onKeyDown={handleListKeyDown}
               onWheel={(event) => event.stopPropagation()}
@@ -461,7 +464,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
           onClick={() => !disabled && setIsOpen(!isOpen)}
           onKeyDown={handleTriggerKeyDown}
           disabled={disabled}
-          aria-label={label ?? placeholder}
+          aria-label={label ?? (ariaLabel ? [ariaLabel, selectedOption?.label].filter(Boolean).join(': ') : placeholder)}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           className={`

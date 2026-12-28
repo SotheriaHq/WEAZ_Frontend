@@ -1995,6 +1995,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
                 <span className={infoBadgeClassName} title="Who supplies the fabric for the custom order.">i</span>
               </span>
               <UniversalSelect
+                ariaLabel="Fabric sourcing"
                 value={form.fabricSourcingMode}
                 onChange={(value) => updateForm('fabricSourcingMode', value as ConfigurationFormState['fabricSourcingMode'])}
                 options={sourcingModeOptions}
@@ -2064,6 +2065,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
                 <span className={infoBadgeClassName} title="How many revisions the buyer gets and under what timeline.">i</span>
               </span>
               <UniversalSelect
+                ariaLabel="Revision policy"
                 value={revisionPolicyPreset}
                 onChange={(value) => {
                   const nextValue = String(value);
@@ -2099,6 +2101,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
                 <span className={infoBadgeClassName} title="Return/refund expectations for custom orders.">i</span>
               </span>
               <UniversalSelect
+                ariaLabel="Returns policy"
                 value={returnPolicyPreset}
                 onChange={(value) => {
                   const nextValue = String(value);
@@ -2134,6 +2137,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
                 <span className={infoBadgeClassName} title="How defect reports are handled (repair/remake/refund flow).">i</span>
               </span>
               <UniversalSelect
+                ariaLabel="Defects policy"
                 value={defectPolicyPreset}
                 onChange={(value) => {
                   const nextValue = String(value);
@@ -2233,6 +2237,7 @@ const CustomOrderConfigurationEditor = forwardRef<CustomOrderConfigurationEditor
                         {rule.conditions.map((condition, conditionIndex) => (
                           <div key={`${rule.id}_${conditionIndex}`} className="grid gap-2 md:grid-cols-[1.4fr_1fr_1fr_auto]">
                             <UniversalSelect
+                              ariaLabel={`Condition ${conditionIndex + 1} measurement`}
                               value={condition.key}
                               onChange={(value) => updateRuleCondition(rule.id, conditionIndex, { key: String(value) })}
                               disabled={disabled}
