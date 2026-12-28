@@ -85,12 +85,12 @@ export default function LegalDocumentPage() {
         </p>
       ),
       ul: ({ children }: { children?: React.ReactNode }) => (
-        <ul className="mt-4 space-y-2 pl-5 text-[0.9375rem] leading-[1.75] text-[color:var(--text-secondary)] [&>li]:list-disc [&>li]:marker:text-[color:var(--wiez-ring)]">
+        <ul className="mt-4 space-y-2 pl-5 text-[0.9375rem] leading-[1.75] text-[color:var(--text-secondary)] [&>li]:list-disc [&>li]:marker:text-link">
           {children}
         </ul>
       ),
       ol: ({ children }: { children?: React.ReactNode }) => (
-        <ol className="mt-4 space-y-2 pl-5 text-[0.9375rem] leading-[1.75] text-[color:var(--text-secondary)] [&>li]:list-decimal [&>li]:marker:font-semibold [&>li]:marker:text-[color:var(--wiez-ring)]">
+        <ol className="mt-4 space-y-2 pl-5 text-[0.9375rem] leading-[1.75] text-[color:var(--text-secondary)] [&>li]:list-decimal [&>li]:marker:font-semibold [&>li]:marker:text-link">
           {children}
         </ol>
       ),
@@ -98,7 +98,7 @@ export default function LegalDocumentPage() {
         <li className="pl-1.5 [&>ol]:mt-2 [&>ol]:mb-1 [&>ul]:mt-2 [&>ul]:mb-1">{children}</li>
       ),
       blockquote: ({ children }: { children?: React.ReactNode }) => (
-        <blockquote className="mt-5 rounded-r-xl border-l-2 border-[color:var(--wiez-ring)] bg-[color:var(--wiez-ring-soft)] py-1 pl-4 pr-4 text-[0.9375rem] leading-[1.75] text-[color:var(--text-secondary)]">
+        <blockquote className="mt-5 rounded-r-xl border-l-2 border-[color:var(--border-default)] bg-black/[0.05] dark:bg-white/[0.08] py-1 pl-4 pr-4 text-[0.9375rem] leading-[1.75] text-[color:var(--text-secondary)]">
           {children}
         </blockquote>
       ),
@@ -137,15 +137,27 @@ export default function LegalDocumentPage() {
           {children}
         </pre>
       ),
-      code: ({ children }: { children?: React.ReactNode }) => (
-        <code className="rounded-md bg-[color:var(--wiez-ring-soft)] px-1.5 py-0.5 text-[0.8125em] text-[color:var(--wiez-ring)]">
-          {children}
-        </code>
-      ),
+      code: ({ children }: { children?: React.ReactNode }) => {
+        // Contact addresses are written as code in the policy text; show them
+        // as mail links so people can reach the desk they name.
+        const text = typeof children === 'string' ? children.trim() : '';
+        if (/^[^\s@]+@weaz\.me$/i.test(text)) {
+          return (
+            <a href={`mailto:${text}`} className="font-medium text-link underline decoration-current decoration-1 underline-offset-[3px]">
+              {text}
+            </a>
+          );
+        }
+        return (
+          <code className="rounded-md bg-black/[0.05] px-1.5 py-0.5 text-[0.8125em] text-[color:var(--text-primary)] dark:bg-white/[0.08]">
+            {children}
+          </code>
+        );
+      },
       a: ({ href, children }: { href?: string; children?: React.ReactNode }) => (
         <a
           href={href}
-          className="font-medium text-[color:var(--wiez-ring)] underline decoration-[color:var(--wiez-ring)] decoration-1 underline-offset-[3px] transition hover:decoration-2"
+          className="font-medium text-link underline decoration-current decoration-1 underline-offset-[3px] transition hover:decoration-2"
         >
           {children}
         </a>
@@ -167,7 +179,7 @@ export default function LegalDocumentPage() {
         <li key={section.id}>
           <a
             href={`#${section.id}`}
-            className="group flex gap-2.5 rounded-lg px-2 py-1.5 text-[0.8125rem] leading-snug text-[color:var(--text-secondary)] transition hover:bg-black/[0.03] hover:text-[color:var(--wiez-ring)] dark:hover:bg-white/[0.04]"
+            className="group flex gap-2.5 rounded-lg px-2 py-1.5 text-[0.8125rem] leading-snug text-[color:var(--text-secondary)] transition hover:bg-black/[0.03] hover:text-link dark:hover:bg-white/[0.04]"
           >
             <span className="w-5 shrink-0 text-right font-semibold tabular-nums text-[color:var(--text-tertiary,var(--text-secondary))] opacity-60">
               {index + 1}
@@ -184,13 +196,13 @@ export default function LegalDocumentPage() {
       <div className="mx-auto max-w-6xl">
         <Link
           to="/legal"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[color:var(--text-secondary)] transition hover:text-[color:var(--wiez-ring)]"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[color:var(--text-secondary)] transition hover:text-link"
         >
           <span aria-hidden="true">👈</span> Legal center
         </Link>
 
         <header className={`mt-6 border-b ${RULE} pb-8`}>
-          <p className="text-[0.6875rem] font-bold uppercase tracking-[0.18em] text-[color:var(--wiez-ring)]">
+          <p className="text-[0.6875rem] font-bold uppercase tracking-[0.18em] text-link">
             Version {document.version} · Effective {document.effectiveDate}
           </p>
           <h1 className="mt-3 text-[2rem] font-bold leading-[1.15] tracking-[-0.02em] text-[color:var(--text-primary)] sm:text-[2.5rem]">
