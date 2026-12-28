@@ -39,7 +39,7 @@ test('a healthy site passes every flow and leaves nothing behind', { skip: !brow
 const PLANTED = [
   ['publicEmail', 'guest-public-data'], ['openAdmin', 'guest-api-refused'], ['robots', 'guest-indexing'], ['confirmsOnLoad', 'guest-email-links'], ['wrongCountry', 'guest-brand-location'],
   ['sameTitles', 'shopper-titles'], ['wideProfile', 'shopper-profile-layout'], ['nairaCode', 'shopper-profile-layout'], ['brandEmail', 'shopper-order-privacy'], ['staffIds', 'shopper-order-privacy'], ['staffIds', 'brand-order-staff-ids'],
-  ['reviewClash', 'shopper-order-reviews'], ['liveClock', 'shopper-ended-orders'], ['focusLost', 'shopper-dialogs'], ['unmasked', 'brand-contact-mask'], ['wrongBalance', 'brand-finance-figures'],
+  ['reviewClash', 'shopper-order-reviews'], ['liveClock', 'shopper-ended-orders'], ['activeChip', 'shopper-ended-orders'], ['outageSignsOut', 'shopper-survives-outage'], ['rawWords', 'brand-order-display'], ['disagree', 'everyone-agrees'], ['focusLost', 'shopper-dialogs'], ['unmasked', 'brand-contact-mask'], ['wrongBalance', 'brand-finance-figures'],
   ['deadLink', 'brand-store-settings'], ['openUnapproved', 'brand-store-open-truth'], ['riskHidden', 'admin-risk-card'], ['draftLeaks', 'brand-design-lifecycle'], ['restorePublishes', 'brand-product-lifecycle'],
 ];
 test('each planted fault is caught by its flow', { skip: !browser, concurrency: 4 }, async (group) => {

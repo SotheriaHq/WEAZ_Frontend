@@ -1,9 +1,37 @@
 import { contactFields, rowsOf } from '../checks.mjs';
 import { pastRightEdge } from '../session.mjs';
+import { brandOrders } from './brand.mjs';
+import { buyerOrders } from './shopper.mjs';
 
 const PAGES = ['/admin', '/admin/needs-attention', '/admin/custom-orders', '/admin/users', '/admin/content', '/admin/taxonomy', '/admin/tags', '/admin/orders', '/admin/finance', '/admin/finance/settlement-policies', '/admin/payouts', '/admin/disputes', '/admin/messaging', '/admin/moderation', '/admin/reviews', '/admin/audit', '/admin/monitoring', '/admin/market-governance'];
 
+/** What shopper, brand and admin must agree on for one order. */
+function sharedFacts(order) {
+  const time = (value) => (value ? new Date(value).getTime() : null);
+  const [dispute] = [...(order.disputes ?? [])].sort((a, b) => String(b.openedAt ?? '').localeCompare(String(a.openedAt ?? '')));
+  return { status: order.status, 'delivered date': time(order.deliveredAt), 'production date': time(order.promisedProductionAt), 'delivery date': time(order.promisedDeliveryAt), 'dispute status': dispute?.status, 'brand reply deadline': dispute ? time(dispute.brandRespondByAt) : undefined };
+}
+
 export default [
+  {
+    id: 'everyone-agrees', role: 'admin', lines: { 'ORDER-01': 'part', 'ORDER-02': 'part', 'DISP-01': 'part' },
+    title: 'Shopper, brand and admin see the same order',
+    async run(ctx) {
+      const { read } = await ctx.session('admin');
+      const views = [['shopper', await buyerOrders(ctx)], ['brand', await brandOrders(ctx)]];
+      const ids = views[0][1].map((item) => item.order.id).filter((id) => views[1][1].some((item) => item.order.id === id));
+      if (!ids.length) return ctx.blocked('The signed-in shopper and brand share no order.');
+      for (const id of ids) {
+        const { kind, order } = views[0][1].find((item) => item.order.id === id);
+        const official = sharedFacts(await read(`/admin/${kind === 'custom' ? 'custom-orders' : 'orders'}/${id}`));
+        for (const [who, list] of views) {
+          const seen = sharedFacts(list.find((item) => item.order.id === id).order);
+          const differs = Object.keys(official).filter((key) => official[key] !== undefined && seen[key] !== undefined && official[key] !== seen[key]);
+          ctx.check(`${kind} ${String(order.orderNumber ?? id).slice(0, 11)}: ${who} and admin agree`, differs.length === 0, differs, kind === 'custom' ? ['ORDER-02', 'DISP-01'] : ['ORDER-01']);
+        }
+      }
+    },
+  },
   {
     id: 'admin-pages', role: 'admin', lines: { 'OP-01': 'part', 'UI-02': 'part', 'UI-09': 'part' },
     title: 'Every admin page opens, loads its data and fits',

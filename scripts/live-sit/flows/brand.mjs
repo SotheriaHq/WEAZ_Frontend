@@ -4,7 +4,7 @@ import { publicSample } from './guest.mjs';
 
 export const brandIdOf = (profile) => profile.activeBrandId ?? profile.storeId;
 
-async function brandOrders(ctx) {
+export async function brandOrders(ctx) {
   return ctx.once('brand-orders', async () => {
     const { read, state } = await ctx.session('brand');
     const brand = brandIdOf(state.profile);
@@ -53,6 +53,28 @@ export default [
         const staff = filledKeys(item.order, STAFF_ID_KEYS);
         ctx.check(`${nameOf(item)}: no staff id`, staff.length === 0, staff.slice(0, 4));
       }
+    },
+  },
+  {
+    id: 'brand-order-display', role: 'brand', lines: { 'ORDER-06': 'part' },
+    title: 'Custom orders open at the top in plain words, with amounts on one line',
+    async run(ctx) {
+      const { visit } = await ctx.session('brand');
+      const custom = (await brandOrders(ctx)).filter((item) => item.kind === 'custom').slice(0, 3);
+      if (!custom.length) return ctx.blocked('This brand has no custom orders.');
+      await ctx.each(custom, (item) => visit(`/studio/custom-orders/${item.order.id}`, async (view) => {
+        ctx.check(`${nameOf(item)}: opens at the top`, await view.page.evaluate(() => window.scrollY) < 5);
+        const raw = view.text.match(/\b[A-Z]{3,}(?:_[A-Z]{2,})+\b/g) ?? [];
+        ctx.check(`${nameOf(item)}: no raw system words`, !view.crashed && raw.length === 0, view.crashed ?? [...new Set(raw)].slice(0, 4));
+      }));
+      await visit('/studio?tab=finance', async (view) => {
+        const broken = await view.page.evaluate(() => [...document.querySelectorAll('body *')].filter((element) => {
+          if (element.children.length || !/^₦[\d,.]+$/.test(element.textContent.trim())) return false;
+          const range = document.createRange(); range.selectNodeContents(element);
+          return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1;
+        }).length);
+        ctx.check('Finance amounts stay on one line at phone width', broken === 0, `${broken} amounts wrap`);
+      }, { width: 390 });
     },
   },
   {

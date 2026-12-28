@@ -125,12 +125,14 @@ export async function runFlows({ flows, sessions, home, writes = false, say = co
   }
 
   // Flows that share a lock run one after another; everything else runs side by side.
-  const results = await Promise.all(flows.map((flow) => {
+  // A flow marked `last` upsets its page on purpose, so it waits for all the others.
+  const results = await Promise.all(flows.filter((flow) => !flow.last).map((flow) => {
     if (!flow.lock) return runFlow(flow);
     const next = (locks.get(flow.lock) ?? Promise.resolve()).then(() => runFlow(flow));
     locks.set(flow.lock, next);
     return next;
   }));
+  for (const flow of flows.filter((item) => item.last)) results.push(await runFlow(flow));
 
   const buildAfter = await liveBuild(sessions).catch(() => null);
   const lines = lineResults(results);

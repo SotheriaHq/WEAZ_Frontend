@@ -16,7 +16,7 @@ export function standIn({ faults = {} } = {}) {
   const product = { id: uuid(20), name: 'Stand-in Kaftan', slug: 'stand-in-kaftan', price: 1000, brandId: BRAND, publicationStatus: 'PUBLISHED', brand: { id: BRAND, name: 'Stand-in', ...(faults.publicEmail ? { contactEmail: 'owner@fixture.invalid' } : {}) } };
   const design = { id: uuid(21), title: 'Stand-in Design', status: 'PUBLISHED', visibility: 'PUBLIC', ownerId: OWNER, brandId: OTHER };
   const customOrder = (view) => ({
-    id: uuid(30), orderNumber: 'CO-STANDIN1', status: 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
+    id: uuid(30), orderNumber: 'CO-STANDIN1', status: view === 'admin' && faults.disagree ? 'COMPLETED' : 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
     contactMasked: view === 'brand' ? !faults.unmasked : undefined,
     contactInfo: view === 'brand' && !faults.unmasked ? { email: 's•••@fixture.invalid', phone: '•••• 0000' } : { email: 'shopper@fixture.invalid', phone: '+2348000000000' },
     timelineEvents: [{ action: 'OPENED', ...(faults.staffIds ? { actorId: uuid(12) } : {}) }],
@@ -31,6 +31,7 @@ export function standIn({ faults = {} } = {}) {
     const ok = (data) => [200, { statusCode: 200, message: 'Success', data }];
     const no = (status) => [status, { statusCode: status, message: 'Refused' }];
     const record = [...records.values()].find((item) => path.includes(item.id));
+    if (path === '/auth/refresh') return ok({ accessToken: role });
     if (method !== 'GET') {
       writes.push(`${method} ${path}`);
       if (role !== 'brand') return no(403);
@@ -101,10 +102,10 @@ export function standIn({ faults = {} } = {}) {
       parts.push(`<script>const b=qr,d=box;b.onclick=()=>{d.hidden=false;document.getElementById('close').focus()};addEventListener('keydown',e=>{if(e.key==='Escape'){d.hidden=true;${faults.focusLost ? '' : 'b.focus()'}}})</script>`);
       if (faults.wideProfile) parts.push('<p style="width:1400px;background:#eee">Recent orders</p>');
       if (faults.nairaCode) parts.push('<p>NGN 5,000</p>');
-      if (searchParams.get('kind') === 'custom') parts.push(`<p>Issue under review</p>${faults.liveClock ? '<p>3 days left</p>' : ''}<h3>A way to settle this</h3><button>Yes, that works</button><button>No, keep looking at it</button>`);
+      if (searchParams.get('kind') === 'custom') parts.push(`<p>Issue under review</p>${faults.liveClock ? '<p>3 days left</p>' : ''}${faults.activeChip ? '<p>🧵 Active</p>' : ''}<h3>A way to settle this</h3><button>Yes, that works</button><button>No, keep looking at it</button>`);
     }
     if (pathname.startsWith('/orders/')) parts.push(faults.reviewClash ? '<p>Reviews are temporarily unavailable.</p><button>Write a review</button>' : '<button>Write a review</button>');
-    if (pathname.startsWith('/studio/custom-orders/')) parts.push('<p>Full email and phone shown once you dispatch the order</p>');
+    if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<p>Full email and phone shown once you dispatch the order</p>${faults.rawWords ? '<p>PAYMENT_CONFIRMED</p>' : ''}`);
     if (pathname === '/studio' && tab === 'finance') parts.push(`<p>Available ₦${faults.wrongBalance ? '1' : '383,620.00'}</p><p>Held while a dispute is open: ₦5,000.00</p>`);
     if (tab === 'store-general') parts.push(`<main>Store settings <a href="/market">Market</a>${faults.deadLink ? '<a href="#">More</a>' : ''}</main>`);
     if (pathname === '/admin/custom-orders') parts.push(`<p>Stand-in</p><p>Open disputes ${faults.riskHidden ? 0 : 2} • Refunds 0</p>`);
@@ -113,6 +114,7 @@ export function standIn({ faults = {} } = {}) {
     if (edited && (role === 'brand' || faults.draftLeaks)) parts.push(`<p>${edited.name ?? edited.title}</p>`);
     if (pathname === '/change-email/confirm' && faults.confirmsOnLoad) parts.push(`<script>fetch('${API_ORIGIN}/auth/change-email/confirm',{method:'POST'}).catch(()=>{})</script>`);
     if (searchParams.has('token')) parts.push('<script>history.replaceState(null,"",location.pathname)</script>');
+    if (role === 'shopper' && pathname === '/notifications') parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer shopper'}}).then(r=>{if(r.status>=500&&${Boolean(faults.outageSignsOut)}){fetch('${API_ORIGIN}/auth/logout',{method:'POST'}).catch(()=>{});history.replaceState(null,'','/login')}})</script>`);
     if (role !== 'guest') parts.push(`<script>fetch('${API_ORIGIN}/ready',{headers:{Authorization:'Bearer ${role}'}})</script>`);
     return `<!doctype html><meta charset="utf-8"><title>${title} | ARU</title><meta name="viewport" content="width=device-width"><body style="margin:8px">${parts.join('')}</body>`;
   }

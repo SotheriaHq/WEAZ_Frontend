@@ -221,7 +221,7 @@ function tools(session, pace) {
   }
 
   /** Opens a page the way a person would, waits for it to settle, runs `use`. */
-  async function visit(path, use, { width = 1280, height = 900, init } = {}) {
+  async function visit(path, use, { width = 1280, height = 900, breakReads = null } = {}) {
     assertSitUrl(`${SITE_ORIGIN}${path}`);
     return pace(async () => {
       const page = await session.context.newPage();
@@ -234,7 +234,8 @@ function tools(session, pace) {
       page.on('response', (response) => { if (api(response) && response.status() >= 500) failures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
       try {
         await page.setViewportSize({ width, height });
-        if (init) await page.addInitScript(init);
+        // Pretends that the service failed for matching calls. Nothing reaches SIT.
+        if (breakReads) await page.route((url) => url.origin === API_ORIGIN && breakReads.test(url.pathname), (route) => route.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': SITE_ORIGIN, 'access-control-allow-credentials': 'true' }, body: '{"statusCode":500,"message":"Planted failure"}' }));
         await page.goto(`${SITE_ORIGIN}${path}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
         let settled = await settle(page, inflight);
         let text = await page.evaluate(() => document.body.innerText);

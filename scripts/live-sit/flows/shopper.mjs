@@ -94,6 +94,7 @@ export default [
       await ctx.each(ended.slice(0, 5), (item) => visit(pageOf(item), async (view) => {
         const code = item.order.orderNumber ?? item.order.id.slice(0, 8);
         ctx.check(`${code}: says how it ended`, !view.crashed && ENDED[item.order.status].test(view.text), view.crashed ?? item.order.status);
+        if (/DISPUTED|DELIVERY_ISSUE/.test(item.order.status)) ctx.check(`${code}: not labelled Active`, !/🧵\s*Active\b/.test(view.text));
         ctx.check(`${code}: no running countdown`, !/\b\d+\s*(d|days?|h|hrs?|hours?)\b[^.\n]{0,20}\b(left|remaining|to go)\b(?! to answer)/i.test(view.text));
       }));
     },
@@ -123,6 +124,19 @@ export default [
         const { status } = await get(path, { expectDenied: true });
         ctx.check(`GET ${brand ? path.replace(brand, ':brand') : path} is refused`, status === 403 || status === 404, `answered ${status}`);
       }
+    },
+  },
+  {
+    id: 'shopper-survives-outage', role: 'shopper', last: true, lines: { 'AUTH-12': 'full' },
+    title: 'A service error at page load does not sign anyone out',
+    async run(ctx) {
+      const { visit, state } = await ctx.session('shopper');
+      const before = state.blocked.length;
+      await visit('/notifications', async (view) => {
+        ctx.check('The page keeps the account while the service fails', !view.path.startsWith('/login'), `ended on ${view.path}`);
+      }, { breakReads: /^\/auth\/(refresh|profile)$/ });
+      ctx.check('No sign-out was sent', !state.blocked.slice(before).some((item) => /logout/.test(item.path)));
+      await visit('/notifications', async (view) => ctx.check('The next page load is still signed in', !view.path.startsWith('/login') && !view.crashed, view.crashed ?? view.path));
     },
   },
   {
