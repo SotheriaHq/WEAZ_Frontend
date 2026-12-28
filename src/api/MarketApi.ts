@@ -506,6 +506,8 @@ export interface MarketSuppression {
   expiresAt?: string | null;
   createdAt: string;
   updatedAt: string;
+  /** What the hidden item is called. Missing when it can no longer be seen on ARU. */
+  target?: { name: string; brandName: string | null; image: string | null } | null;
 }
 
 export interface GetMarketSuppressionsParams {

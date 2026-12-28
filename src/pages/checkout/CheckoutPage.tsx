@@ -1,3 +1,4 @@
+import { describeCancellationWindow } from '@/features/orders/cancellationWindow';
 import { cartLineQuantityBlocked } from '@/features/cartQuantity';
 import { QueuePaymentPolicy, QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import { exactStandardDelivery, StandardDeliveryCheckoutPanel, useStandardDeliveryCheckout } from './StandardDeliveryCheckout';
@@ -2052,6 +2053,11 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
                       {group.brandName}
                     </p>
+                    {describeCancellationWindow(group.items[0]?.brand.orderCancellationWindow) && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {describeCancellationWindow(group.items[0]?.brand.orderCancellationWindow)}
+                      </p>
+                    )}
                     {group.items.map((item) => {
                       const notice = priceNoticeByItemId.get(item.id);
                       return (

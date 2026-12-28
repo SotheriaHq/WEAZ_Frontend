@@ -16,6 +16,8 @@ export interface ProductBrand {
   name: string;
   logo?: string;
   currency: string;
+  /** The brand's own rule for ready-made orders: none, 1h, 6h or 24h. */
+  orderCancellationWindow?: string;
 }
 
 export interface CartItemProduct {

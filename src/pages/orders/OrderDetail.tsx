@@ -1,6 +1,7 @@
 import OrderReviewPrompts from '@/components/reviews/OrderReviewPrompts';
 import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
+import { CancelOrderPanel } from '@/components/orders/CancelOrderPanel';
 import { StandardOrderReceipt } from '@/components/orders/StandardOrderReceipt';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { useSelector } from 'react-redux';
@@ -278,6 +279,15 @@ const OrderDetail: React.FC = () => {
                 </p>
               </div>
             ) : null}
+
+            <CancelOrderPanel
+              order={order}
+              onCancelled={(updated) => {
+                queryClient.setQueryData(orderQueryKey, updated);
+                void queryClient.invalidateQueries({ queryKey: ['profile', 'orders', 'me'] });
+              }}
+              onRefused={() => void queryClient.invalidateQueries({ queryKey: orderQueryKey })}
+            />
 
             {canConfirmDelivery ? (
               <div className="rounded-2xl border border-emerald-300/70 bg-emerald-50/80 px-4 py-4 text-sm text-emerald-900 dark:border-emerald-800/40 dark:bg-emerald-500/10 dark:text-emerald-100">
