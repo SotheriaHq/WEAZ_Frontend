@@ -92,6 +92,20 @@ export function contactFaults(order, kind) {
   return isReadyToShip(order, kind) ? [...open.filter((path) => !phone(path)), ...masked.filter(phone)] : open;
 }
 
+/** Evidence for the ready-to-dispatch case, without logging any contact values. */
+export function readyContactProof(order, viewText) {
+  if (!isReadyToShip(order, 'custom')) return false;
+  const phone = order.contactInfo?.phone;
+  const email = order.contactInfo?.email;
+  const note = order.contactVisibilityNote;
+  if (typeof phone !== 'string' || !phone.trim() || phone.includes(MASK)) return false;
+  if (typeof email !== 'string' || !email.includes(MASK)) return false;
+  if (typeof note !== 'string' || !note.trim()) return false;
+  const text = String(viewText ?? '');
+  return text.includes(phone) && text.includes(email) && text.includes(note.trim())
+    && !/phone shown once|full email and phone shown once you dispatch/i.test(text);
+}
+
 /** 383620 as a page writes it: 383,620 */
 export const grouped = (amount) => Math.trunc(Number(amount)).toLocaleString('en-US');
 

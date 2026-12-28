@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { FORBIDDEN_WRITES, assertSitUrl, createPermits, decide } from '../guard.mjs';
 import { NAME_PREFIX, UnknownOutcomeError, createLedger, outcomeOf } from '../ledger.mjs';
 import { redact } from '../redact.mjs';
-import { STAFF_ID_KEYS, contactFaults, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
+import { STAFF_ID_KEYS, contactFaults, contactFields, readyContactProof, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
 import { pastQuarters } from '../flows/replays.mjs';
 import { datesOutOfOrder, noticeTarget, paymentProblems, releaseProblem, queueProblems, releasedTotal } from '../flows/cycles.mjs';
 import { countBoxes, reportWindowOver, sizesInOrder } from '../flows/replays-third.mjs';
@@ -222,6 +222,20 @@ test('the phone shows from ready to ship, the email only from dispatch', () => {
   assert.deepEqual(contactFaults({ status: 'DISPUTED', currentProgressStage: 'READY_FOR_DELIVERY', contactMasked: true, contactInfo: { ...hidden, phone: full.phone } }, 'custom'), []);
   assert.deepEqual(contactFaults({ status: 'IN_TRANSIT', contactMasked: false, contactInfo: full }, 'custom'), []);
   assert.deepEqual(contactFaults({ status: 'PROCESSING', contactMasked: true, contactInfo: hidden }, 'standard'), []);
+});
+
+test('ready-to-dispatch proof requires both contacts and the exact server note on the page', () => {
+  const phone = '+2348000000000'; const email = 's•••@fixture.invalid';
+  const note = 'Email shown once you dispatch the order.';
+  const order = { status: 'READY_FOR_DISPATCH', contactInfo: { phone, email }, contactVisibilityNote: note };
+  const page = phone + ' ' + email + ' ' + note;
+  assert.equal(readyContactProof(order, page), true);
+  assert.equal(readyContactProof({ ...order, contactInfo: {} }, page), false);
+  assert.equal(readyContactProof({ ...order, contactInfo: { phone: '•••• 0000', email } }, page), false);
+  assert.equal(readyContactProof({ ...order, contactInfo: { phone, email: 'shopper@fixture.invalid' } }, page), false);
+  assert.equal(readyContactProof({ ...order, contactVisibilityNote: null }, page), false);
+  for (const value of [phone, email, note]) assert.equal(readyContactProof(order, page.replace(value, '')), false);
+  assert.equal(readyContactProof(order, page + ' Full email and phone shown once you dispatch the order'), false);
 });
 
 test('dispute words and refund amounts are read as a shopper reads them', () => {

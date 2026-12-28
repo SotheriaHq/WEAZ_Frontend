@@ -1,4 +1,4 @@
-import { STAFF_ID_KEYS, contactFaults, filledKeys, grouped, haveHistory, isDispatched, isReadyToShip, rowsOf } from '../checks.mjs';
+import { STAFF_ID_KEYS, contactFaults, filledKeys, grouped, haveHistory, isDispatched, isReadyToShip, readyContactProof, rowsOf } from '../checks.mjs';
 import { pastRightEdge } from '../session.mjs';
 import { publicSample } from './guest.mjs';
 
@@ -19,7 +19,6 @@ export async function brandOrders(ctx) {
 }
 const nameOf = ({ kind, order }) => `${kind} ${String(order.orderNumber ?? order.id).slice(0, 11)}`;
 const NOTE = /shown once (you dispatch|the order is ready)|email stays? hidden/i;
-const PHONE_STILL_HIDDEN = /phone shown once/i;
 
 export default [
   {
@@ -35,7 +34,7 @@ export default [
         ctx.check(`${nameOf(item)} (${item.order.status}): ${due}`, wrong.length === 0, wrong.slice(0, 4));
       }
       const ready = orders.find((item) => isReadyToShip(item.order, item.kind));
-      if (ready) await visit(`/studio/custom-orders/${ready.order.id}`, async (view) => ctx.check(`${nameOf(ready)}: the page does not say that the phone is still to come`, !view.crashed && !PHONE_STILL_HIDDEN.test(view.text), view.crashed));
+      if (ready) await visit(`/studio/custom-orders/${ready.order.id}`, async (view) => ctx.check(`${nameOf(ready)}: phone visible, email masked, server note displayed`, !view.crashed && readyContactProof(ready.order, view.text), view.crashed ? 'page did not load' : undefined));
       else ctx.note('No custom order here is ready to ship, so that step was not seen.');
       const waiting = orders.find((item) => item.kind === 'custom' && !isDispatched(item.order, item.kind) && !isReadyToShip(item.order, item.kind));
       if (waiting) await visit(`/studio/custom-orders/${waiting.order.id}`, async (view) => ctx.check(`${nameOf(waiting)}: the page explains the mask`, NOTE.test(view.text)));

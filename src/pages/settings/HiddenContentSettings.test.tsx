@@ -151,19 +151,21 @@ describe('Market personalisation choice remains available for objection', () => 
 
   it('ignores an older actor response after the session changes', async () => {
     let resolveOld!: (value: MarketPreferences) => void;
-    fixture.suppressions.mockResolvedValueOnce([{ id: 'old-test-hidden', targetId: 'old-test-target', targetType: 'PRODUCT', suppressionType: 'HIDE_ITEM', createdAt: '2026-12-01T00:00:00Z' }]);
+    fixture.suppressions.mockResolvedValueOnce([{ id: 'old-test-hidden', targetId: 'old-test-target', target: { name: 'Navy Silver Kaftan', brandName: 'The 02 Liners', image: null }, targetType: 'PRODUCT', suppressionType: 'HIDE_ITEM', createdAt: '2026-12-01T00:00:00Z' }]);
     fixture.get.mockImplementationOnce(() => new Promise<MarketPreferences>((resolve) => { resolveOld = resolve; }))
       .mockResolvedValueOnce(preferences({ personalization: false }));
     const view = render(page());
     await waitFor(() => expect(fixture.get).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('old-test-target')).toBeVisible();
+    expect(await screen.findByText('Navy Silver Kaftan')).toBeVisible();
+    expect(screen.getByText('The 02 Liners · Hidden item')).toBeVisible();
+    expect(screen.queryByText('old-test-target')).not.toBeInTheDocument();
     act(() => {
       fixture.actor = 'shopper-2'; fixture.scope = 2; fixture.identity = 'shopper-2:session-2:1:User';
       for (const listener of fixture.listeners) listener();
     });
     view.rerender(page());
     await waitFor(() => expect(objection()).toBeChecked());
-    expect(screen.queryByText('old-test-target')).not.toBeInTheDocument();
+    expect(screen.queryByText('Navy Silver Kaftan')).not.toBeInTheDocument();
     await act(async () => { resolveOld(preferences()); });
     expect(objection()).toBeChecked();
     expect(fixture.update).not.toHaveBeenCalled();
