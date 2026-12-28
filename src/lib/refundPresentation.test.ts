@@ -18,4 +18,19 @@ describe('refund presentation', () => {
     expect(describeRefund('')).toBeNull();
     expect(describeRefund('FUTURE_STATUS')?.title).toBe('Refund status being verified');
   });
+  it('keeps the buyer wording by default', () => {
+    expect(describeRefund('NEEDS_ATTENTION')?.description).toContain('Contact ARU through your order conversation');
+  });
+  it.each(['REQUESTED', 'SUBMITTING', 'PROCESSING', 'FAILED', 'NEEDS_ATTENTION', 'SETTLED'])(
+    'gives %s staff wording with no buyer phrasing for admin and brand', status => {
+      for (const audience of ['admin', 'brand'] as const) {
+        const result = describeRefund(status, audience);
+        expect(result?.title).toBe(describeRefund(status)?.title);
+        expect(result?.description).not.toMatch(/\byour\b|Contact ARU/i);
+      }
+    },
+  );
+  it('points an admin to Finance for a refund that needs attention', () => {
+    expect(describeRefund('NEEDS_ATTENTION', 'admin')?.description).toContain('Finance');
+  });
 });

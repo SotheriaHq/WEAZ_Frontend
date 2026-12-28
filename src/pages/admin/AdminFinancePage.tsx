@@ -1857,7 +1857,7 @@ const AdminFinancePage: React.FC = () => {
 
             <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
               <Panel title="Order snapshot" description="Core order context for finance-led custom-order review.">
-                <QueueFacts queue={customOrderDetail.queue} orderStatus={customOrderDetail.status} />
+                <QueueFacts queue={customOrderDetail.queue} orderStatus={customOrderDetail.status} audience="admin" />
                 <QueuePriceDisclosure summary={customOrderDetail.buyerPriceSummary} />
                 <DetailList
                   items={[
