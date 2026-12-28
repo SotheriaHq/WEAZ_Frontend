@@ -7,10 +7,20 @@ const {
   getReportReasonCodes,
   reportContent,
   toastSuccess,
+  auth,
 } = vi.hoisted(() => ({
   getReportReasonCodes: vi.fn(),
   reportContent: vi.fn(),
   toastSuccess: vi.fn(),
+  auth: { signedIn: true },
+}));
+
+vi.mock('react-redux', () => ({
+  useSelector: (select: (state: unknown) => unknown) => select({ user: { isAuthenticated: auth.signedIn } }),
+}));
+
+vi.mock('@/components/auth/AuthRequiredPrompt', () => ({
+  default: ({ isOpen, title }: { isOpen: boolean; title: string }) => isOpen ? <div role="dialog" aria-label={title} /> : null,
 }));
 
 vi.mock('@/api/AdminApi', () => ({
@@ -70,6 +80,7 @@ vi.mock('sonner', () => ({
 describe('ReportContentButton', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.signedIn = true;
     getReportReasonCodes.mockResolvedValue({
       data: {
         data: [
@@ -87,6 +98,25 @@ describe('ReportContentButton', () => {
     cleanup();
   });
 
+  it('asks a guest to sign in instead of exposing a report form or calling the report API', () => {
+    auth.signedIn = false;
+    render(<ReportContentButton targetType="PRODUCT" targetId="product-1" />);
+    fireEvent.click(screen.getByRole('button', { name: /^Report$/i }));
+    expect(screen.getByRole('dialog', { name: 'Sign in to report content' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Submit report/i })).not.toBeInTheDocument();
+    expect(getReportReasonCodes).not.toHaveBeenCalled();
+    expect(reportContent).not.toHaveBeenCalled();
+  });
+
+  it('requires a valid reason and keeps the submit disabled when reasons are unavailable', async () => {
+    getReportReasonCodes.mockRejectedValueOnce(new Error('Synthetic unavailable'));
+    render(<ReportContentButton targetType="PRODUCT" targetId="product-1" />);
+    fireEvent.click(screen.getByRole('button', { name: /^Report$/i }));
+    expect(await screen.findByText('Report reasons are unavailable right now.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Submit report/i })).toBeDisabled();
+    expect(reportContent).not.toHaveBeenCalled();
+  });
+
   it('submits a content report with a selected reason and optional note', async () => {
     render(
       <ReportContentButton
@@ -100,10 +130,14 @@ describe('ReportContentButton', () => {
 
     expect(await screen.findByRole('dialog', { name: /Report content/i })).toBeTruthy();
     await waitFor(() => expect(getReportReasonCodes).toHaveBeenCalledTimes(1));
+    await screen.findByRole('option', { name: 'Wrong or unrelated image' });
 
+    expect(screen.getByRole('button', { name: /Submit report/i })).toBeDisabled();
+    expect(reportContent).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(/Reason/i), {
       target: { value: 'WRONG_OR_UNRELATED_IMAGE' },
     });
+    expect(screen.getByRole('button', { name: /Submit report/i })).toBeEnabled();
     fireEvent.change(screen.getByPlaceholderText('Optional details'), {
       target: { value: 'The photo does not match this listing.' },
     });
