@@ -50,6 +50,8 @@ const Poster = ({item, lazy = true}: {item: MarketItem; lazy?: boolean}) => (
 type Props = {
   items: MarketItem[];
   initialDesignId?: string | null;
+  initialMediaId?: string | null;
+  onActiveMediaChange?: (designId: string, mediaId: string) => void;
   focusComments?: boolean;
   hasMore?: boolean;
   loadingMore?: boolean;
@@ -72,7 +74,7 @@ const DISCOVERY_TOOLS: ReadonlyArray<{key: DiscoveryTool; label: string; icon: s
   {key: 'sort', label: 'Sort designs', icon: '↕️'},
 ];
 
-export default function DesktopRunwayFeed({items, initialDesignId, focusComments = false, hasMore, loadingMore, onLoadMore, onActiveDesignChange, onCommentCountChange, discoveryItems, discoveryHasMore, discoveryLoadingMore, onLoadMoreDiscovery, onPickExternal, remoteDiscovery = false, discoveryCategory}: Props) {
+export default function DesktopRunwayFeed({items, initialDesignId, initialMediaId, onActiveMediaChange, focusComments = false, hasMore, loadingMore, onLoadMore, onActiveDesignChange, onCommentCountChange, discoveryItems, discoveryHasMore, discoveryLoadingMore, onLoadMoreDiscovery, onPickExternal, remoteDiscovery = false, discoveryCategory}: Props) {
   useScrollLock(true, false);
   useLockShellViewport(true);
   const [picked, setPicked] = useState<MarketItem[]>([]);
@@ -239,6 +241,8 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
             {target ? (
               <RunwayExposure designId={runwayIdentity(active)} className="h-full min-h-0 w-full">
                 <DesignViewModalContent open item={active} onClose={() => {}}
+                  preferredMediaId={runwayIdentity(active) === initialDesignId ? initialMediaId : undefined}
+                  onActiveMediaChange={onActiveMediaChange ? mediaId => onActiveMediaChange(runwayIdentity(active), mediaId) : undefined}
                   onCommentCountChange={count => onCommentCountChange?.(active.id, count)}
                   embeddedPanel={{target, detailsExpanded:true, actionsExpanded:true, commentsExpanded:true, focusComments: focusComments && (active.designId === initialDesignId || active.collectionId === initialDesignId || active.id === initialDesignId)}} />
               </RunwayExposure>
