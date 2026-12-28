@@ -173,8 +173,9 @@ for (const width of [711,760,800]) {
       await upgrade.evaluate((el,block)=>el.scrollIntoView({block,behavior:'instant'}),block);
       await expect.poll(()=>upgrade.evaluate(el=>{
         const r=el.getBoundingClientRect(),x=r.left+r.width/2;
-        return [r.top+3,r.top+r.height/2,r.bottom-3].every(y=>el.contains(document.elementFromPoint(x,y)));
-      })).toBe(true);
+        const hit=[r.top+3,r.top+r.height/2,r.bottom-3].map(y=>{const target=document.elementFromPoint(x,y);return el.contains(target) ? 'button' : target?.tagName ?? 'outside-viewport';});
+        return hit;
+      }),{message:'Upgrade hit-test after '+block+' alignment'}).toEqual(['button','button','button']);
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     expect(writes).toEqual([]);
