@@ -1,6 +1,6 @@
 export const PAYMENT_HISTORY_LABELS = {
   CHECKING: 'Payment processing', ACTION_REQUIRED: 'Awaiting payment confirmation',
-  CAPTURED_AWAITING_ORDER: 'Payment confirmed; order processing', ORDER_READY: 'Payment confirmed; order ready',
+  CAPTURED_AWAITING_ORDER: 'Payment confirmed; order processing', ORDER_READY: 'Payment confirmed. Your order has been placed.',
   FAILED: 'Payment attempt unsuccessful', CANCELLED: 'Payment attempt cancelled', EXPIRED: 'Payment attempt expired',
   REVIEW: 'Payment under review', REFUNDED: 'Refund processed',
 } as const;
