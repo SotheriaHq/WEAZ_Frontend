@@ -1094,6 +1094,44 @@ for(const width of [320, 760, 1280, 1363, 1440]){
   });
 }
 
+// A populated discounted catalogue card is absent from live SIT. Exercise the
+// rendered public Store card with the existing isolated, synthetic visitor fixture.
+for(const theme of ['light','dark'] as const) for(const width of [390,1363]){
+  test(`public Store former price stays neutral and struck through at ${width}px (${theme})`,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    await installOwnerMocks(page,true,false,true,false,theme,false,false,false,'active');
+    const writes:string[]=[];
+    page.on('request',req=>{
+      const pathname=new URL(req.url()).pathname;
+      if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:bag|cart|orders|checkout|payments|preferences)(?:\/|$)/.test(pathname))writes.push(pathname);
+    });
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    const card=page.locator('[data-card-branch="product"]').filter({hasText:'Indigo Ivory Jacquard Midi Fixture'});
+    await expect(card).toHaveCount(1,{timeout:30000});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.classList.contains('dark')||document.body.classList.contains('dark'))).toBe(theme==='dark');
+    const current=card.locator('.aru-price-current'),former=card.locator('.aru-price-former');
+    await expect(current).toBeVisible();
+    await expect(former).toBeVisible();
+    await expect(current).toHaveText(/87,654,321\.25/);
+    await expect(former).toHaveText(/123,456,789\.25/);
+    const money=await card.evaluate(el=>{
+      const p=el.querySelector('.aru-price-current')!,f=el.querySelector('.aru-price-former')!;
+      const root=getComputedStyle(document.documentElement);
+      const token=(name:string)=>{const raw=root.getPropertyValue(name).trim();return /^#[0-9a-f]{6}$/i.test(raw)?'rgb('+[1,3,5].map(i=>parseInt(raw.slice(i,i+2),16)).join(', ')+')':raw};
+      const cs=getComputedStyle(p),fs=getComputedStyle(f);
+      return {current:cs.color,former:fs.color,currentToken:token('--aru-price-current'),formerToken:token('--aru-price-former'),currentWeight:Number(cs.fontWeight),formerDecoration:fs.textDecorationLine,currentDecoration:cs.textDecorationLine};
+    });
+    expect(money.current).toBe(money.currentToken);
+    expect(money.currentWeight).toBeGreaterThanOrEqual(700);
+    expect(money.currentDecoration).not.toContain('line-through');
+    expect(money.former).toBe(money.formerToken);
+    expect(money.former).not.toBe(money.current);
+    expect(money.formerDecoration).toContain('line-through');
+    expect(writes).toEqual([]);
+  });
+}
+
 // Canonical public Store collection detail is built from the same ProductTile
 // cards, not the legacy inline viewer. Keep both regular amounts and the actual
 // Bag It controls visible at the measured width without exercising any action.
