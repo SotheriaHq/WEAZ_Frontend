@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import css from '../index.css?raw';
-import stageCss from '../components/runway/desktopRunwayStage.css?raw';
+
+// CSS ?raw imports come back empty under the test CSS pipeline, so read the files.
+const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const stageCss = readFileSync(resolve(process.cwd(), 'src/components/runway/desktopRunwayStage.css'), 'utf8');
 
 describe('panel surface token', () => {
   it('defines --surface-base in light and dark themes, so panels that use it are opaque', () => {
