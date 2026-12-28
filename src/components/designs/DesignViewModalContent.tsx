@@ -843,8 +843,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         {item.collectionTitle}
                       </h1>
 
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <span className="text-sm font-bold aru-price-current">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span data-price-band="" className="whitespace-nowrap text-sm font-bold aru-price-current">
                           {saleBand || baseBand || 'Price on request'}
                         </span>
                         {saleBand && baseBand ? (
@@ -1267,12 +1267,13 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                 {/* Price + Custom Order badge — labelled column on the left so the
                     number is never mistaken for a single price, badge pinned right
                     on its own baseline. */}
-                <div className="flex items-end justify-between gap-2">
+                <div className="flex flex-wrap items-end justify-between gap-2">
                   <div className="flex min-w-0 flex-col">
                     <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/45">
                       {saleBand && baseBand ? 'Sale price' : 'Price range'}
                     </span>
-                    <span className="truncate text-[15px] font-bold leading-tight aru-price-current">
+                    {/* A price range always stays on one row; the Custom tag moves down instead. */}
+                    <span data-price-band="" className="whitespace-nowrap text-[15px] font-bold leading-tight aru-price-current">
                       {saleBand || baseBand || 'Price on request'}
                     </span>
                     {saleBand && baseBand ? (

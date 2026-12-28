@@ -34,3 +34,10 @@ describe('active plan and Runway brand line (PC-BR4, PC-BR5)', () => {
     expect(item).not.toContain('@{item.username}');
   });
 });
+
+describe('price ranges stay on one row (D2-120)', () => {
+  it('keeps both Runway price bands from wrapping', () => {
+    const view = read('src/components/designs/DesignViewModalContent.tsx');
+    expect(view.match(/data-price-band="" className="whitespace-nowrap/g)?.length).toBe(2);
+  });
+});
