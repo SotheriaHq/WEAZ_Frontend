@@ -14,6 +14,8 @@ const mockFns = vi.hoisted(() => ({
   getStandardDeliveryRecoveryProposal:vi.fn(),
   submitStandardDeliveryRecovery:vi.fn(),
   getBuyerPaymentStatus: vi.fn(),
+  listBuyerPaymentHistory: vi.fn(),
+  openPaystackInline: vi.fn(),
   verifyWithStatus: vi.fn(),
   verifyCustomOrderPayment: vi.fn(),
   prepareForUnifiedCheckout: vi.fn(),
@@ -36,6 +38,7 @@ vi.mock('@/api/PaymentApi', () => ({
     getStandardDeliveryRecoveryProposal:mockFns.getStandardDeliveryRecoveryProposal,
     submitStandardDeliveryRecovery:mockFns.submitStandardDeliveryRecovery,
     getBuyerPaymentStatus: mockFns.getBuyerPaymentStatus,
+    listBuyerPaymentHistory: mockFns.listBuyerPaymentHistory,
     verifyWithStatus: mockFns.verifyWithStatus,
   },
 }));
@@ -46,6 +49,8 @@ vi.mock('@/api/CustomOrderApi', () => ({
     prepareForUnifiedCheckout: mockFns.prepareForUnifiedCheckout,
   },
 }));
+
+vi.mock('@/lib/paystackInline', () => ({ openPaystackInline: mockFns.openPaystackInline }));
 
 vi.mock('@/features/cartSlice', () => ({
   fetchCart: mockFns.fetchCart,
@@ -301,6 +306,79 @@ describe('PaymentReturnPage', () => {
       fireEvent.click(screen.getByRole('button',{name:'Recheck original payment'}));
       await waitFor(() => expect(mockFns.verifyWithStatus).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(mockFns.getBuyerPaymentStatus).toHaveBeenCalledTimes(3));
+    });
+  });
+
+  describe('continuing an unpaid payment', () => {
+    const reference = 'TH-UC-unpaid';
+    const unpaid = {reference,gateway:'PAYSTACK',subjectType:'UNIFIED_CHECKOUT',state:'ACTION_REQUIRED',status:'REQUIRES_ACTION',amount:97500,currency:'NGN',orderCount:0,createdAt:'2026-01-01',updatedAt:'2026-01-01'};
+    const openAttempt = {...paidUnifiedAttempt,reference,status:'REQUIRES_ACTION' as const,providerAccessCode:'access-fixture'};
+    const route = '/bag/payment-return?reference=TH-UC-unpaid&gateway=PAYSTACK&statusOnly=1';
+
+    beforeEach(() => {
+      mockFns.getBuyerPaymentStatus.mockResolvedValue(unpaid);
+      mockFns.getAttempt.mockResolvedValue(openAttempt);
+      mockFns.listBuyerPaymentHistory.mockResolvedValue({items:[unpaid],nextCursor:null});
+      mockFns.openPaystackInline.mockReset();
+      mockFns.openPaystackInline.mockResolvedValue(undefined);
+    });
+
+    it('reopens the same provider transaction without verifying or starting another payment', async () => {
+      renderPage(route);
+      fireEvent.click(await screen.findByRole('button',{name:'Continue payment'}));
+      await waitFor(() => expect(mockFns.openPaystackInline).toHaveBeenCalledTimes(1));
+      expect(mockFns.openPaystackInline).toHaveBeenCalledWith('access-fixture',expect.any(Object));
+      expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
+    });
+
+    it('stays on the page and says so when the payment window is closed', async () => {
+      mockFns.openPaystackInline.mockImplementation(async (_code: string, callbacks: { onCancel: () => void }) => callbacks.onCancel());
+      renderPage(route);
+      fireEvent.click(await screen.findByRole('button',{name:'Continue payment'}));
+      expect(await screen.findByText(/payment window was closed before the payment finished/)).toBeInTheDocument();
+      expect(screen.getByRole('button',{name:'Continue payment'})).toBeEnabled();
+      expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
+    });
+
+    it('does not open an older payment when a newer checkout payment exists', async () => {
+      mockFns.listBuyerPaymentHistory.mockResolvedValue({items:[{...unpaid,reference:'TH-UC-newer',createdAt:'2026-01-02'},unpaid],nextCursor:null});
+      renderPage(route);
+      fireEvent.click(await screen.findByRole('button',{name:'Continue payment'}));
+      expect(await screen.findByText(/You started a newer payment after this one/)).toBeInTheDocument();
+      expect(mockFns.openPaystackInline).not.toHaveBeenCalled();
+    });
+
+    it('does not open the window when the payment has been captured since the page loaded', async () => {
+      mockFns.getBuyerPaymentStatus.mockResolvedValueOnce(unpaid).mockResolvedValue({...unpaid,state:'CAPTURED_AWAITING_ORDER',status:'PAID'});
+      renderPage(route);
+      fireEvent.click(await screen.findByRole('button',{name:'Continue payment'}));
+      expect(await screen.findByText(/This payment has changed/)).toBeInTheDocument();
+      expect(screen.getByRole('heading',{name:'Payment confirmed; order processing'})).toBeInTheDocument();
+      expect(screen.queryByRole('button',{name:'Continue payment'})).not.toBeInTheDocument();
+      expect(mockFns.openPaystackInline).not.toHaveBeenCalled();
+    });
+
+    it('does not reopen a bank transfer that may already have been sent', async () => {
+      mockFns.getAttempt.mockResolvedValue({...openAttempt,channel:'BANK_TRANSFER'});
+      renderPage(route);
+      fireEvent.click(await screen.findByRole('button',{name:'Continue payment'}));
+      expect(await screen.findByText(/don’t send it again/)).toBeInTheDocument();
+      expect(mockFns.openPaystackInline).not.toHaveBeenCalled();
+    });
+
+    it('does not open the window when the latest status cannot be read', async () => {
+      mockFns.listBuyerPaymentHistory.mockRejectedValue(new Error('offline'));
+      renderPage(route);
+      fireEvent.click(await screen.findByRole('button',{name:'Continue payment'}));
+      expect(await screen.findByText('The payment could not be continued. Try again.')).toBeInTheDocument();
+      expect(mockFns.openPaystackInline).not.toHaveBeenCalled();
+    });
+
+    it.each(['CHECKING','CAPTURED_AWAITING_ORDER','ORDER_READY','FAILED','CANCELLED','EXPIRED','REVIEW','REFUNDED'])('offers no continue button for %s', async (state) => {
+      mockFns.getBuyerPaymentStatus.mockResolvedValue({...unpaid,state});
+      renderPage(route);
+      expect(await screen.findByRole('button',{name:'Check payment status'})).toBeInTheDocument();
+      expect(screen.queryByRole('button',{name:'Continue payment'})).not.toBeInTheDocument();
     });
   });
 
