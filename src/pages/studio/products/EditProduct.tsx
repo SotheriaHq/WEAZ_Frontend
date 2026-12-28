@@ -2759,16 +2759,14 @@ const EditProduct: React.FC = () => {
           if (!localSnapshotUnchanged() || !matches(fresh, expected)) {
             throw new Error("Saved image order or cover changed");
           }
+          const next = normalizePrimary(mediaUrls.map((item) =>
+            item.id === persistedReplacement.id
+              ? { ...item, id: uploaded.id, fileUploadId: uploaded.id, url: uploaded.url }
+              : item,
+          ));
           mediaRevisionRef.current++;
-          setMediaUrls((prev) => {
-            const next = normalizePrimary(prev.map((item) =>
-              item.id === persistedReplacement.id
-                ? { ...item, id: uploaded.id, fileUploadId: uploaded.id, url: uploaded.url }
-                : item,
-            ));
-            syncPersistedMediaIds(next);
-            return next;
-          });
+          setMediaUrls(next);
+          syncPersistedMediaIds(next);
           notifyProductStudioSync("product-media-uploaded", productId);
           toast.success("Image replaced");
         } catch {
