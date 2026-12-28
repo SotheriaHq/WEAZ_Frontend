@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { confirmPasswordReset, requestPasswordReset, confirmAdminPasswordReset } = vi.hoisted(() => ({
+const { confirmPasswordReset, requestPasswordReset, confirmAdminPasswordReset, isPasswordResetLinkEnded } = vi.hoisted(() => ({
+  isPasswordResetLinkEnded: vi.fn(async () => false),
   confirmPasswordReset: vi.fn(),
   requestPasswordReset: vi.fn(),
   confirmAdminPasswordReset: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock('@/api/AuthApi', () => ({
     confirmPasswordReset,
     requestPasswordReset,
     confirmAdminPasswordReset,
+    isPasswordResetLinkEnded,
   },
 }));
 
@@ -30,6 +32,7 @@ describe('ResetPasswordPage', () => {
   beforeEach(() => {
     confirmPasswordReset.mockReset();
     confirmPasswordReset.mockResolvedValue({ message: 'Password reset successful' });
+    isPasswordResetLinkEnded.mockReset().mockResolvedValue(false);
   });
 
   afterEach(() => {
@@ -61,6 +64,16 @@ describe('ResetPasswordPage', () => {
       'href',
       '/forgot-password',
     );
+  });
+
+  it('offers a new link before a password is typed when the link has ended', async () => {
+    isPasswordResetLinkEnded.mockResolvedValue(true);
+    render(<MemoryRouter initialEntries={['/reset-password?token=ended-fixture']}><ResetPasswordPage /></MemoryRouter>);
+    expect(await screen.findByText('This link no longer works')).toBeVisible();
+    expect(isPasswordResetLinkEnded).toHaveBeenCalledWith('ended-fixture');
+    expect(screen.queryByLabelText('New Password')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /request new link/i })).toHaveAttribute('href', '/forgot-password');
+    expect(confirmPasswordReset).not.toHaveBeenCalled();
   });
 
   it('shows only one minimum requirement and no redundant confirmation helper while retaining validation and labels',async()=>{

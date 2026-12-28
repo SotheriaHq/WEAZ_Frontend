@@ -381,7 +381,7 @@ export const EndUserSizeFitModal: React.FC<EndUserSizeFitModalProps> = ({
                     onChange={(e) => setNotifyOnShare(e.target.checked)}
                     className="rounded border-gray-300 text-indigo-600"
                   />
-                  Notify me whenever my fittings are shared.
+                  Tell me when someone I shared with passes my fittings on.
                 </label>
 
                 </div>

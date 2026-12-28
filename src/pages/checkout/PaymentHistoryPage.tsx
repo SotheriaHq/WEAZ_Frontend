@@ -1,4 +1,5 @@
 import { BuyerPaymentFigures, buyerPaymentListAmount } from './BuyerPaymentFigures';
+import PaymentRefunds from './PaymentRefunds';
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
@@ -61,6 +62,7 @@ function SignedInPaymentHistory() {
             </div>
           </div>
           {item.state === 'REVIEW' && <p className="pb-1 text-xs text-on-surface-variant">{PAYMENT_REVIEW_GUIDANCE}</p>}
+          <PaymentRefunds refunds={item.refunds} />
           <div className="relative min-w-0">
           <details className="min-w-0">
             <summary className="min-h-11 cursor-pointer py-3 pr-32 text-xs font-semibold text-primary">Payment breakdown</summary>

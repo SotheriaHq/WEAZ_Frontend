@@ -90,6 +90,9 @@ export interface ReviewPromptDto {
   expiresAt: string | null;
   createdAt: string;
   updatedAt: string | null;
+  /** What the review is about, as it was named when it was bought. */
+  targetName?: string | null;
+  targetImage?: string | null;
 }
 
 export interface ReviewEligibilityTargetDto {
@@ -297,6 +300,8 @@ const normalizePrompt = (raw: any): ReviewPromptDto => ({
   expiresAt: toDateString(raw?.expiresAt),
   createdAt: toDateString(raw?.createdAt) ?? new Date(0).toISOString(),
   updatedAt: toDateString(raw?.updatedAt),
+  targetName: typeof raw?.targetName === 'string' ? raw.targetName : null,
+  targetImage: typeof raw?.targetImage === 'string' ? raw.targetImage : null,
 });
 
 const normalizeSummary = (raw: any): ReviewSummaryDto => ({

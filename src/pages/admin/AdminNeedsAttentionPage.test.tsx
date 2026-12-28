@@ -74,7 +74,7 @@ describe('Needs Attention permission and worklist contract',()=>{
   permission.values=new Set(['DASHBOARD_READ','DISPUTES_READ','BRANDS_VERIFY','PAYOUTS_READ','ALERTS_READ','USERS_MFA_RECOVER']);mount();
   const region=screen.getByRole('region',{name:'Custom-order disputes'});
   expect(await within(region).findByText('Synthetic dispute brand')).toBeVisible();
-  expect(within(region).getByText(/3 matching loaded records · more may be available/)).toBeVisible();
+  expect(within(region).getByText(/3 matching items shown · more may be available/)).toBeVisible();
   expect(within(region).getAllByRole('link',{name:'Open dispute'})[0]).toHaveAttribute('href','/admin/disputes?orderCase='+id(1));
   expect(within(region).getByText('Open · Urgent/overdue')).toBeVisible();
   expect(await screen.findByRole('link',{name:'Open alert'})).toHaveAttribute('href','/admin/monitoring?alertId='+id(6));
@@ -104,7 +104,7 @@ describe('Needs Attention permission and worklist contract',()=>{
   expect(await within(region).findByText('22 confirmed open alerts in the full queue')).toBeVisible();
   expect(await within(region).findByText('High (nonstandard) · Open')).toBeVisible();
   expect(within(region).getByText('Severity not reported · Open')).toBeVisible();
-  expect(within(region).getByText('20 matching loaded records · more may be available')).toBeVisible();
+  expect(within(region).getByText('20 matching items shown · more may be available')).toBeVisible();
   expect(within(region).getByText('Critical · Open · Urgent/overdue')).toBeVisible();
   expect(get).toHaveBeenCalledWith('/admin/alerts',expect.objectContaining({params:{limit:'20',status:'OPEN'},signal:expect.any(AbortSignal)}));
   expect(get).toHaveBeenCalledWith('/admin/alerts/summary',expect.objectContaining({signal:expect.any(AbortSignal)}));
@@ -128,7 +128,7 @@ describe('Needs Attention permission and worklist contract',()=>{
   get.mockImplementation(async path=>path==='/admin/alerts/summary'?{data:{open:0}}:{data:{items:[],nextCursor:null}});
   mount();const region=screen.getByRole('region',{name:'Open operational alerts'});
   expect(await within(region).findByText('0 confirmed open alerts in the full queue')).toBeVisible();
-  expect(within(region).getByText('No matching records in this response.')).toBeVisible();
+  expect(within(region).getByText('Nothing matches.')).toBeVisible();
   get.mockImplementation(async path=>path==='/admin/alerts/summary'?{data:{open:null}}:{data:{items:[],nextCursor:null}});
   fireEvent.click(screen.getByRole('button',{name:'Refresh worklist'}));
   expect(await within(region).findByText('Full queue total unavailable.')).toBeVisible();

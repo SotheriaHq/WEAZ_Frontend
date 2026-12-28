@@ -19,9 +19,10 @@ import replayFlows from './flows/replays.mjs';
 import laterReplayFlows from './flows/replays-later.mjs';
 import thirdReplayFlows from './flows/replays-third.mjs';
 import cycleFlows from './flows/cycles.mjs';
+import gapFlows from './flows/gaps.mjs';
 import { takeTurn } from './turn.mjs';
 
-export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...cycleFlows, ...replayFlows, ...laterReplayFlows, ...thirdReplayFlows, ...lifecycleFlows];
+export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...cycleFlows, ...gapFlows, ...replayFlows, ...laterReplayFlows, ...thirdReplayFlows, ...lifecycleFlows];
 const HOME = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '.tmp', 'live-sit');
 
 const USAGE = `
@@ -47,7 +48,8 @@ const FULL_TOGETHER = {
   'UI-09': ['guest-layout', 'guest-brand-location', 'shopper-titles', 'brand-studio-layout', 'admin-pages'],
   'LC-04': ['replay-lc-04-shopper', 'replay-lc-04-brand', 'replay-lc-04-admin'],
   'PRIV-04': ['brand-contact-mask', 'admin-full-contact'],
-  'PRIV-05': ['shopper-order-privacy', 'brand-order-staff-ids'],
+  'PRIV-05': ['shopper-order-privacy', 'brand-order-staff-ids', 'shopper-staff-steps', 'brand-staff-steps'],
+  'ORDER-06': ['brand-order-display', 'brand-late-order-words'],
 };
 
 /** One line result: every check passed, one failed, or it could not be judged. */

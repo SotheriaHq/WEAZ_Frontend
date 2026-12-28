@@ -196,7 +196,7 @@ const SizeFitSettings: React.FC = () => {
         </label>
 
         <div className="flex items-center justify-between gap-3 text-sm text-gray-700 dark:text-gray-300">
-          <span id="size-fit-share-notification-label">Notify me whenever my size fittings are shared.</span>
+          <span id="size-fit-share-notification-label">Tell me when someone I shared with passes my fittings on.</span>
           <Switch checked={profile.notifyOnShare} onChange={(next) => setProfile((prev) => prev ? { ...prev, notifyOnShare: next } : prev)}
             labelledBy="size-fit-share-notification-label" showState />
         </div>

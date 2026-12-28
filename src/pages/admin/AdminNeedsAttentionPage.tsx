@@ -155,14 +155,14 @@ export default function AdminNeedsAttentionPage(){
   return <main className="space-y-5 min-w-0 break-words">
     <AdminBreadcrumb segments={[{label:'Needs Attention'}]}/>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-bold">Needs Attention</h1><p className="text-sm text-theme-secondary">Review loaded queue items, then use the existing dedicated workspace to take an authorized action.</p></div>
+      <div><h1 className="text-xl font-bold">Needs Attention</h1><p className="text-sm text-theme-secondary">Review the items below, then open each one's own page to act on it.</p></div>
       <button type="button" className="min-h-11 px-3 text-sm font-semibold text-primary" disabled={!pages.length||pages.some(({query})=>query.isFetching)||alertTotal.isFetching} onClick={()=>void Promise.all([...pages.map(({query})=>query.refetch()),...(allowed('ALERTS_READ')?[alertTotal.refetch()]:[])])}>Refresh worklist</button>
     </div>
-    <div role="group" aria-label="Filter loaded records" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Filter the items shown" className="flex flex-wrap gap-2">
       {([['all','All loaded'],['urgent','Urgent or overdue'],['unclaimed','Unclaimed'],['mine','Assigned to me'],['assigned','Assigned (all)']] as const).map(([value,label])=>
         <button key={value} type="button" aria-pressed={filter===value} onClick={()=>setFilter(value)} className={`min-h-11 px-3 rounded-xl text-sm font-semibold ${filter===value?'bg-primary text-white':'bg-surface-secondary text-theme'}`}>{label}</button>)}
     </div>
-    <p className="text-xs text-theme-secondary">Up to {LIMIT} results per source. Filters apply to loaded records only. An unknown deadline or owner is not treated as overdue or unclaimed.</p>
+    <p className="text-xs text-theme-secondary">Up to {LIMIT} results per source. Filters apply to the items shown only. An unknown deadline or owner is not treated as overdue or unclaimed.</p>
     {pages.map(({source,query})=>{
       const isAlerts=source.key==='alerts';
       const verification=adminVerificationRequirement(query.error)||(isAlerts?adminVerificationRequirement(alertTotal.error):null);
@@ -176,13 +176,13 @@ export default function AdminNeedsAttentionPage(){
         query.isLoading?<p role="status" className="text-sm text-theme-secondary">Loading {source.label}…</p>:
         query.isPending?<p role="status" className="text-sm text-theme-secondary">Queue unavailable. No current loaded records can be confirmed.</p>:
         rows.length?<>
-          <p className="text-xs text-theme-secondary">{rows.length} matching loaded {rows.length===1?'record':'records'}{query.data?.more?' · more may be available':''}</p>
+          <p className="text-xs text-theme-secondary">{rows.length} matching {rows.length===1?'item':'items'} shown{query.data?.more?' · more may be available':''}</p>
           <ul className="divide-y divide-[var(--border-default)] max-h-[30rem] overflow-y-auto">{rows.map(row=><li key={row.id} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 py-2">
             <div className="min-w-0"><p className="font-semibold break-words">{row.title}</p><p className="text-xs">{row.status}{row.urgent?' · Urgent/overdue':''}</p><p className="text-xs text-theme-secondary break-words">{row.reason}</p></div>
             <div className="text-xs text-theme-secondary"><p>{rowOwnerLabel[row.owner]}</p><p>Opened: {when(row.date)}</p><p>Age: {age(row.date)}</p><p>{source.key==='disputes'?'Claim deadline':'Deadline'}: {when(row.due)}</p></div>
             <Link className="min-h-11 inline-flex items-center font-semibold text-sm text-primary" to={row.link}>{row.action}</Link>
           </li>)}</ul>
-        </>:<p className="text-sm text-theme-secondary">{filter==='all'&&!query.data?.more?'No matching records in this response.':'No matching loaded records. Open the full queue to review beyond this result.'}</p>}
+        </>:<p className="text-sm text-theme-secondary">{filter==='all'&&!query.data?.more?'Nothing matches.':'Nothing matches in the items shown. Open the full queue to see the rest.'}</p>}
       </section>;
     })}
     <section aria-label="Other operational workspaces" className="rounded-xl border border-[var(--border-default)] p-3 space-y-2">

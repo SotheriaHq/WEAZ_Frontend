@@ -109,7 +109,8 @@ describe('CustomOrderComposerPage', () => {
       expect(getById).toHaveBeenCalledWith('configuration-1');
     });
 
-    expect(screen.getByText('Custom order configuration unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Choose a piece to have made for you')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Browse designs' })).toBeInTheDocument();
   });
 
   it('renders required measurements when an active configuration exists', async () => {

@@ -12,6 +12,7 @@ import type { RootState } from '@/store';
 import { AuthApi } from '@/api/AuthApi';
 import { NotificationsApi } from '@/api/NotificationsApi';
 import { customOrdersBuyerApi, type CustomOrderChartFamily } from '@/api/CustomOrderApi';
+import { isBrandAccount } from '@/lib/brandAccess';
 import { adminEmailChangeApi } from '@/api/AdminApi';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useAuth } from '@/context/AuthContext';
@@ -368,6 +369,9 @@ const AccountSecuritySettings: React.FC = () => {
 
   const isAdmin = profile?.role === 'SuperAdmin' || profile?.role === 'Admin';
 
+  // The size system is a shopper's choice; the server refuses it for brands and staff.
+  const choosesSizeChart = Boolean(profile) && !isAdmin && !isBrandAccount(profile);
+
   const [displayChartFamily, setDisplayChartFamily] = useState<CustomOrderChartFamily>('UK');
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [newEmail, setNewEmail] = useState('');
@@ -405,6 +409,7 @@ const AccountSecuritySettings: React.FC = () => {
 
 
   useEffect(() => {
+    if (!choosesSizeChart) return;
     let active = true;
     void customOrdersBuyerApi
       .getDisplayChartPreference()
@@ -417,7 +422,7 @@ const AccountSecuritySettings: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [choosesSizeChart]);
 
   useEffect(() => {
     let active = true;
@@ -458,10 +463,14 @@ const AccountSecuritySettings: React.FC = () => {
 
   const handleDisplayChartChange = (value: string) => {
     const next = value as CustomOrderChartFamily;
+    const previous = displayChartFamily;
     setDisplayChartFamily(next);
     void customOrdersBuyerApi.updateDisplayChartPreference({
       displayChartFamily: next,
       updatedAtMs: Date.now(),
+    }).catch(() => {
+      setDisplayChartFamily((current) => (current === next ? previous : current));
+      toast.error('Your size chart wasn’t saved. Please try again.');
     });
   };
 
@@ -813,7 +822,7 @@ const AccountSecuritySettings: React.FC = () => {
           </div>
         </section>
 
-        {!isAdmin && (
+        {choosesSizeChart && (
           <section className="space-y-4 pt-6" data-settings-section>
             <div>
               <SettingsSectionHeading className="text-lg font-medium text-gray-900 dark:text-white">Preferred Size Chart</SettingsSectionHeading>

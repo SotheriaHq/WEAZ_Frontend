@@ -17,44 +17,7 @@ import {
 } from '@/lib/passwordPolicy';
 import PasswordInput from '@/components/forms/PasswordInput';
 import { formatDisplayDate } from '@/utils/dateDisplay';
-
-const describeTrustedDevice = (deviceLabel: string | null, userAgent: string | null) => {
-  const label = String(deviceLabel ?? '').trim();
-  if (label) {
-    return label;
-  }
-
-  const normalized = String(userAgent ?? '').toLowerCase();
-  if (!normalized) {
-    return 'Unknown device';
-  }
-
-  const browser = normalized.includes('chrome/')
-    ? 'Chrome'
-    : normalized.includes('edg/')
-      ? 'Edge'
-      : normalized.includes('safari/') && !normalized.includes('chrome/')
-        ? 'Safari'
-        : normalized.includes('firefox/')
-          ? 'Firefox'
-          : normalized.includes('okhttp/')
-            ? 'Android app'
-            : 'Device';
-
-  const os = normalized.includes('windows')
-    ? 'Windows'
-    : normalized.includes('mac os') || normalized.includes('macintosh')
-      ? 'macOS'
-      : normalized.includes('android') || normalized.includes('okhttp/')
-        ? 'Android'
-        : normalized.includes('iphone') || normalized.includes('ipad')
-          ? 'iPhone'
-          : normalized.includes('linux')
-            ? 'Linux'
-            : '';
-
-  return os ? `${browser} on ${os}` : browser;
-};
+import { describeDevice } from '@/lib/describeDevice';
 
 const formatTrustedDeviceDate = (value: string) => {
   const date = new Date(value);
@@ -300,7 +263,7 @@ const SecuritySettings: React.FC = () => {
           <div className="space-y-3">
             {devices.map((device, index) => {
               const revoked = !!device.revokedAt;
-              const deviceName = describeTrustedDevice(device.deviceLabel, device.lastUserAgent);
+              const deviceName = describeDevice(device.deviceLabel, device.lastUserAgent);
               const isCurrentSession = index === 0 && !revoked;
               return (
                 <div

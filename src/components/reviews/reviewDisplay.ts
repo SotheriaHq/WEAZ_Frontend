@@ -37,14 +37,23 @@ export const targetLabel = (targetType: ReviewTargetType) => {
   }
 };
 
+const promptOrder = (prompt: ReviewPromptDto) => prompt.orderId
+  ? `order #${prompt.orderId.slice(0, 8).toUpperCase()}`
+  : prompt.customOrderId
+    ? `custom order #${prompt.customOrderId.slice(0, 8).toUpperCase()}`
+    : 'completed purchase';
+
+export const promptName = (prompt: ReviewPromptDto) => prompt.targetName?.trim() || null;
+
 export const promptTitle = (prompt: ReviewPromptDto) => {
+  const name = promptName(prompt);
+  return name ? `Review ${name}` : `Review this ${targetLabel(prompt.targetType)} from ${promptOrder(prompt)}`;
+};
+
+/** The small line under a name: what it is, and which order it came from. */
+export const promptDetail = (prompt: ReviewPromptDto) => {
   const label = targetLabel(prompt.targetType);
-  const suffix = prompt.orderId
-    ? `order #${prompt.orderId.slice(0, 8).toUpperCase()}`
-    : prompt.customOrderId
-      ? `custom order #${prompt.customOrderId.slice(0, 8).toUpperCase()}`
-      : 'completed purchase';
-  return `Review this ${label} from ${suffix}`;
+  return `${label.charAt(0).toUpperCase()}${label.slice(1)}, ${promptOrder(prompt)}`;
 };
 
 export const formatReviewDate = (value?: string | null) => {

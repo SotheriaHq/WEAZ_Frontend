@@ -667,7 +667,7 @@ const SignUpPage = () => {
                 </div>
 
                 {/* Confirm Password */}
-                <div className="grid min-w-0 content-start gap-1">
+                <div className="grid min-w-0 content-start gap-1 pt-2">
                   <label htmlFor="signup-confirmPassword" className="text-xs font-bold auth-label uppercase tracking-widest ml-1">
                     Confirm Password
                   </label>

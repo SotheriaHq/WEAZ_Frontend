@@ -130,11 +130,11 @@ export const SIZE_COMPUTATION_METHODS = [
   },
   {
     family: 'HYBRID_UK_NIGERIA',
-    description: 'Hybrid pricing picks the stricter of the UK and Nigeria band results, so under-sizing is avoided when the two charts disagree.',
+    description: 'Hybrid sizing picks the larger of the UK and Nigeria sizes, so you don’t end up a size too small when the two charts disagree.',
   },
   {
     family: 'HYBRID_US_NIGERIA',
-    description: 'Hybrid pricing picks the stricter of the US and Nigeria band results, then exposes the nearest mapped display label.',
+    description: 'Hybrid sizing picks the larger of the US and Nigeria sizes, then shows the nearest size label.',
   },
   {
     family: 'ASIA',

@@ -55,6 +55,14 @@ To use a demo window that is already open and signed in, start that window with
 a local debugging port and name the port, for example `ARU_LIVE_CDP_ADMIN=47313`.
 The runner opens its own page there and closes only that page.
 
+## Cases the live data does not have
+
+Some flows in `flows/gaps.mjs` need a case that no SIT record has, such as an
+order that is two days late. They open the real page and give it a pretend
+answer, or a pretend saved entry, inside the browser. Nothing of it is sent to
+SIT, and saved entries are taken out again. Such a pass proves the live page,
+not the live record, and the flow's title says so.
+
 ## Test records
 
 `--writes` also makes a private draft product, design and collection, edits,

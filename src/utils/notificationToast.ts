@@ -49,6 +49,9 @@ const REPLY_TYPES = new Set([
 export const summarizeNotificationForToast = (
   payload: ToastNotificationLike,
 ): string | null => {
+  // The Patch button has already answered the person who pressed it.
+  if (payload.payload?.action === 'USER_PATCH_CONFIRMED') return null;
+
   const type = String(payload.type ?? '').toUpperCase();
   const actor = resolveActorName(payload);
 

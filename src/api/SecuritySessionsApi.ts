@@ -1,6 +1,6 @@
 import { apiClient, getApiSecurityIdentity } from '@/api/httpClient';
 export type SecurityDevice = {
-  key: string; deviceName: string | null; sessionCount: number; activeSessionCount: number;
+  key: string; deviceName: string | null; userAgent?: string | null; sessionCount: number; activeSessionCount: number;
   lastUsedAt: string; isCurrentDevice: boolean;
 };
 export type DeviceSession = {

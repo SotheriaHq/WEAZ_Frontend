@@ -80,7 +80,7 @@ export default function GoogleSignInOverlayButton({
           />
         )}
       </div>
-      <p aria-live="polite" className="mt-2 text-center text-xs text-[var(--text-secondary)]">
+      <p aria-live="polite" className="mt-2 empty:mt-0 text-center text-xs text-[var(--text-secondary)]">
         {requested && ready && !loading ? 'Google is ready. Choose “Continue with Google” again.' : ''}
       </p>
     </div>

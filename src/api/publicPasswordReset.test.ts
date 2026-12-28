@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { requestPublicAdminPasswordReset, requestPublicEmailChange, requestPublicPasswordReset } from './publicPasswordReset';
+import { requestPublicAdminPasswordReset, requestPublicEmailChange, requestPublicPasswordReset, requestPublicPasswordResetCheck } from './publicPasswordReset';
 vi.mock('@/config/env', () => ({env: {apiBaseUrl: 'https://api.example.invalid/'}}));
 
 describe('token-bound public password recovery transport', () => {
@@ -25,6 +25,12 @@ describe('token-bound public password recovery transport', () => {
     const fetchMock=vi.fn().mockResolvedValue({ok:true,json:async()=>({message:'updated'})});vi.stubGlobal('fetch',fetchMock);
     await requestPublicAdminPasswordReset('confirm',{token:'admin-fixture',newPassword:'synthetic-password'});
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith('https://api.example.invalid/auth/admin/reset-password/confirm',expect.objectContaining({credentials:'omit',referrerPolicy:'no-referrer'}));
+  });
+  it('asks about a link without the open session, and sends nothing but the link', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ok:true,json:async () => ({data:{usable:false}})});
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(requestPublicPasswordResetCheck('synthetic-token')).resolves.toEqual({data:{usable:false}});
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('https://api.example.invalid/auth/password-reset/check',expect.objectContaining({credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({token:'synthetic-token'})}));
   });
   it('preserves an expired-link failure and does not retry even if an unrelated session exists', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ok:false,status:410,json:async () => ({message:'Reset link expired'})});

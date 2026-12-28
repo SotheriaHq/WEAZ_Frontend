@@ -5,12 +5,13 @@ import { SecuritySessionsApi, captureSessionAuthority, type SecurityDevice, type
 import { getApiSecurityIdentity } from '@/api/httpClient';
 import Modal from '@/components/ui/Modal';
 import { SettingsSectionHeading } from './SettingsSectionHeading';
+import { describeDevice } from '@/lib/describeDevice';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const action = 'rounded-xl bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary shadow-sm disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
 const deviceName = (device: SecurityDevice) => device.key === 'unidentified'
-  ? 'Earlier devices — unidentified' : device.deviceName?.trim() || 'App or browser installation';
+  ? 'Earlier devices' : describeDevice(device.deviceName, device.userAgent, 'App or browser');
 function DeviceCard({ device, authority }: { device: SecurityDevice; authority: SecuritySessionAuthority }) {
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
