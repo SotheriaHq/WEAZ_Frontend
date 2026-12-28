@@ -2,6 +2,8 @@ import { isProtectedSecurityEmail, useSecurityEmailStepUp } from '@/components/s
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import type { SessionRequestConfig } from '@/api/httpClient';
+import { EMAIL_SCENARIO_WORDS } from '@/components/settings/emailScenarioWords';
+import { plainCode } from '@/lib/plainCode';
 import Switch from '@/components/ui/Switch';
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -216,15 +218,6 @@ const SCENARIO_OVERRIDES: Record<string, ScenarioMeta> = {
   },
 };
 
-function humanizeScenarioKey(scenarioKey: string) {
-  return scenarioKey
-    .replace(/^notification\./i, '')
-    .replace(/^auth\./i, '')
-    .replace(/[._]/g, ' ')
-    .toLowerCase()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
 function inferScenarioGroup(scenarioKey: string) {
   const key = scenarioKey.toUpperCase();
 
@@ -252,56 +245,13 @@ function inferScenarioGroup(scenarioKey: string) {
   return 'Platform & Operations';
 }
 
-function describeScenario(title: string, scenarioKey: string) {
-  const key = scenarioKey.toUpperCase();
-
-  if (key.includes('CUSTOM_ORDER')) {
-    return `Sent when ${title.toLowerCase()} changes and the custom-order workflow needs attention.`;
-  }
-  if (key.includes('VERIFICATION')) {
-    return `Sent when ${title.toLowerCase()} updates the status of a brand or store verification flow.`;
-  }
-  if (key.includes('BRAND_PATCH')) {
-    return `Sent when ${title.toLowerCase()} changes the state of a brand-to-brand connection request.`;
-  }
-  if (key.includes('CONTRIBUTION')) {
-    return `Sent when ${title.toLowerCase()} affects a contribution request or invite.`;
-  }
-  if (key.includes('REVIEW')) {
-    return `Sent when ${title.toLowerCase()} affects a review you wrote or need to answer.`;
-  }
-  if (key.includes('FEATURED')) {
-    return `Sent when ${title.toLowerCase()} changes featured placement on the platform.`;
-  }
-  if (key.includes('REJECTED')) {
-    return `Sent when ${title.toLowerCase()} is rejected so you can review the outcome and next step.`;
-  }
-  if (key.includes('APPROVED')) {
-    return `Sent when ${title.toLowerCase()} is approved and ready for the next step.`;
-  }
-  if (key.includes('REQUEST')) {
-    return `Sent when ${title.toLowerCase()} needs your attention or response.`;
-  }
-  if (key.includes('REMINDER')) {
-    return `Sent as a reminder when ${title.toLowerCase()} still needs attention.`;
-  }
-  if (key.includes('UPDATED') || key.includes('PROGRESS')) {
-    return `Sent when ${title.toLowerCase()} changes and there is something new to review.`;
-  }
-
-  return `Sent when ${title.toLowerCase()} happens in ARU.`;
-}
-
 function getScenarioMeta(scenarioKey: string): ScenarioMeta {
   const override = SCENARIO_OVERRIDES[scenarioKey];
   if (override) return override;
 
-  const title = humanizeScenarioKey(scenarioKey);
-  return {
-    title,
-    description: describeScenario(title, scenarioKey),
-    group: inferScenarioGroup(scenarioKey),
-  };
+  const [title, description] = EMAIL_SCENARIO_WORDS[scenarioKey]
+    ?? [plainCode(scenarioKey.replace(/^(notification|auth)\./i, '')), ''];
+  return { title, description, group: inferScenarioGroup(scenarioKey) };
 }
 
 function getGroupRank(group: string) {
@@ -536,7 +486,7 @@ const EmailPreferencesSettings: React.FC = () => {
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{meta.description}</p>
+                      {meta.description && <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{meta.description}</p>}
                     </div>
 
                     <Switch showState

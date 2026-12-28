@@ -5,6 +5,8 @@ import type { RootState } from '@/store';
 import { isAdminRecordId, visibleAdminRecord, type AdminRecordSelection } from './adminExactRecord';
 import { adminAlertsApi } from '@/api/AdminApi';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
+import { plainCode, plainCodesInText } from '@/lib/plainCode';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { unwrapApiResponse } from '@/types/auth';
@@ -319,25 +321,17 @@ const AdminMonitoringPage: React.FC = () => {
       <AdminBreadcrumb segments={[{ label: 'Monitoring' }]} />
       {linkedError && <p role="alert" className="text-sm text-theme-secondary">{linkedError}</p>}
 
-      <header className="rounded-2xl border border-slate-200/70 bg-white/85 p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-950 dark:text-white">
-              Operational Alerts
-            </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Monitor critical payment, upload, security, auth, ranking, and system events with redacted details. Data loads from /admin/alerts/summary and /admin/alerts.
-            </p>
-          </div>
-          <button
+      <AdminPageHeader
+        title="Operational Alerts"
+        description="Critical payment, upload, security, sign-in, ranking and system events, with private details hidden."
+        actions={<button
             type="button"
             onClick={() => void loadAlerts()}
             className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
           >
             Refresh
-          </button>
-        </div>
-      </header>
+          </button>}
+      />
 
       <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {monitoringGuide.map((item) => (
@@ -480,20 +474,20 @@ const AdminMonitoringPage: React.FC = () => {
                 >
                   <div className="flex items-center gap-2">
                     <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${severityClass[alert.severity]}`}>
-                      {alert.severity}
+                      {plainCode(alert.severity)}
                     </span>
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                      {alert.title || alert.event}
+                      {plainCode(alert.title || alert.event)}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                      {alert.category} · {alert.event} · {formatTime(alert.lastSeenAt)}
+                      {plainCode(alert.category)} · {formatTime(alert.lastSeenAt)}
                     </p>
                   </div>
                   <div className="flex items-center justify-start md:justify-end">
                     <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${statusClass[alert.status]}`}>
-                      {alert.status}
+                      {plainCode(alert.status)}
                     </span>
                   </div>
                 </button>
@@ -508,24 +502,24 @@ const AdminMonitoringPage: React.FC = () => {
               <div>
                 <div className="flex flex-wrap gap-2">
                   <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${severityClass[selectedAlert.severity]}`}>
-                    {selectedAlert.severity}
+                    {plainCode(selectedAlert.severity)}
                   </span>
                   <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${statusClass[selectedAlert.status]}`}>
-                    {selectedAlert.status}
+                    {plainCode(selectedAlert.status)}
                   </span>
                 </div>
                 <h2 className="mt-3 text-lg font-bold text-slate-950 dark:text-white">
-                  {selectedAlert.title || selectedAlert.event}
+                  {plainCode(selectedAlert.title || selectedAlert.event)}
                 </h2>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                  {selectedAlert.message}
+                  {plainCodesInText(selectedAlert.message)}
                 </p>
               </div>
 
               <dl className="space-y-2 text-sm">
                 {[
-                  ['Category', selectedAlert.category],
-                  ['Event', selectedAlert.event],
+                  ['Category', plainCode(selectedAlert.category)],
+                  ['Event code', selectedAlert.event],
                   ['Correlation ID', selectedAlert.correlationId ?? 'n/a'],
                   ['Entity', selectedAlert.entityType ? `${selectedAlert.entityType}:${selectedAlert.entityId ?? 'unknown'}` : 'n/a'],
                   ['Occurrences', String(selectedAlert.occurrenceCount)],

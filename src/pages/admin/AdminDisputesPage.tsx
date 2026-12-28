@@ -6,6 +6,7 @@ import type { RootState } from '@/store';
 import { isAdminRecordId, visibleAdminRecord, type AdminRecordSelection } from './adminExactRecord';
 import { retryAdminVerification } from '@/auth/adminVerificationRequirement';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import type { AdminDispute } from '@/types/admin';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
@@ -106,15 +107,10 @@ const AdminDisputesPage: React.FC = () => {
       <AdminBreadcrumb segments={[{ label: 'Disputes' }]} />
       {linkedCase !== null && !linkedCaseValid && <p role="alert">Invalid dispute link. Use the dispute queue to find the record.</p>}
 
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">⚖️ Disputes</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Every dispute, from custom orders and from manual reports. One admin
-            owns a dispute at a time, and ownership can only be handed on.
-          </p>
-        </div>
-        {!verificationRequired && hasPermission('DISPUTES_RESOLVE') && (
+      <AdminPageHeader
+        title="Disputes"
+        description="Every dispute, from custom orders and from manual reports. One admin owns a dispute at a time, and ownership can only be handed on."
+        actions={!verificationRequired && hasPermission('DISPUTES_RESOLVE') && (
           <button
             onClick={() => setShowCreate(true)}
             className="rounded-lg bg-primary px-4 py-3 text-sm font-medium text-white transition hover:bg-primary/90"
@@ -122,7 +118,7 @@ const AdminDisputesPage: React.FC = () => {
             Create dispute
           </button>
         )}
-      </div>
+      />
 
       {/* Triage first. An admin opening this page is asking "what needs me?",
           not "show me everything in creation order". */}
@@ -180,7 +176,7 @@ const AdminDisputesPage: React.FC = () => {
                 <th className="px-3 py-3">Reason</th>
                 <th className="px-3 py-3">Owner</th>
                 <th className="px-3 py-3">Opened</th>
-                <th className="px-3 py-3">Actions</th>
+                <th className="admin-sticky-actions px-3 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -224,7 +220,7 @@ const AdminDisputesPage: React.FC = () => {
                   <td className="whitespace-nowrap px-3 py-2.5 text-gray-500">
                     {relativeAge(row.openedAt)}
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="admin-sticky-actions px-3 py-2.5">
                     <button
                       onClick={() => openRow(row)}
                       className="text-xs text-primary hover:underline"

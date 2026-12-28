@@ -204,6 +204,23 @@ export function readToggle(settings: NotificationSettings, item: NotificationTog
   return item.id === 'collections.followedBrandLaunches' ? value === true : Boolean(value);
 }
 
+const BRAND_ONLY_TOGGLES = new Set([
+  'collections.lifecycle',
+  'brand.patchRequests',
+  'brand.contributions',
+  'brand.verificationPrompts',
+]);
+
+/** The same section without the switches that only a brand can use. */
+export function shopperNotificationSection(section: NotificationSectionConfig): NotificationSectionConfig {
+  if (section.id !== 'commerce') return section;
+  return {
+    ...section,
+    title: 'Orders and brands you patch',
+    items: section.items.filter((item) => !BRAND_ONLY_TOGGLES.has(item.id)),
+  };
+}
+
 export function visibleNotificationSections(
   settings: Pick<NotificationSettings, 'push'>,
 ): NotificationSectionConfig[] {

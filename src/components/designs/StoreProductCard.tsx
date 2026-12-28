@@ -368,6 +368,10 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
     }
   };
 
+  // Keyboard and screen reader users need a real control to open the product.
+  // Market cells already place their own link over the card, and owner cards have Edit.
+  const hasTitleOpener = Boolean(onViewProduct) && !alignMarketCard && !(isOwnerView && onEdit);
+
   const gallerySources = useMemo(() => {
     const seen = new Set<string>();
     const sources: GallerySource[] = [];
@@ -814,7 +818,21 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
 
       <ProductTile.Body compact={alignMarketCard} className="!justify-end" data-public-product-body>
         <div className="min-w-0" data-public-product-metadata>
-          <ProductTile.Title naturalFlow={!alignMarketCard} wrap={!alignMarketCard} title={alignMarketCard ? product.name : undefined}>{product.name}</ProductTile.Title>
+          <ProductTile.Title naturalFlow={!alignMarketCard} wrap={!alignMarketCard} title={alignMarketCard ? product.name : undefined}>
+            {hasTitleOpener ? (
+              <button
+                type="button"
+                data-product-opener=""
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleCardClick();
+                }}
+                className="max-w-full break-words text-left [overflow-wrap:anywhere] focus-visible:underline focus-visible:outline-none"
+              >
+                {product.name}
+              </button>
+            ) : product.name}
+          </ProductTile.Title>
           <ProductTile.Meta className="mt-0.5">
             {isOwnerView ? (
               <span className="inline-flex items-center gap-1">

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import { adminModerationApi, adminReviewsApi } from '@/api/AdminApi';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -242,21 +243,17 @@ const AdminModerationPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Moderation' }]} />
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">🛡️ Moderation Workspace</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Review the generic queue, customer review feed state, and reports from one place.
-          </p>
-        </div>
-        <button
+      <AdminPageHeader
+        title="Moderation"
+        description="Review the generic queue, customer review feed state, and reports from one place."
+        actions={<button
           type="button"
           onClick={() => void loadActiveTab()}
           className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/5"
         >
           Refresh
-        </button>
-      </div>
+        </button>}
+      />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {[

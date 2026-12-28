@@ -2,6 +2,7 @@ import Switch from '@/components/ui/Switch';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import { adminSlaApi, adminFeatureFlagsApi, adminEmailChangeApi, type AdminEmailChangeRequest } from '@/api/AdminApi';
 import { configApi, type UploadLimits } from '@/api/ConfigApi';
 import type { AdminSlaConfig, FeatureFlag } from '@/types/admin';
@@ -390,7 +391,7 @@ const AdminSettingsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Settings' }]} />
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
+      <AdminPageHeader title="Settings" />
 
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => (
@@ -413,7 +414,7 @@ const AdminSettingsPage: React.FC = () => {
         <div className="space-y-4">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">SLA Configurations</h2>
           {slaConfigs.length === 0 ? (
-            <div className="text-sm text-gray-500">No SLA configs defined. Create one to set response targets.</div>
+            <div className="text-sm text-gray-500">No response targets are set.</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

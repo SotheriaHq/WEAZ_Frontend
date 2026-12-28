@@ -57,6 +57,16 @@ const ComingSoon: React.FC<{ title: string; description: string }> = ({
   </div>
 );
 
+const UnknownSection: React.FC = () => (
+  <div className="space-y-4">
+    <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">We can't find that setting</h1>
+    <p className="text-gray-500 dark:text-gray-400">It may have moved. Choose a section from the menu, or go back to your account settings.</p>
+    <Link to="/settings?tab=account-security" className="inline-flex min-h-11 items-center font-semibold text-primary">
+      Go to account settings
+    </Link>
+  </div>
+);
+
 const LocationSettings: React.FC = () => {
   const handleShareLocation = () => {
     toast.info('Location sharing is coming soon.');
@@ -242,6 +252,8 @@ const SettingsHome: React.FC = () => {
       <SubscriptionBillingSettings />
     ) : resolvedActive === 'billing' && isBrandUser ? (
       <StorePaymentsSettings />
+    ) : resolvedActive === 'notifications' && !isBrandUser ? (
+      <NotificationSettings shopper />
     ) : (
       sections[resolvedActive]
     );
@@ -258,9 +270,7 @@ const SettingsHome: React.FC = () => {
         <SettingsSidebar active={resolvedActive} onNavigate={nav.navigateTo} onSelect={() => close?.()} />
       )}>
       <div key={`${me?.id ?? 'guest'}:${getActiveBrandId(me) ?? 'none'}`}>
-        {resolvedSection ?? (
-          <ComingSoon title="Not Found" description="This settings section doesn't exist or has been moved." />
-        )}
+        {resolvedSection ?? <UnknownSection />}
       </div>
     </SettingsWorkspace>
   );

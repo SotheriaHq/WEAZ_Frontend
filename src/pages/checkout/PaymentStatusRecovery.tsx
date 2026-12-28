@@ -134,7 +134,7 @@ function RecoveryContent({ reference }: { reference: string }) {
       {item.state === 'CHECKING' && <p>No order has been created yet. Do not pay again while confirmation is pending.</p>}
       {canContinue && <p>If you haven’t paid yet, continue your payment. If you have already paid, check the payment status.</p>}
       {item.state === 'REFUNDED' && <p>Your refund has been processed. Bank credit may take additional time.</p>}
-      {item.orderCount > 0 && <p>{item.orderCount} committed order(s)</p>}
+      {item.orderCount > 0 && <p>{item.orderCount === 1 ? '1 order' : `${item.orderCount} orders`}</p>}
       <p className="text-xs text-on-surface-variant">Last updated: {new Date(item.updatedAt).toLocaleString()}</p>
       {lastCheckedAt !== null && <p className="text-xs text-on-surface-variant">Last checked: {new Date(lastCheckedAt).toLocaleString()}</p>}
     </>}

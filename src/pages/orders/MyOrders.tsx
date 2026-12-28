@@ -15,6 +15,7 @@ import { useReviewRuntimeFlags } from '@/hooks/useReviewRuntimeFlags';
 import { CustomOrderBadge, formatDateTime } from '@/components/custom-orders/CustomOrderUi';
 import { formatCustomOrderCode } from '@/components/custom-orders/customOrderFormatting';
 import { buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
+import { customOrderBox, inStandardTab } from '@/features/orders/orderBoxes';
 import useCachedResource from '@/hooks/useCachedResource';
 import { useSmartBack } from '@/hooks/useSmartBack';
 
@@ -186,28 +187,23 @@ const MyOrders: React.FC = () => {
 
   const standardStats = useMemo(() => ({
     total: orders.length,
-    active: orders.filter((order) => ['PROCESSING', 'SHIPPED'].includes(order.status)).length,
-    actionNeeded: orders.filter((order) => order.paymentStatus !== 'PAID' || order.status === 'SHIPPED').length,
-    completed: orders.filter((order) => order.status === 'DELIVERED').length,
+    active: orders.filter((order) => inStandardTab('active', order)).length,
+    actionNeeded: orders.filter((order) => inStandardTab('awaiting', order)).length,
+    completed: orders.filter((order) => inStandardTab('completed', order)).length,
   }), [orders]);
 
   const customStats = useMemo(() => ({
     total: customOrders.length,
-    active: customOrders.filter((order) => ['PENDING_BRAND_ACCEPTANCE', 'ACCEPTED', 'IN_PRODUCTION', 'READY_FOR_DISPATCH', 'IN_TRANSIT'].includes(order.status)).length,
-    awaiting: customOrders.filter((order) => order.paymentStatus !== 'PAID').length,
-    disputed: customOrders.filter((order) => order.status === 'DISPUTED' || order.status === 'DELIVERY_ISSUE_REPORTED').length,
+    active: customOrders.filter((order) => customOrderBox(order) === 'progress').length,
+    actionNeeded: customOrders.filter((order) => customOrderBox(order) === 'action').length,
+    completed: customOrders.filter((order) => customOrderBox(order) === 'completed').length,
   }), [customOrders]);
 
   const filteredOrders = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return orders.filter((order) => {
       const statusMatch = statusFilter === 'ALL' || (statusFilter === 'PENDING' ? order.paymentStatus !== 'PAID' : order.status === statusFilter);
-      const tabMatch =
-        activeTab === 'all' ||
-        (activeTab === 'active' && ['PROCESSING', 'SHIPPED'].includes(order.status)) ||
-        (activeTab === 'awaiting' && (order.paymentStatus !== 'PAID' || order.status === 'SHIPPED')) ||
-        (activeTab === 'completed' && order.status === 'DELIVERED') ||
-        (activeTab === 'cancelled' && order.status === 'CANCELLED');
+      const tabMatch = activeTab === 'all' || inStandardTab(activeTab, order);
       const text = [order.id, order.status, order.items?.map((item) => item.name).join(' ')].filter(Boolean).join(' ').toLowerCase();
       return statusMatch && tabMatch && (query.length === 0 || text.includes(query));
     });
@@ -291,8 +287,8 @@ const MyOrders: React.FC = () => {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <StatCard label="Custom orders" value={customStats.total} tone="border border-gray-200 bg-white text-gray-900 dark:border-white/10 dark:bg-white/[0.03] dark:text-white" />
             <StatCard label="In progress" value={customStats.active} tone="border border-blue-200 bg-blue-50/60 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-200" />
-            <StatCard label="Awaiting payment" value={customStats.awaiting} tone="border border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200" />
-            <StatCard label="Needs attention" value={customStats.disputed} tone="border border-rose-200 bg-rose-50/70 text-rose-900 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-200" />
+            <StatCard label="Action needed" value={customStats.actionNeeded} tone="border border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200" />
+            <StatCard label="Completed" value={customStats.completed} tone="border border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200" />
           </div>
           <section className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -410,7 +406,7 @@ const MyOrders: React.FC = () => {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h3 className="truncate text-sm font-bold text-gray-900 dark:text-white">{order.items.map((item) => item.name).join(', ')}</h3>
+                          <h3 className="line-clamp-2 break-words text-sm font-bold text-gray-900 dark:text-white">{order.items.map((item) => item.name).join(', ')}</h3>
                           {unreadCount > 0 ? (
                             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                               💬 {unreadCount}
@@ -517,7 +513,7 @@ const MyOrders: React.FC = () => {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h3 className="truncate text-sm font-bold text-gray-900 dark:text-white">{order.sourceTitle}</h3>
+                          <h3 className="line-clamp-2 break-words text-sm font-bold text-gray-900 dark:text-white">{order.sourceTitle}</h3>
                           {summary?.hasUnread ? (
                             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                               💬 {unreadCount > 0 ? unreadCount : 'new'}
