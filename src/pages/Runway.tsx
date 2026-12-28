@@ -3,7 +3,8 @@ import RunwayQueueNotices from '@/components/custom-orders/RunwayQueueNotices';
 import DesktopRunwayFeed, { requiresRunwayDesignRestore, runwayIdentity } from '@/components/runway/DesktopRunwayFeed';
 import RunwayExposure from '@/components/runway/RunwayExposure';
 import { useMarketSignals } from '@/hooks/useMarketSignals';
-import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from 'react';
+import { getMediaSessionEpoch, subscribeMediaSession } from '@/utils/mediaUrlSession';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { RefreshCcw, WifiOff, ServerCrash, SearchX, Sparkles, TrendingUp, Clock } from 'lucide-react';
@@ -394,6 +395,32 @@ const Runway: React.FC<RunwayProps> = () => {
   const pinnedQuery = isDesignFocus ? '' : searchParams.get('query') ?? '';
   const focusMediaId = isDesignFocus ? searchParams.get('anchorMediaId') ?? undefined : undefined;
   const pinnedAnchorId = searchParams.get('anchorDesignId') ?? undefined;
+  const mediaEpoch = useSyncExternalStore(subscribeMediaSession, getMediaSessionEpoch, getMediaSessionEpoch);
+  const focusViewerKey = JSON.stringify([mediaEpoch, isAuth ? user?.id ?? null : null]);
+  const focusCheckpointKey = JSON.stringify([focusViewerKey, location.pathname, location.search, pinnedAnchorId]);
+  const focusMediaCheckpoints = useRef(new Map<string, string>());
+  const lastFocusedMedia = useRef<{ key: string; mediaId: string } | null>(null);
+  useEffect(() => {
+    focusMediaCheckpoints.current.clear();
+    lastFocusedMedia.current = null;
+  }, [focusViewerKey]);
+  const restoredFocusedMediaId = useMemo(() => focusMediaCheckpoints.current.get(focusCheckpointKey), [focusCheckpointKey]);
+  const rememberFocusedMedia = useCallback((designId: string, mediaId: string) => {
+    if (designId === pinnedAnchorId) lastFocusedMedia.current = { key: focusCheckpointKey, mediaId };
+  }, [pinnedAnchorId, focusCheckpointKey]);
+  const pickFocusedRecommendation = useCallback((entry: MarketItem) => {
+    const selected = lastFocusedMedia.current;
+    if (selected?.key === focusCheckpointKey) {
+      const checkpoints = focusMediaCheckpoints.current;
+      checkpoints.delete(focusCheckpointKey);
+      checkpoints.set(focusCheckpointKey, selected.mediaId);
+      if (checkpoints.size > 16) {
+        const oldest = checkpoints.keys().next().value;
+        if (oldest !== undefined) checkpoints.delete(oldest);
+      }
+    }
+    navigate(buildRunwayDesignFocusHref(runwayIdentity(entry), new URLSearchParams({openMedia:entry.id}).toString()), {state:{returnTo:location.pathname+location.search}});
+  }, [focusCheckpointKey, navigate, location.pathname, location.search]);
   const [pinnedCursor, setPinnedCursor] = useState<string | undefined>(undefined);
   const [pinnedItems, setPinnedItems] = useState<MarketItem[]>([]);
   const pinnedFeed = useRunwayPinnedFeed(
@@ -892,9 +919,9 @@ const Runway: React.FC<RunwayProps> = () => {
           <div className="ml-auto flex items-center gap-3 text-sm"><button type="button" onClick={exitPinnedToDefaultFeed}>{isDesignFocus ? '↩️ Back' : 'Exit pin'}</button>{!isDesignFocus && <button type="button" onClick={broadenPinnedSearch}>Broaden search</button>}</div>
         </div>
         <div className="min-h-0 flex-1">
-          <DesktopRunwayFeed remoteDiscovery focusComments={focusCommentsRequested} key={isDesignFocus ? 'focus:'+pinnedAnchorId : 'search:'+pinnedQuery} items={presentationItems} initialDesignId={isDesignFocus ? pinnedAnchorId : desktopDesign} onActiveDesignChange={isDesignFocus ? undefined : rememberDesktopDesign} hasMore={hasMore} loadingMore={pinnedFeed.isFetching} onLoadMore={() => {if (pinnedFeed.data?.nextCursor) setPinnedCursor(pinnedFeed.data.nextCursor);}} onCommentCountChange={handleCommentCountChange}
+          <DesktopRunwayFeed remoteDiscovery focusComments={focusCommentsRequested} key={isDesignFocus ? 'focus:'+pinnedAnchorId : 'search:'+pinnedQuery} items={presentationItems} initialDesignId={isDesignFocus ? pinnedAnchorId : desktopDesign} onActiveDesignChange={isDesignFocus ? undefined : rememberDesktopDesign} initialMediaId={isDesignFocus ? restoredFocusedMediaId : undefined} onActiveMediaChange={isDesignFocus ? rememberFocusedMedia : undefined} hasMore={hasMore} loadingMore={pinnedFeed.isFetching} onLoadMore={() => {if (pinnedFeed.data?.nextCursor) setPinnedCursor(pinnedFeed.data.nextCursor);}} onCommentCountChange={handleCommentCountChange}
             discoveryItems={isDesignFocus ? runwayReelsItems : undefined} discoveryHasMore={isDesignFocus ? !feedQuery.isPlaceholderData && reelsHasMore : undefined} discoveryLoadingMore={isDesignFocus ? reelsFetchingMore : undefined} onLoadMoreDiscovery={isDesignFocus ? () => void handleReelsLoadMore() : undefined}
-            onPickExternal={isDesignFocus ? entry => navigate(buildRunwayDesignFocusHref(runwayIdentity(entry), new URLSearchParams({openMedia:entry.id}).toString()), {state:{returnTo:location.pathname+location.search}}) : undefined} />
+            onPickExternal={isDesignFocus ? pickFocusedRecommendation : undefined} />
         </div>
         <DesignViewModal open={Boolean(viewItem)} item={viewItem} onClose={closeViewModal} onCommentCountChange={count => {if (viewItem) handleCommentCountChange(viewItem.id, count);}} />
       </div>
