@@ -545,11 +545,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   useEffect(() => {
     if (!cartLoading && !customBagLoading && !cart.items.length && customBagItems.length === 0) {
-      toast.error('Your bag is empty');
       if (embedded) {
+        toast.error('Your bag is empty');
         onClose?.();
       } else {
-        navigate('/', { replace: true });
+        // The bag page says it is empty and offers a way back to shopping.
+        navigate('/bag', { replace: true });
       }
     }
   }, [

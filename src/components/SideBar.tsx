@@ -235,13 +235,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false, settingsO
       active: location.pathname === '/notifications',
       notificationCount: notificationsUnread,
     },
-    { emoji: '🕒', label: 'History', path: '/history', active: location.pathname === '/history' },
-    { emoji: '⏰', label: 'Watch Later', path: '/watch-later', active: location.pathname === '/watch-later' },
+    // History, Watch Later and Trending are not finished yet, so they stay
+    // out of the menu until they work. Their pages and routes are kept.
   ];
 
-  const exploreLinks = [
-    { emoji: '📈', iconDef: analyticsIconDef, label: 'Trending', path: '/trending', active: location.pathname === '/trending' },
-  ];
+  const exploreLinks: Array<{ emoji: string; iconDef?: typeof analyticsIconDef; label: string; path: string; active: boolean }> = [];
 
   const mobileDockLinks = [
     ...mainLinks,
@@ -316,6 +314,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false, settingsO
             ))}
           </div>
 
+          {exploreLinks.length > 0 ? (<>
           <div className="border-t border-gray-200/50 dark:border-white/10 my-3 mx-2" />
 
           <div className="px-3 mb-2">
@@ -334,6 +333,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false, settingsO
               />
             ))}
           </div>
+          </>) : null}
 
           <div className="border-t border-gray-200/50 dark:border-white/10 my-3 mx-2" />
 

@@ -36,3 +36,30 @@ describe('one order number everywhere (D2-92)', () => {
     expect(panel).toContain('#{order.id.slice(0, 8).toUpperCase()}');
   });
 });
+
+describe('batch 3 second round', () => {
+  it('traps focus and closes on Escape in the wishlist and bag panels (D2-110, D2-112)', () => {
+    const wishlist = read('src/components/designs/WishlistDrawer.tsx');
+    expect(wishlist).toContain('useFocusTrap({ active: isOpen && isAuthenticated, containerRef: panelRef');
+    expect(wishlist).toContain('ref={panelRef}');
+    const bag = read('src/components/designs/CartDrawer.tsx');
+    expect(bag).toContain('useFocusTrap({ active: drawerOpen && !pageMode, containerRef: drawerRef');
+    expect(bag).toContain('ref={drawerRef}');
+  });
+
+  it('sends an empty checkout to the bag page, not Runway (D2-103)', () => {
+    const checkout = read('src/pages/checkout/CheckoutPage.tsx');
+    expect(checkout).toContain("navigate('/bag', { replace: true })");
+    expect(checkout).not.toContain("navigate('/', { replace: true })");
+  });
+
+  it('keeps unfinished pages out of the menus (D2-108, D2-113)', () => {
+    const side = read('src/components/SideBar.tsx');
+    expect(side).not.toContain("label: 'History'");
+    expect(side).not.toContain("label: 'Watch Later'");
+    expect(side).not.toContain("label: 'Trending'");
+    const settings = read('src/components/settings/SettingsSidebar.tsx');
+    expect(settings).toContain('unfinished: true');
+    expect(settings).toContain('!item.unfinished &&');
+  });
+});

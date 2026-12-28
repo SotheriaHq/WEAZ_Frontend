@@ -8,6 +8,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { NotificationsApi } from '@/api/NotificationsApi';
+import { hasActiveBrandMembership } from '@/lib/brandAccess';
+
+// Email events that only ARU staff act on, and ones that only brands get.
+// A shopper sees neither; a brand does not see the staff ones.
+const STAFF_ONLY_EVENT_TOKENS = ['SLA_BREACH', 'STALE_CLAIM', 'ADMIN_QUEUE', 'MODERATION_QUEUE'];
+const BRAND_ONLY_EVENT_TOKENS = ['SLA_RISK', 'VERIFICATION', 'BRAND_PATCH', 'CONTRIBUTION', 'PAYOUT', 'SETTLEMENT', 'STORE_SETUP', 'STAFF_INVITE'];
+export function isEmailEventForViewer(scenarioKey: string, viewer: { brand: boolean; staff: boolean }) {
+  const key = scenarioKey.toUpperCase();
+  if (!viewer.staff && STAFF_ONLY_EVENT_TOKENS.some((token) => key.includes(token))) return false;
+  if (!viewer.brand && !viewer.staff && BRAND_ONLY_EVENT_TOKENS.some((token) => key.includes(token))) return false;
+  return true;
+}
 
 type EmailSettings = {
   globalEnabled: boolean;
@@ -222,6 +234,7 @@ function humanizeScenarioKey(scenarioKey: string) {
     .replace(/^auth\./i, '')
     .replace(/[._]/g, ' ')
     .toLowerCase()
+    .replace(/\bsla\b/g, 'deadline')
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
@@ -289,7 +302,7 @@ function describeScenario(title: string, scenarioKey: string) {
     return `Sent when ${title.toLowerCase()} changes and there is something new to review.`;
   }
 
-  return `Sent when ${title.toLowerCase()} happens in ARU.`;
+  return `Emails about ${title.toLowerCase()}.`;
 }
 
 function getScenarioMeta(scenarioKey: string): ScenarioMeta {
@@ -313,6 +326,11 @@ function getGroupRank(group: string) {
 
 const EmailPreferencesSettings: React.FC = () => {
   const actorId = useSelector((state:RootState)=>state.user.profile?.id);
+  const viewerProfile = useSelector((state: RootState) => state.user.profile);
+  const viewer = useMemo(() => ({
+    brand: hasActiveBrandMembership(viewerProfile as Parameters<typeof hasActiveBrandMembership>[0]),
+    staff: viewerProfile?.role === 'Admin' || viewerProfile?.role === 'SuperAdmin',
+  }), [viewerProfile]);
   const securityStepUp=useSecurityEmailStepUp(actorId);
   const [settings, setSettings] = useState<EmailSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -347,6 +365,7 @@ const EmailPreferencesSettings: React.FC = () => {
     if (!settings) return [] as Array<{ group: string; items: Array<{ key: string; meta: ScenarioMeta }> }>;
 
     const grouped = Object.keys(settings.scenarios)
+      .filter((key) => isEmailEventForViewer(key, viewer))
       .sort((left, right) => {
         const leftMeta = getScenarioMeta(left);
         const rightMeta = getScenarioMeta(right);
@@ -365,7 +384,7 @@ const EmailPreferencesSettings: React.FC = () => {
     return Object.entries(grouped)
       .sort(([left], [right]) => getGroupRank(left) - getGroupRank(right))
       .map(([group, items]) => ({ group, items }));
-  }, [settings]);
+  }, [settings, viewer]);
 
   const isCritical = (scenarioKey: string) =>
     isProtectedSecurityEmail(scenarioKey, settings?.securityCriticalScenarios);
