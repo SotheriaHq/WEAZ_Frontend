@@ -321,6 +321,16 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
     setShowAddressForm(false);
   }, []);
 
+  // A locked price includes delivery to one city and state. When those change, the old lock no longer applies.
+  const deliveryAddressKey = JSON.stringify([String(city).trim(), String(stateRegion).trim(), String(country).trim()]);
+  const lockedAddressKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (lockedAddressKey.current !== null && lockedAddressKey.current !== deliveryAddressKey) {
+      lockedAddressKey.current = null;
+      setPreview(null);
+    }
+  }, [deliveryAddressKey, preview]);
+
   useEffect(() => {
     const stored = loadCustomOrderAddressBook(profile?.id);
     setSavedAddresses(stored);
@@ -641,6 +651,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
         resolverPolicy: 'MAX_OF_BOTH',
       });
       setPreview(data);
+      lockedAddressKey.current = deliveryAddressKey;
       if (data.quoteStatus === 'MANUAL_QUOTE_REQUIRED') {
         toast.error('This measurement profile requires manual quote review before payment.');
       } else {
@@ -1112,7 +1123,8 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
                     return (
                       <div key={address.id} className={`relative neu-recessed-card p-3 ${isActive ? 'ring-2 ring-emerald-500' : ''}`}>
                         <div className="flex items-start justify-between gap-3">
-                          <button type="button" onClick={() => applySavedAddress(address)} className="flex-1 text-left">
+                          <button type="button" onClick={() => applySavedAddress(address)} aria-pressed={isActive} className="flex-1 text-left">
+                            {isActive ? <div className="mb-1 text-xs font-semibold text-slate-900 dark:text-white" data-testid="custom-order-address-chosen">✓ Delivering here</div> : null}
                             <div className="text-sm font-semibold text-slate-900 dark:text-white">{address.customerName}</div>
                             <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{address.street}, {address.city}, {address.state}</div>
                             <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{address.contactPhone} · {address.contactEmail}</div>

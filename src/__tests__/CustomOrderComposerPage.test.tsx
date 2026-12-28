@@ -231,6 +231,36 @@ describe('CustomOrderComposerPage', () => {
     });
   });
 
+  it('drops the locked price when the delivery state changes', async () => {
+    getById.mockResolvedValue({
+      id: 'configuration-1', brandId: 'brand-1', sourceType: 'PRODUCT', sourceId: 'product-1', title: 'Bespoke blazer',
+      requiredMeasurementKeys: ['WOMEN_WAIST'], requiredFreeformPointIds: [], baseProductionCharge: '120000', fabricCostPerYard: '10000',
+      rushEnabled: false, rushFee: null, productionLeadDays: 7, deliveryMinDays: 2, deliveryMaxDays: 5, deliveryScope: 'Nigeria',
+      revisionPolicy: 'One revision.', returnPolicy: 'No returns.', defectPolicy: 'Defects only.', fabricSourcingMode: 'BRAND_SOURCED',
+      isActive: true, currentVersion: 1, brand: { id: 'brand-1', name: 'Ada Atelier' }, rules: [],
+      versions: [{ id: 'version-1', version: 1, createdAt: '2026-03-12T00:00:00.000Z' }],
+    });
+    render(
+      <MemoryRouter initialEntries={['/custom-orders/new?configurationId=configuration-1']}>
+        <Routes><Route path="/custom-orders/new" element={<CustomOrderComposerPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText('Bespoke blazer')).toBeInTheDocument());
+    fireEvent.change(screen.getAllByPlaceholderText('0')[0], { target: { value: '70' } });
+    fireEvent.click(screen.getByText(/I confirm these measurement values/i).closest('label')!.querySelector('input')!);
+    const recency = screen.queryByText(/I confirm these measurements were reviewed/i);
+    if (recency) fireEvent.click(recency.closest('label')!.querySelector('input')!);
+    fireEvent.click(screen.getByRole('button', { name: /Lock price preview/i }));
+    await waitFor(() => expect(screen.getByText(/Your price is locked/)).toBeInTheDocument());
+
+    const stateField = document.getElementById('custom-order-delivery-stateRegion')!;
+    fireEvent.click(stateField.querySelector('button[aria-haspopup="listbox"]')!);
+    fireEvent.click(await screen.findByRole('option', { name: 'Abuja' }));
+
+    await waitFor(() => expect(screen.queryByText(/Your price is locked/)).not.toBeInTheDocument());
+    expect(screen.getByText(/Lock the price preview above/)).toBeInTheDocument();
+  });
+
   it('flags each incomplete delivery field by name instead of only toasting', async () => {
     getById.mockResolvedValue({
       id: 'configuration-1',
