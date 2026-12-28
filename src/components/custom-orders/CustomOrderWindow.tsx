@@ -30,7 +30,7 @@ export default function CustomOrderWindow({ configurationId, onClose, onFinished
           aria-modal="true"
           aria-label="Custom order"
           tabIndex={-1}
-          className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl outline-none dark:bg-[#0d0b12] dark:text-white"
+          className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white p-4 text-slate-900 shadow-2xl outline-none dark:bg-slate-950 dark:text-white"
         >
           <button
             type="button"
