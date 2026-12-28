@@ -4,9 +4,10 @@ const origin = 'http://127.0.0.1:4193';
 const wait = () => { let release!: () => void; const pending = new Promise<void>(done => { release = done; }); return {pending,release}; };
 const user = { id:'22222222-2222-4222-8222-222222222222',type:'REGULAR',role:'USER',firstName:'Fixture',lastName:'Shopper',username:'fixtureisland',isEmailVerified:true,gender:'MAN',email:'synthetic@example.invalid' };
 const visitor = {...user,id:'44444444-4444-4444-8444-444444444444',username:'fixturevisitor'};
+const catalogueBrand = {...visitor,type:'BRAND',username:'fixturebrand',brandFullName:'Fixture Brand',description:'Synthetic catalogue fixture',isStoreOpen:true,storeStatus:'OPEN',country:'Nigeria',state:'Lagos',city:'Lagos',location:null,bannerImage:null,logoImage:null,socialLinks:{},contactInfo:{email:null},tags:[],verified:true,verificationStatus:'APPROVED',createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z'};
 
-async function installMocks(page:Page, signedIn=false) {
-  const runwayChunk = wait(); const runwayFeed = wait(); let chunkStarted = false; let feedStarted = false;
+async function installMocks(page:Page, signedIn=false, notificationItems: Record<string, unknown>[] = []) {
+  const runwayChunk = wait(); const runwayFeed = wait(); let chunkStarted = false; let feedStarted = false; let notificationReadWrites = 0;
   const token = 'eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:user.id,sid:'33333333-3333-4333-8333-333333333333',authVersion:1,role:'USER'})).toString('base64url')+'.sig';
   if(signedIn) await page.addInitScript(({profile,tokenValue})=>{localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile:user,tokenValue:token});
   await page.route('**/*',async route=>{
@@ -18,18 +19,25 @@ async function installMocks(page:Page, signedIn=false) {
     if(request.method()==='OPTIONS') return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/refresh')||path.endsWith('/auth/me')||path.endsWith('/auth/profile')) return signedIn ? ok({accessToken:token,user,...user}) : route.fulfill({status:401,headers});
     if(path.endsWith('/users/me/profile')) return ok(user);
-    if(path.includes(visitor.id)) return ok(visitor);
+    if(path.includes(visitor.id)) {
+      if(!notificationItems.length) return ok(visitor);
+      if(path.includes('/collections')||path.includes('/designs')||path.includes('/products')||path.includes('/reviews'))return ok({items:[],hasNextPage:false,endCursor:null});
+      return ok(catalogueBrand);
+    }
     if(path.endsWith('/collections/market')) {feedStarted=true;await runwayFeed.pending;return ok({items:[],hasNextPage:false,nextCursor:null});}
     if(path.endsWith('/feed/categories'))return ok({categories:[]});
     if(path.endsWith('/market/page'))return ok({sections:[],epoch:'fixture'});
     if(path.endsWith('/market/catalog'))return ok({items:[],total:0,hasNextPage:false,nextCursor:null});
     if(path.endsWith('/market/facets'))return ok({categories:[],audiences:[],colors:[],sizes:[]});
+    if(path.endsWith('/notifications/unread-count'))return ok({count:notificationItems.filter(item=>!item.isRead).length});
+    if(path.endsWith('/notifications') && request.method()==='GET')return ok({items:notificationItems,hasNextPage:false,endCursor:null});
+    if(/\/notifications\/(?:[^/]+\/read|mark-all-read)$/.test(path) && request.method()!=='GET'){notificationReadWrites++;return ok({success:true});}
     if(path.includes('/notification'))return ok({items:[],unreadCount:0,total:0});
     if(path.includes('/saved')||path.includes('/designs/user/')||path.includes('/collections/user/'))return ok({items:[],hasNextPage:false});
     if(['image','font','media'].includes(request.resourceType()))return route.abort();
     return ok({});
   });
-  return {runwayChunk,runwayFeed,chunkStarted:()=>chunkStarted,feedStarted:()=>feedStarted};
+  return {runwayChunk,runwayFeed,chunkStarted:()=>chunkStarted,feedStarted:()=>feedStarted,notificationReadWrites:()=>notificationReadWrites};
 }
 
 type Frame = {ms:number;path:string;selected:string;oldVisible:boolean;targetVisible:boolean;markerX:number|null};
@@ -105,4 +113,35 @@ test('own and visitor profile routes derive selection from actual actor identity
   await page.goto('/profile');const consent=page.getByRole('button',{name:'Reject optional'});if(await consent.isVisible())await consent.click();
   const nav=page.getByRole('navigation',{name:'Primary navigation'});const selected=nav.getByRole('button',{name:'Profile',exact:true});await expect(selected).toHaveAttribute('aria-current','page');
   await page.goto(`/profile/${visitor.id}`);await expect(nav).toBeVisible();await expect(selected).not.toHaveAttribute('aria-current','page');
+});
+
+test('already-read bag catalogue entity opens Store and Back restores its exact keyboard opener', async ({ page }) => {
+  await page.setViewportSize({ width: 1363, height: 936 });
+  const createdAt = new Date().toISOString();
+  const notificationItems = [
+    { id: 'fixture-read-bag', type: 'BAG_ITEM_ADDED', message: 'Your fixture garment was bagged.', createdAt,
+      isRead: true, targetUrl: '/bag', payload: { productId: '55555555-5555-4555-8555-555555555555', productName: 'Fixture garment', brandId: visitor.id, brandName: 'Fixture Brand' } },
+    { id: 'fixture-unread-bag', type: 'BAG_ITEM_ADDED', message: 'Another fixture garment was bagged.', createdAt,
+      isRead: false, targetUrl: '/bag', payload: { productId: '66666666-6666-4666-8666-666666666666', productName: 'Another fixture garment', brandId: '77777777-7777-4777-8777-777777777777', brandName: 'Other Fixture Brand' } },
+  ];
+  const mock = await installMocks(page, true, notificationItems);
+  mock.runwayChunk.release(); mock.runwayFeed.release();
+  await page.goto('/notifications');
+  const consent = page.getByRole('button', { name: 'Reject optional' });
+  if (await consent.isVisible()) await consent.click();
+  const readRow = page.getByRole('group', { name: /^Read notification: Your fixture garment was bagged/ });
+  const unreadRow = page.getByRole('group', { name: /^Unread notification: Another fixture garment was bagged/ });
+  const catalogue = readRow.getByRole('button', { name: "Open Fixture Brand's catalogue" });
+  await expect(catalogue).toBeVisible();
+  await expect(unreadRow).toBeVisible();
+  await catalogue.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(`/profile/${visitor.id}?tab=Store`);
+  await expect(page.getByRole('tab', { name: /^Store/ })).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(page).toHaveURL('/notifications');
+  await expect(catalogue).toBeFocused({ timeout: 10000 });
+  await expect(readRow).toBeVisible();
+  await expect(unreadRow).toBeVisible();
+  expect(mock.notificationReadWrites()).toBe(0);
 });

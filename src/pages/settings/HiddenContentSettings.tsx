@@ -1,5 +1,5 @@
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AlertCircle, EyeOff, RefreshCcw, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -7,12 +7,12 @@ import { toast } from 'sonner';
 
 import { MarketPersonalisationSection } from '@/components/settings/MarketPersonalisationSection';
 import marketApi, {
-  type MarketPreferences,
   type MarketSuppression,
   type MarketSuppressionType,
   type MarketSignalTargetType,
 } from '@/api/MarketApi';
 import { useConfirm } from '@/components/ui/useConfirm';
+import { getApiSecurityIdentity, getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
 import type { RootState } from '@/store';
 
 const targetTypeLabel: Record<MarketSignalTargetType, string> = {
@@ -81,38 +81,43 @@ const EmptyState = () => (
   </div>
 );
 
+const preferenceSessionKey = () => `${getApiSessionScope()}:${getApiSecurityIdentity() ?? ''}`;
+
 export const HiddenContentSettings: React.FC = () => {
   const isAuthenticated = useSelector((state: RootState) => state.user.isAuthenticated);
   const profile = useSelector((state: RootState) => state.user.profile);
+  const actorId = isAuthenticated ? profile?.id ?? null : null;
+  const scopeKey = useSyncExternalStore(subscribeAccessToken, preferenceSessionKey, preferenceSessionKey);
+  const identity = getApiSecurityIdentity();
+  // Do not load either list in the interval after a session changed but before
+  // the authenticated profile has caught up to that session.
+  if (actorId && identity && identity.split(':')[0] !== actorId) {
+    return <p role="status" className="text-sm text-gray-500 dark:text-gray-400">Refreshing your sign-in before loading Market preferences.</p>;
+  }
+  // Preferences and hidden content must not outlive an account/session switch.
+  return <HiddenContentForActor key={`${actorId ?? 'signed-out'}:${scopeKey}`} actorId={actorId} />;
+};
+
+const HiddenContentForActor: React.FC<{ actorId: string | null }> = ({ actorId }) => {
   const { confirm, ConfirmDialog } = useConfirm();
   const [suppressions, setSuppressions] = useState<MarketSuppression[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busySuppressionId, setBusySuppressionId] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
-  const [preferences, setPreferences] = useState<MarketPreferences | null>(null);
 
-  const canManagePreferences = Boolean(isAuthenticated && profile);
+  const canManagePreferences = Boolean(actorId);
 
   const loadSuppressions = useCallback(
     async (signal?: AbortSignal) => {
       if (!canManagePreferences) {
         setSuppressions([]);
-        setPreferences(null);
         setIsLoading(false);
         return;
       }
 
       setIsLoading(true);
       setLoadError(null);
-      void marketApi
-        .getMarketPreferences({ signal })
-        .then((next) => {
-          if (!signal?.aborted) setPreferences(next);
-        })
-        .catch(() => {
-          if (!signal?.aborted) setPreferences(null);
-        });
       try {
         const nextSuppressions = await marketApi.getMarketSuppressions(undefined, { signal });
         setSuppressions(nextSuppressions);
@@ -182,7 +187,7 @@ export const HiddenContentSettings: React.FC = () => {
     }
   };
 
-  if (!canManagePreferences) {
+  if (!actorId) {
     return (
       <div className="space-y-6">
         <div>
@@ -217,9 +222,7 @@ export const HiddenContentSettings: React.FC = () => {
         </p>
       </div>
 
-      {preferences ? (
-        <MarketPersonalisationSection preferences={preferences} onChange={setPreferences} />
-      ) : null}
+      <MarketPersonalisationSection actorId={actorId} />
 
       <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-gray-950" data-settings-section>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

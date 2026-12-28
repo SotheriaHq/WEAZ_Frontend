@@ -24,6 +24,42 @@ export function consumeProductGuideReturn(saved: ProductGuideReturn) {
   if (previous?.nonce === saved.nonce) previous = null;
 }
 
+// Recommendation history can span several products. Keep only a bounded,
+// in-memory set of exact history entries; no measurements, URLs or persistence.
+const recommendationReturns = new Map<string, ProductGuideReturn>();
+const MAX_RECOMMENDATION_ENTRIES = 12;
+const recommendationKey = ({ locationKey, productId, viewer, scope }: ReturnIdentity) =>
+  JSON.stringify([locationKey, productId, viewer, scope]);
+
+function pruneRecommendationReturns(identity: ReturnIdentity) {
+  for (const [key, saved] of recommendationReturns) {
+    if (Date.now() - saved.savedAt > MAX_AGE || saved.viewer !== identity.viewer || saved.scope !== identity.scope) {
+      recommendationReturns.delete(key);
+    }
+  }
+}
+
+export function rememberProductRecommendationReturn(identity: ReturnIdentity, selection: Selection) {
+  pruneRecommendationReturns(identity);
+  const key = recommendationKey(identity);
+  recommendationReturns.delete(key);
+  recommendationReturns.set(key, { ...identity, ...selection, nonce: ++nonce, savedAt: Date.now() });
+  while (recommendationReturns.size > MAX_RECOMMENDATION_ENTRIES) {
+    const oldest = recommendationReturns.keys().next();
+    if (!oldest.done) recommendationReturns.delete(oldest.value);
+  }
+}
+
+export function peekProductRecommendationReturn(identity: ReturnIdentity): ProductGuideReturn | null {
+  pruneRecommendationReturns(identity);
+  return recommendationReturns.get(recommendationKey(identity)) ?? null;
+}
+
+export function consumeProductRecommendationReturn(saved: ProductGuideReturn) {
+  const key = recommendationKey(saved);
+  if (recommendationReturns.get(key)?.nonce === saved.nonce) recommendationReturns.delete(key);
+}
+
 const exactVariant = (variant: ProductVariant, selection: Selection) =>
   (variant.size ?? '') === selection.size && (variant.color ?? '') === selection.color &&
   (!selection.variantId || variant.id === selection.variantId);
