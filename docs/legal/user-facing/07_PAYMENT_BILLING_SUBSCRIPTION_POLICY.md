@@ -131,7 +131,7 @@ Brands manage accrued earnings via the ARU Brand Dashboard:
 
 ### 8.1. Buyer Order Cancellations
 New-policy Pending/Up Next orders use the itemized pre-Active deductions in the subscription queue terms below, regardless of cancellation actor. The following production-stage rule applies only after Active and remains subject to mandatory remedies.
-* **Ready-to-Wear Orders**: Buyers may cancel an order for an immediate 100% refund at any point **prior to carrier dispatch**;
+* **Ready-to-Wear Orders**: Buyers may cancel an order for a 100% refund only within the **Brand's own cancellation window**, which the Brand sets in its store settings (none, 1, 6 or 24 hours after the order is placed) and which is shown before payment. After that window closes, the order can no longer be cancelled by the Buyer, without affecting the remedies below or rights given by law;
 * **Custom Bespoke Orders**: Once the 60% production milestone is approved and fabric cutting commences, the 60% material deposit becomes non-refundable. If cancelled prior to shipment, the remaining 40% escrow balance is refunded to the buyer.
 
 ### 8.2. Multi-Stage Refund Processing Timelines

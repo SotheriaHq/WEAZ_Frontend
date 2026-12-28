@@ -34,7 +34,7 @@ ARU offers two distinct fashion shopping experiences, each governed by specific 
 
 | Category | Fulfillment Nature | Production Time | Return & Cancellation Rights |
 |---|---|---|---|
-| **Ready-to-Wear (Market)** | Pre-manufactured physical apparel, fixed sizing variants | Ships in **1 to 3 business days** | 100% refund prior to dispatch; eligible for 72-hour return window |
+| **Ready-to-Wear (Market)** | Pre-manufactured physical apparel, fixed sizing variants | Ships in **1 to 3 business days** | 100% refund if cancelled within the Brand's own cancellation window (none, 1, 6 or 24 hours after the order is placed, shown before payment); eligible for 72-hour return window |
 | **Custom Bespoke (Studio)** | Made-to-measure garments tailored to individual body measurements | **7 to 30 business days** based on milestone agreement | Pre-Active cancellation subject to disclosed queue deductions; after Active, dispute/admin remedies; non-returnable unless fit tolerance (±0.75 in) or material defect occurs |
 
 ### 3B. Production Timeline Extensions on Custom Bespoke Orders
