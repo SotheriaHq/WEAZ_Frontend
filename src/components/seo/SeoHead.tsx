@@ -135,8 +135,6 @@ const privatePageTitle = (pathname: string, search: string): string | undefined 
   const tab = new URLSearchParams(search).get('tab');
   if (pathname === '/profile' && tab === 'orders') return `Orders | ${PRODUCT_NAME}`;
   if (pathname === '/settings' && tab === 'account-security') return `Account Security | ${PRODUCT_NAME}`;
-  // One order's page has a fixed name, never the order's own number.
-  if (/^\/orders\/[^/]+\/?$/.test(pathname)) return `Order | ${PRODUCT_NAME}`;
   return PRIVATE_PAGE_TITLES[pathname] ?? adminPageTitle(pathname);
 };
 

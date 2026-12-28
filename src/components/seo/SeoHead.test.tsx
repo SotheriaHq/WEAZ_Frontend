@@ -101,12 +101,6 @@ describe('SeoHead', () => {
     expect(SeoApi.resolvePageMeta).not.toHaveBeenCalled();
   });
 
-  it('names one order without its number', () => {
-    render(<MemoryRouter initialEntries={['/orders/ord-secret']}><SeoHead /></MemoryRouter>);
-    expect(document.title).toBe('Order | ARU');
-    expect(SeoApi.resolvePageMeta).not.toHaveBeenCalled();
-  });
-
   it('does not apply the private own-profile label to an actual public profile', async () => {
     const meta: SeoPageMeta = {
       title: 'Public Designer | ARU', description: 'Public profile', robots: 'index,follow',
