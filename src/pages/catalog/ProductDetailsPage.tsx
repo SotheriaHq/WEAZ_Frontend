@@ -881,7 +881,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
           </div>
         )}
         <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 ${isStudioStoreView ? '' : 'max-lg:relative max-lg:flex max-lg:flex-1 max-lg:min-h-0 max-lg:overflow-hidden max-lg:gap-0'}`}>
-          <div className={`lg:col-span-8 flex flex-col gap-6 ${isStudioStoreView ? '' : 'max-lg:w-full max-lg:min-h-0 max-lg:gap-2 max-lg:pb-14'}`}>
+          <div className={`lg:col-span-7 xl:col-span-8 flex flex-col gap-6 ${isStudioStoreView ? '' : 'max-lg:w-full max-lg:min-h-0 max-lg:gap-2 max-lg:pb-14'}`}>
             <div className={`w-full overflow-hidden rounded-2xl ${isStudioStoreView ? '' : 'max-lg:flex-1 max-lg:min-h-0 max-lg:flex max-lg:items-center max-lg:justify-center max-lg:[&>div]:h-full max-lg:[&>div]:max-h-full max-lg:[&_img]:max-h-full max-lg:[&_video]:max-h-full'}`}>
               {activeMedia ? (
                 <SignedMediaItem
@@ -960,7 +960,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                 detailsHandleRef.current?.focus();
               }
             }} className={isStudioStoreView ? 'contents' : `lg:contents max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:min-h-0 max-lg:flex-1 max-lg:space-y-3 max-lg:pb-3 ${detailsExpanded ? '' : 'max-lg:invisible'}`}>
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-5 xl:col-span-4">
             <div className="lg:sticky lg:top-24 flex flex-col gap-4">
               <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur p-6 flex flex-col gap-4">
                 <div className="flex items-start justify-between gap-3">
