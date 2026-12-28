@@ -24,7 +24,7 @@ describe('payment history recovery', () => {
     const refunds = within(await screen.findByRole('list',{name:'Refunds from this payment'}));
     expect(refunds.getByText(/^Refund processing:/)).toHaveTextContent('109,238.58');
     expect(refunds.getByText(/^Refund processed by the payment provider:/)).toHaveTextContent('97,500.00');
-    expect(refunds.getByRole('link',{name:'Open order #97414DA0'})).toHaveAttribute('href','/profile?tab=orders&kind=custom&orderId=97414da0-0000-4000-8000-000000000000');
+    expect(refunds.getByRole('link',{name:'Open order #CO-97414DA0'})).toHaveAttribute('href','/profile?tab=orders&kind=custom&orderId=97414da0-0000-4000-8000-000000000000');
     expect(refunds.getByRole('link',{name:'Open order #67789266'})).toHaveAttribute('href','/orders/67789266-0000-4000-8000-000000000000');
   });
   it('gives a neutral no-action instruction on a review history card', async () => {

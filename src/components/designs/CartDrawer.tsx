@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import type { AppDispatch, RootState } from '@/store';
 import {
+  BAG_UPDATE_FAILED,
   closeCartDrawer,
   fetchCart,
   updateCartItem,
@@ -192,7 +193,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
     try {
       await dispatch(updateCartItem({ itemId, quantity: newQuantity })).unwrap();
     } catch (error: any) {
-      toast.error(error || 'Failed to update quantity');
+      toast.error(typeof error === 'string' && error ? error : BAG_UPDATE_FAILED);
       void dispatch(fetchCart({force:true}));
     }
   };
@@ -205,7 +206,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
       toast.success('Item removed from bag');
     } catch (error: any) {
       setFocusRequest({ lineId: itemId });
-      toast.error(error || 'Failed to remove item');
+      toast.error(typeof error === 'string' && error ? error : BAG_UPDATE_FAILED);
     }
   };
 
