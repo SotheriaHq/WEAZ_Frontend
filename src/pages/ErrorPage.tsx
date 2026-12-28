@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import RouteRecoveryScreen from '@/components/RouteRecoveryScreen';
+import { MuseLoader } from '@/components/loaders/MuseLoader';
+import { PRODUCT_NAME } from '@/brand/identity';
 import { useRouteError, isRouteErrorResponse, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Home, RefreshCcw, AlertTriangle, WifiOff, ServerCrash, ShieldX } from 'lucide-react';
@@ -57,6 +59,7 @@ const ErrorPage: React.FC = () => {
   let title = 'Something Went Wrong';
   let message = 'An unexpected error occurred. Please try again.';
   let emoji = '😵';
+  let showBrandMark = false;
   let Icon = AlertTriangle;
   let suggestion = 'Try refreshing the page or going back home.';
   let accentColor = 'text-red-400';
@@ -123,7 +126,7 @@ const ErrorPage: React.FC = () => {
       status = 0;
       title = 'ARU has been updated';
       message = 'A newer version of ARU is available. Reload to open this page.';
-      emoji = '✨';
+      showBrandMark = true;
       Icon = RefreshCcw;
       suggestion = 'Nothing you were doing is lost.';
       accentColor = 'text-purple-400';
@@ -168,16 +171,23 @@ const ErrorPage: React.FC = () => {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'spring', bounce: 0.4 }}
         >
-          <motion.span
-            className="text-8xl inline-block"
-            animate={{
-              y: [0, -10, 0],
-              rotate: [0, 3, -3, 0],
-            }}
-            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-          >
-            {emoji}
-          </motion.span>
+          {showBrandMark ? (
+            // This page is dark in both themes, so the mark takes the brand purple meant for dark surfaces.
+            <span className="inline-block" style={{ color: 'var(--wiez-brand-mark-ondark)' }}>
+              <MuseLoader size={96} tone="current" label={PRODUCT_NAME} />
+            </span>
+          ) : (
+            <motion.span
+              className="text-8xl inline-block"
+              animate={{
+                y: [0, -10, 0],
+                rotate: [0, 3, -3, 0],
+              }}
+              transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              {emoji}
+            </motion.span>
+          )}
         </motion.div>
 
         {/* Status code badge */}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useAuth } from '@/context/AuthContext';
 import { getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
@@ -49,6 +49,7 @@ const ProductCanonicalPage: React.FC = () => {
       <div className="mx-auto flex min-h-[50vh] max-w-xl flex-col gap-3 items-center justify-center px-4 text-center">
         <p role="status" className="text-sm font-medium text-gray-700 dark:text-gray-200">{current.error === 'missing' ? 'Product not found.' : 'Unable to load product.'}</p>
         {current.error !== 'missing' && <button type="button" onClick={() => { setResolution(null); setAttempt(value => value + 1); }} className="text-purple-600 underline">Try again</button>}
+        <Link to="/market" className="text-sm font-semibold text-primary hover:underline">Go to Market</Link>
       </div>
     );
   }
