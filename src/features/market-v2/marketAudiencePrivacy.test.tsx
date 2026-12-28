@@ -121,4 +121,20 @@ describe('Market placeholder audience', () => {
     await waitFor(() => expect(result.current.catalog.items[0]?.id).toBe('guest-two'));
     expect(result.current.catalog.facets?.categories.map(({ value }) => value)).toEqual(['guest-two']);
   });
+
+  it('asks the page for the sorts it knows and never for the others', async () => {
+    state.page.mockResolvedValue(page('A'));
+    state.catalog.mockResolvedValue(catalog('A'));
+    const { rerender } = renderHook((props: { sort: 'price_asc' | 'popular' | null }) =>
+      useMarketHome({ filters: EMPTY_MARKET_FILTERS, anonymousSessionId: null, ...props }),
+      { wrapper, initialProps: { sort: null } as { sort: 'price_asc' | 'popular' | null } });
+    await waitFor(() => expect(state.page).toHaveBeenCalledTimes(1));
+    expect(state.page.mock.calls[0][0].sort).toBeNull();
+    rerender({ sort: 'price_asc' });
+    await waitFor(() => expect(state.page).toHaveBeenCalledTimes(2));
+    expect(state.page.mock.calls[1][0].sort).toBe('price_asc');
+    rerender({ sort: 'popular' });
+    await waitFor(() => expect(state.catalog).toHaveBeenCalledTimes(3));
+    expect(state.page).toHaveBeenCalledTimes(2);
+  });
 });

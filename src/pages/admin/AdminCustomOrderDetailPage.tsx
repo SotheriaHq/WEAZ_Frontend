@@ -1076,6 +1076,7 @@ const AdminCustomOrderDetailPage: React.FC = () => {
               />
               <div className="mt-3 grid gap-3 md:grid-cols-[200px_minmax(0,1fr)]">
                 <UniversalSelect
+                  ariaLabel="Who receives the notice"
                   value={noticeAudience}
                   onChange={(value) => setNoticeAudience(value as NoticeAudience)}
                   options={[
@@ -1228,6 +1229,7 @@ const AdminCustomOrderDetailPage: React.FC = () => {
                 Active hold: {selected.retentionHoldType ? `${selected.retentionHoldType} until ${formatDateTime(selected.retentionHoldUntil)}` : 'None'}
               </div>
               <UniversalSelect
+                ariaLabel="Hold type"
                 value={retentionHoldType}
                 onChange={(value) => setRetentionHoldType(value as CustomOrderRetentionHoldType)}
                 options={[

@@ -701,6 +701,7 @@ const AdminSettingsPage: React.FC = () => {
                   <div className="flex items-center gap-1.5">
                     <input
                       type="number"
+                      aria-label={info.label}
                       min={0.01}
                       step="any"
                       value={editedLimits[key] ?? ''}
@@ -708,6 +709,7 @@ const AdminSettingsPage: React.FC = () => {
                       className="min-w-0 flex-1 rounded-lg border border-gray-200/60 bg-white px-2.5 py-1.5 text-right font-mono text-sm outline-none transition-shadow focus:ring-1 focus:ring-focus/50 dark:border-white/10 dark:bg-white/5"
                     />
                     <UniversalSelect
+                      ariaLabel={`${info.label} unit`}
                       value={unit}
                       onChange={(newUnit) => {
                         const nu = newUnit as SizeUnit;

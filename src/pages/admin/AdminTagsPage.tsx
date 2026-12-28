@@ -459,11 +459,13 @@ const AdminTagsPage: React.FC = () => {
           className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
         />
         <UniversalSelect
+          ariaLabel="Sort hashtags"
           value={sortMode}
           onChange={(value) => setSortMode(value as TagSortMode)}
           options={TAG_SORT_OPTIONS}
         />
         <UniversalSelect
+          ariaLabel="Hashtag state"
           value={stateFilter}
           onChange={(value) => setStateFilter(value as TagStateFilter)}
           options={TAG_STATE_OPTIONS}

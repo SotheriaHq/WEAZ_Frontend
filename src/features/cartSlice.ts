@@ -11,6 +11,8 @@ import { classifyBagStockRejection, isBagStockRejection } from '@/features/baggi
 
 const CART_READ_TTL_MS = 30 * 1000;
 
+export const BAG_UPDATE_FAILED = "We couldn't update your bag. Try again in a moment.";
+
 export interface ProductBrand {
   id: string;
   name: string;
@@ -155,7 +157,7 @@ export const fetchCart = createAsyncThunk<
     });
   } catch (error: any) {
     if (isCancelledError(error)) return rejectWithValue(null);
-    return rejectWithValue(error.response?.data?.message || 'Failed to fetch cart');
+    return rejectWithValue(error.response?.data?.message || "We couldn't load your bag. Try again in a moment.");
   }
 });
 
@@ -225,7 +227,7 @@ export const updateCartItem = createAsyncThunk(
       queryClient.invalidateQueries({ queryKey: queryKeys.store.bagCount(userId) });
       return data;
     } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to update cart');
+      return rejectWithValue(error.response?.data?.message || BAG_UPDATE_FAILED);
     }
   }
 );
@@ -242,7 +244,7 @@ export const removeFromCart = createAsyncThunk(
       queryClient.invalidateQueries({ queryKey: queryKeys.store.bagCount(userId) });
       return data;
     } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to remove from cart');
+      return rejectWithValue(error.response?.data?.message || BAG_UPDATE_FAILED);
     }
   }
 );
@@ -255,7 +257,7 @@ export const clearCart = createAsyncThunk('cart/clearCart', async (_, { getState
     queryClient.invalidateQueries({ queryKey: queryKeys.store.bagCount(userId) });
     return true;
   } catch (error: any) {
-    return rejectWithValue(error.response?.data?.message || 'Failed to clear cart');
+    return rejectWithValue(error.response?.data?.message || BAG_UPDATE_FAILED);
   }
 });
 

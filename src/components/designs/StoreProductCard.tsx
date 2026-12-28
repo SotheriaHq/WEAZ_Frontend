@@ -853,7 +853,7 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
                   : null
               }
             />
-            {isCustomAvailable ? (
+            {isCustomAvailable && !ordersOff ? (
               <CustomOrderIndicator
                 pointsCount={product.customMeasurementKeys?.length}
                 size="sm"
