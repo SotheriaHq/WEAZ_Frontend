@@ -32,7 +32,7 @@ vi.mock('@/api/CustomOrderApi', () => ({
     getById: async (_brandId: string, orderId: string) => orderId === 'order-late' ? lateOrder(orderId) : ({
       id: orderId,
       source: { title: 'Bespoke ceremony collection', brandName: 'Aru Fixture' },
-      status: orderId === 'order-masked' ? 'IN_PRODUCTION' : orderId === 'order-shipped' ? 'IN_TRANSIT' : 'DISPUTED',
+      status: orderId === 'order-masked' ? 'IN_PRODUCTION' : orderId === 'order-shipped' ? 'IN_TRANSIT' : orderId === 'order-ready' ? 'READY_FOR_DISPATCH' : 'DISPUTED',
       paymentStatus: orderId === 'order-unpaid' ? 'PENDING' : 'PAID',
       buyerPriceSummary: { grandTotal: 200, currency: 'NGN' },
       currentProgressStage: 'DESIGN_MODE',
@@ -40,7 +40,7 @@ vi.mock('@/api/CustomOrderApi', () => ({
       progressEvents: [],
       timelineEvents: [],
       extensionRequests: [],
-      disputes: orderId === 'order-masked' || orderId === 'order-shipped' ? [] : [{ id: 'dispute-1', status: 'OPEN', reasonType: 'DELIVERY_DELAY', openedAt: '2026-01-01', brandRespondByAt: '2026-01-02T10:00:00.000Z' }],
+      disputes: ['order-masked', 'order-shipped', 'order-ready'].includes(orderId) ? [] : [{ id: 'dispute-1', status: 'OPEN', reasonType: 'DELIVERY_DELAY', openedAt: '2026-01-01', brandRespondByAt: '2026-01-02T10:00:00.000Z' }],
       issues: [],
       ...(orderId === 'order-masked'
         ? {
@@ -54,7 +54,14 @@ vi.mock('@/api/CustomOrderApi', () => ({
               contactMasked: false,
               contactMaskedUntil: null,
             }
-          : {}),
+          : orderId === 'order-ready'
+            ? {
+                contactInfo: { customerName: 'Dami Ade', email: 'd\u2022\u2022\u2022@gmail.com', phone: '+2348012345678' },
+                contactMasked: true,
+                contactMaskedUntil: 'DISPATCH',
+                contactVisibilityNote: 'Email shown once you dispatch the order.',
+              }
+            : {}),
     }),
   },
 }));
@@ -128,6 +135,14 @@ describe('Studio custom order detail', () => {
     expect(await screen.findByText('d\u2022\u2022\u2022@gmail.com')).toBeVisible();
     expect(screen.getByText('\u2022\u2022\u2022\u2022 5678')).toBeVisible();
     expect(screen.getByText('Full email and phone shown once you dispatch the order')).toBeVisible();
+  });
+
+  it('shows the phone and says only the email is still to come once the order is ready to ship', async () => {
+    mountOrder('order-ready');
+    expect(await screen.findByText('+2348012345678')).toBeVisible();
+    expect(screen.getByText('d\u2022\u2022\u2022@gmail.com')).toBeVisible();
+    expect(screen.getByText('Email shown once you dispatch the order.')).toBeVisible();
+    expect(screen.queryByText('Full email and phone shown once you dispatch the order')).not.toBeInTheDocument();
   });
 
   it('shows the full shopper contact without the note once dispatched', async () => {

@@ -658,6 +658,8 @@ export interface CustomOrderDetail {
   /** True on the brand view while the shopper's email and phone are masked. */
   contactMasked?: boolean;
   contactMaskedUntil?: 'DISPATCH' | null;
+  /** When the brand will see what is still hidden, in the server's words. Older servers leave it out. */
+  contactVisibilityNote?: string | null;
   currentProgressStage?: CustomOrderProgressStage | null;
   acceptedAt?: string | null;
   buyerAcceptedAt?: string | null;

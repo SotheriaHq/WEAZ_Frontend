@@ -978,7 +978,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
               ]} />
               <div className="min-w-0 space-y-1">
                 <CustomOrderKeyValueList items={topSummaryRows} />
-                <BuyerContactMaskedNote masked={order.contactMasked} />
+                <BuyerContactMaskedNote masked={order.contactMasked} note={order.contactVisibilityNote} />
               </div>
             </div>
             <details className="mt-2 min-w-0 border-t border-black/10 dark:border-white/10">
