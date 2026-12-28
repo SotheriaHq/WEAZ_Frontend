@@ -10,8 +10,8 @@ export function patchToastMessage(
   const brand = brandName?.trim();
   if (patched) {
     return brand
-      ? `Patch successful — you're now patched on ${brand}.`
-      : 'Patch successful.';
+      ? `You’re patched on ${brand}.`
+      : 'Patched.';
   }
   return brand ? `Unpatched from ${brand}.` : 'Unpatched.';
 }

@@ -63,9 +63,17 @@ const WishlistDrawer: React.FC = () => {
   const formatPrice = (price: number, currency: string = 'NGN') =>
     formatMoney(price, currency);
 
-  const handleRemoveItem = async (productId: string) => {
+  const handleRemoveItem = async (productId: string, button: HTMLElement) => {
+    const panel = button.closest<HTMLElement>('[role="dialog"]');
+    const bins = Array.from(panel?.querySelectorAll<HTMLElement>('[aria-label="Remove from wishlist"]') ?? []);
+    const at = bins.indexOf(button);
     try {
       await dispatch(removeFromWishlist(productId)).unwrap();
+      // The pressed bin goes away with its piece: move to the next one, or to Close.
+      if (document.activeElement === button || document.activeElement === document.body) {
+        const next = bins[at + 1] ?? bins[at - 1] ?? panel?.querySelector<HTMLElement>('[aria-label="Close wishlist"]');
+        next?.focus({ preventScroll: true });
+      }
       toast.success('Removed from wishlist');
     } catch (error: any) {
       toast.error(toToastMessage(error, 'Failed to remove item'));
@@ -391,7 +399,7 @@ const WishlistDrawer: React.FC = () => {
                                       </h4>
                                     </div>
                                     <button
-                                      onClick={() => handleRemoveItem(product.id)}
+                                      onClick={(event) => void handleRemoveItem(product.id, event.currentTarget)}
                                       className="relative z-20 p-1.5 -mt-1 -mr-1 rounded-full text-[color:var(--text-secondary)] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors shrink-0"
                                       aria-label="Remove from wishlist"
                                     >
