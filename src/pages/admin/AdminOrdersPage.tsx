@@ -28,8 +28,7 @@ import type {
 import {
   CustomOrderBadge,
   CustomOrderKeyValueList,
-  formatDateTime,
-} from '@/components/custom-orders/CustomOrderUi';
+  formatDateTime, CustomOrderStageBadge } from '@/components/custom-orders/CustomOrderUi';
 
 type OrdersTab = 'STANDARD' | 'CUSTOM' | 'COMMISSION';
 type OrdersView = 'TABLE' | 'LIST' | 'CARDS';
@@ -914,8 +913,8 @@ const AdminOrdersPage: React.FC = () => {
                 <td className="py-3.5 px-5 align-middle">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <CustomOrderBadge value={entry.status} />
-                      <QueueFacts queue={entry.queue} orderStatus={entry.status} />
-                    <CustomOrderBadge value={entry.currentProgressStage || 'ORDER_PLACED'} type="stage" />
+                      <QueueFacts queue={entry.queue} orderStatus={entry.status} audience="admin" />
+                    <CustomOrderStageBadge status={entry.status} stage={entry.currentProgressStage} />
                   </div>
                 </td>
                 <td className="py-3.5 px-5 align-middle">
@@ -963,7 +962,7 @@ const AdminOrdersPage: React.FC = () => {
                 </div>
                 <div className="mt-1 flex flex-wrap justify-end gap-1.5">
                   <CustomOrderBadge value={entry.status} />
-                      <QueueFacts queue={entry.queue} orderStatus={entry.status} />
+                      <QueueFacts queue={entry.queue} orderStatus={entry.status} audience="admin" />
                   <CustomOrderBadge value={entry.paymentStatus} type="payment" />
                 </div>
               </div>
@@ -999,8 +998,8 @@ const AdminOrdersPage: React.FC = () => {
             </div>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               <CustomOrderBadge value={entry.status} />
-                      <QueueFacts queue={entry.queue} orderStatus={entry.status} />
-              <CustomOrderBadge value={entry.currentProgressStage || 'ORDER_PLACED'} type="stage" />
+                      <QueueFacts queue={entry.queue} orderStatus={entry.status} audience="admin" />
+              <CustomOrderStageBadge status={entry.status} stage={entry.currentProgressStage} />
             </div>
             <div className="mt-3 font-hanken-grotesk font-extrabold text-slate-900 dark:text-white text-base">
               {customAmount(entry)}

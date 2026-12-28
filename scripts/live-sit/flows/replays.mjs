@@ -26,7 +26,7 @@ export function pastQuarters(text, now = new Date()) {
 /** The checklist line that each bug was found under, so a result names both. */
 export const BUG_LINES = {
   'D2-01': 'SHOP-01', 'D2-03': 'SHOP-01', 'D2-04': 'SHOP-01', 'D2-06': 'UI-04', 'D2-09': 'UI-09', 'D2-13': 'SHOP-01', 'D2-14': 'SHOP-01', 'D2-15': 'SHOP-01', 'D2-19': 'UI-02', 'D2-21': 'UI-02', 'D2-22': 'UI-02', 'D2-25': 'UI-09',
-  'D2-39': 'UI-17', 'D2-36': 'UI-17', 'D2-42': 'AUTH-01', 'D2-43': 'AUTH-01', 'D2-46': 'UI-04', 'D2-48': 'PRIV-01', 'D2-50': 'UI-02',
+  'D2-39': 'UI-17', 'D2-36': 'UI-17', 'D2-42': 'AUTH-01', 'D2-43': 'AUTH-01', 'D2-46': 'UI-04', 'D2-53': 'UI-17', 'D2-56': 'UI-02', 'D2-58': 'UI-02', 'D2-55': 'UI-09', 'D2-75': 'UI-02', 'D2-48': 'PRIV-01', 'D2-50': 'UI-02',
   'LC-03': 'SHOP-01', 'LC-04': 'ORDER-04', 'LC-06': 'OP-01', 'LC-09': 'ORDER-06', 'LC-11': 'AUTH-01', 'LC-12': 'AUTH-01', 'LC-13': 'ORDER-03', 'LC-14': 'FIN-04', 'LC-16': 'OP-01', 'LC-17': 'UI-09', 'LC-19': 'DISP-01',
 };
 export const replay = (bug, role, title, run, { reach = 'full', id = `replay-${bug.toLowerCase()}` } = {}) => ({ id, role, title, run, bug, closes: BUG_LINES[bug] ?? null, lines: { [bug]: reach } });

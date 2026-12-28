@@ -32,8 +32,7 @@ import {
   CustomOrderKeyValueList,
   CustomOrderMetricCard,
   formatDateTime,
-  getRelativeDeadlineText,
-} from '@/components/custom-orders/CustomOrderUi';
+  getRelativeDeadlineText, CustomOrderStageBadge } from '@/components/custom-orders/CustomOrderUi';
 import CustomOrderActionConfirmModal from '@/components/custom-orders/CustomOrderActionConfirmModal';
 import OrderMessagesPanel from '@/components/messaging/OrderMessagesPanel';
 
@@ -377,8 +376,8 @@ const AdminCustomOrdersPage: React.FC = () => {
                     <div className="font-semibold text-slate-900 dark:text-white">{entry.sourceTitle}</div>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <CustomOrderBadge value={entry.status} />
-                      <QueueFacts queue={entry.queue} orderStatus={entry.status} />
-                      <CustomOrderBadge value={entry.currentProgressStage ?? 'ORDER_PLACED'} type="stage" />
+                      <QueueFacts queue={entry.queue} orderStatus={entry.status} audience="admin" />
+                      <CustomOrderStageBadge status={entry.status} stage={entry.currentProgressStage} />
                       {/*
                         The dispute tag, which the status badge cannot carry: a
                         delay dispute leaves the order IN_PRODUCTION, so without
@@ -429,10 +428,10 @@ const AdminCustomOrdersPage: React.FC = () => {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <CustomOrderBadge value={selected.status} />
-                  <QueueFacts queue={selected.queue} orderStatus={selected.status} />
+                  <QueueFacts queue={selected.queue} orderStatus={selected.status} audience="admin" />
                   <QueueOrderActions orderId={selected.id} queue={selected.queue} audience="admin" onChanged={refresh} />
                   <CustomOrderBadge value={selected.paymentStatus} type="payment" />
-                  <CustomOrderBadge value={selected.currentProgressStage ?? 'ORDER_PLACED'} type="stage" />
+                  <CustomOrderStageBadge status={selected.status} stage={selected.currentProgressStage} />
                 </div>
                 <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{selectedSource?.title ?? 'Custom order'}</h2>
                 <div className="mt-2 text-sm text-slate-600 dark:text-slate-300">Payment: {selected.paymentStatus} • Disputes: {selected.disputes.length} • Issues: {selected.issues.length}</div>

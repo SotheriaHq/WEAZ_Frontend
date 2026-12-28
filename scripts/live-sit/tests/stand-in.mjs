@@ -55,8 +55,15 @@ function demoPages({ pathname, searchParams }, faults, role) {
   if (pathname === '/profile' && searchParams.get('kind') === 'custom' && faults.pipes) parts.push('<p>Refund needs ARU attention | ₦107,500.00.</p>');
   if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<button onclick="line.hidden=false">Timeline</button><p id="line" hidden>${faults.rawTimeline ? 'Target Type: PRODUCTION' : 'Extra time for: Production'}</p>`);
   if (pathname === '/admin/finance') parts.push('<p>Money returned out</p><p>Refunded funds ₦0.00</p>');
-  if (pathname === '/admin/audit') parts.push(`<main><input type="search" aria-label="Search audit logs" onkeydown="if(event.key==='Enter')hits.textContent=${faults.deafSearch ? "'Nothing'" : "this.value==='dispute'?'Dispute claimed':'User Force Password Reset'"}"><p id="hits"></p></main>`);
+  if (pathname === '/admin') parts.push(`<main><p>${'Admin home with enough words to count as loaded. '.repeat(5)}</p><button style="background:#eee;color:${faults.faintButton ? '#fff' : '#222'}">Review now</button></main>`);
+  if (['/admin/disputes', '/admin/reviews'].includes(pathname)) parts.push(`<main><div style="overflow-x:auto;width:600px"><table><tr><td><div style="width:${faults.cutTable ? 900 : 100}px">Row</div></td><td><button>${pathname.endsWith('disputes') ? 'Open' : 'View detail'}</button></td></tr></table></div></main>`);
+  if (pathname === '/admin/orders') parts.push(`<p>Orders</p>${faults.brokenIcons ? '<button>?? Subscription tiers</button>' : ''}`);
+  if (['/login', '/signup'].includes(pathname)) parts.push(`<a href="/terms" style="color:${faults.goldLinks ? '#d4af37' : '#4b1d7a'}">Terms of Service</a>`);
+  if (pathname === '/size-charts' && faults.pricingWord) parts.push('<p>Hybrid pricing picks the stricter</p>');
+  if (pathname === '/admin/audit') parts.push(`<main><h2>Audit log</h2><p>${faults.codedAudit ? '64be9271... on Design (c3bbb7a8)' : 'Ada on Design Gbada'}</p><input type="search" aria-label="Search audit logs" onkeydown="if(event.key==='Enter')hits.textContent=${faults.deafSearch ? "'Nothing'" : "this.value==='dispute'?'Dispute claimed':'User Force Password Reset'"}"><p id="hits"></p></main>`);
   if (pathname === '/brand/the02liners') {
+    if (searchParams.get('tab') === 'Us' && faults.twoHeadings) parts.push('<h1>The 02 Liners</h1>');
+    if (faults.staffSentAway && role === 'admin') parts.push('<script>history.replaceState(null,"","/admin")</script>');
     parts.push(`<main><h1 style="font-size:28px"><span>The 02 Liners</span><a href="/help/verified-badge" aria-label="Verified" style="${faults.farSeal ? 'margin-left:600px' : 'margin-left:4px'}">V</a></h1><button aria-label="Add to wishlist" style="width:40px;height:40px">h</button>${faults.coversHeart ? '<button aria-label="Scroll to bottom" style="position:fixed;inset:0;opacity:.2">v</button>' : ''}
       <details><summary>Filter and sort</summary>${faults.fewFilters ? '' : 'Minimum price, On sale only, In stock only, Colors, '}Sizes</details></main>`);
     const name = faults.namelessPrice ? '' : 'aria-label="Price"';
@@ -160,8 +167,9 @@ export function standIn({ faults = {} } = {}) {
     if (pathname.startsWith('/profile/')) title = faults.plainBrandTitle ? 'ARU' : 'Stand-in brand';
     if (tab === 'account-security') title = 'Account Security';
     if ((faults.plainGuestTitles && ['/search', '/login', '/signup', '/trending'].includes(pathname)) || (faults.plainLegalTitle && ['/legal', '/admin/finance'].includes(pathname))) title = 'ARU';
+    if (faults.echoTitle && pathname.startsWith('/market/sections/')) title = 'Live Check No Such List';
     if (faults.sameTitles && role === 'shopper') title = 'ARU';
-    const parts = ['<h1>Stand-in page with enough words</h1>'];
+    const parts = ['<h2>Stand-in page with enough words</h2>'];
     const photo = `<img alt="" width="80" height="80" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"/>')}">`;
     if (['/market', '/search'].includes(pathname) || pathname.startsWith('/p/')) parts.push(`<p>${product.name} ₦1,000</p>${photo}`);
     if (pathname === '/profile') {
