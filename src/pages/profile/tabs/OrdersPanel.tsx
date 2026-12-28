@@ -71,7 +71,7 @@ import { CustomOrderTag, OrderConversationButton } from '@/components/messaging/
 import { useCachedResource } from '@/hooks/useCachedResource';
 import { queryClient } from '@/query/queryClient';
 import { useRealtime } from '@/realtime/RealtimeProvider';
-import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
+import { buyerDisputeStep, DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
 
 const STANDARD_STATUS_OPTIONS = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED', 'COMPLETED'] as const;
 const CUSTOM_STATUS_OPTIONS = ['ALL', 'PENDING', 'UP_NEXT', 'ACTIVE', 'IN_DELIVERY', 'HELD', 'CANCELLED', 'COMPLETED', 'ISSUES'] as const;
@@ -1210,8 +1210,9 @@ export const BuyerCustomOrderDetailView: React.FC<{
         hasUnread={Boolean(order.hasUnreadBuyerAdminNotice)}
         busy={noticeBusy}
         interventionReason={order.adminInterventionReason}
+        // An open report already says that ARU is on it, in the box above.
         interventionOpen={Boolean(
-          order.adminInterventionAt && !order.adminInterventionResolvedAt,
+          !openDelayDispute && order.adminInterventionAt && !order.adminInterventionResolvedAt,
         )}
         onAcknowledge={() => void handleAckAdminNotices()}
       />
@@ -1452,7 +1453,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
             {activeDispute ? (
               <div className="mt-4 rounded-2xl border border-rose-300/60 bg-rose-50 px-4 py-4 text-sm text-rose-900 dark:border-rose-700/40 dark:bg-rose-500/10 dark:text-rose-100">
                 <div className="font-semibold">Active dispute</div>
-                <div className="mt-1">Status: {humanizeCustomOrderToken(activeDispute.status)}</div>
+                <div className="mt-1">{buyerDisputeStep(activeDispute.status)}</div>
               </div>
             ) : (
               <div className="mt-4 text-sm text-gray-500 dark:text-gray-400">No active dispute on this order.</div>

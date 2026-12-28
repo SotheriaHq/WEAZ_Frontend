@@ -594,6 +594,7 @@ describe('buyer custom order detail', () => {
       buyerPriceSummary: { grandTotal: 105000, currency: 'NGN' },
       promisedProductionAt: '2099-01-02T00:00:00Z', promisedDeliveryAt: '2099-01-06T00:00:00Z',
       schedule: { state: 'DUE_SOON', daysRemaining: 1, daysOverdue: 0, expectedProductionAt: '2099-01-02T00:00:00Z', expectedDeliveryAt: '2099-01-06T00:00:00Z' },
+      adminInterventionAt: '2098-12-30T00:00:00Z', adminInterventionReason: 'EXTENSION_REJECTED',
       delayDispute: { eligible: false, reason: 'ALREADY_DISPUTED' },
       progressEvents: [], timelineEvents: [], extensionRequests: [],
       disputes: [{ id: 'dispute-1', status: 'ADMIN_REVIEW', reasonType: 'UNREASONABLE_DELAY', openedAt: '2098-12-30T00:00:00Z' }],
@@ -607,8 +608,13 @@ describe('buyer custom order detail', () => {
     const promise = within(details).getByText('Delivery promise').parentElement;
     expect(promise).toHaveTextContent('Issue under review');
     expect(promise).not.toHaveTextContent('Production: 1 day left');
-    expect(screen.getByText('Recorded production promise').parentElement).toHaveTextContent('In dispute with ARU admin. This date still applies.');
+    expect(screen.getByText('Recorded production promise').parentElement).toHaveTextContent('ARU is reviewing a dispute on this order. This date still applies.');
     expect(screen.getByText('Recorded delivery promise').parentElement).toHaveTextContent('This date still applies.');
+    expect(screen.getByText('ARU is reviewing it.')).toBeInTheDocument();
+    expect(screen.queryByText(/Admin Review/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'ARU is looking into this delay' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'ARU is reviewing this order' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/extension rejected/i)).not.toBeInTheDocument();
     expect(within(details).queryByRole('list', { name: 'Production stages' })).not.toBeInTheDocument();
   });
 
