@@ -14,8 +14,15 @@ import { hasActiveBrandMembership } from '@/lib/brandAccess';
 
 // Email events that only ARU staff act on, and ones that only brands get.
 // A shopper sees neither; a brand does not see the staff ones.
-const STAFF_ONLY_EVENT_TOKENS = ['SLA_BREACH', 'STALE_CLAIM', 'ADMIN_QUEUE', 'MODERATION_QUEUE'];
-const BRAND_ONLY_EVENT_TOKENS = ['SLA_RISK', 'VERIFICATION', 'BRAND_PATCH', 'CONTRIBUTION', 'PAYOUT', 'SETTLEMENT', 'STORE_SETUP', 'STAFF_INVITE'];
+const STAFF_ONLY_EVENT_TOKENS = [
+  'SLA_BREACH', 'STALE_CLAIM', 'ADMIN_QUEUE', 'MODERATION_QUEUE',
+  'ADMIN_EMAIL_CHANGE', 'ADMIN_REVIEW_TRIGGERED', 'DISPUTE_UNCLAIMED', 'DISPUTE_HANDOVER',
+];
+const BRAND_ONLY_EVENT_TOKENS = [
+  'SLA_RISK', 'VERIFICATION', 'BRAND_PATCH', 'CONTRIBUTION', 'PAYOUT', 'SETTLEMENT', 'STORE_SETUP', 'STAFF_INVITE',
+  'BALANCE_ADJUSTED', 'CONTENT_', 'COLLECTION_UPLOAD', 'COLLECTION_DELETED', 'PRODUCT_UPLOAD', 'PRIVATE_ACCESS_REQUESTED',
+  'ITEM_FEATURED', 'FEATURED_AUTO_REMOVED', 'CUSTOM_ORDER_REVIEW_REQUIRED', 'BUYER_COUNTERED', 'BUYER_REJECTED_EXTENSION', 'ORDER_FULFILLMENT',
+];
 export function isEmailEventForViewer(scenarioKey: string, viewer: { brand: boolean; staff: boolean }) {
   const key = scenarioKey.toUpperCase();
   if (!viewer.staff && STAFF_ONLY_EVENT_TOKENS.some((token) => key.includes(token))) return false;
@@ -57,8 +64,11 @@ const GROUP_COPY: Record<string, string> = {
   'Size & Fit':
     'Choose which fitting reminders and size-fit sharing events should still reach your inbox.',
   'Platform & Operations':
-    'Catch wishlist, featured, review, and admin notices that do not belong in the main categories.',
+    'Wishlist, review and account notices that do not belong in the other categories.',
 };
+
+/** A shopper's part of this group is only their own requests to see private designs. */
+const SHOPPER_BRAND_COPY = 'Answers to your requests to see a brand’s private designs.';
 
 const SCENARIO_OVERRIDES: Record<string, ScenarioMeta> = {
   'auth.signin.new_device': {
@@ -482,7 +492,9 @@ const EmailPreferencesSettings: React.FC = () => {
           <div key={group} className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-gray-950" data-settings-section>
             <SettingsSectionHeading className="text-lg font-semibold text-gray-900 dark:text-white">{group}</SettingsSectionHeading>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {GROUP_COPY[group] ?? 'Choose the email updates you want from this category.'}
+              {group === 'Brand & Content' && !viewer.brand && !viewer.staff
+                ? SHOPPER_BRAND_COPY
+                : GROUP_COPY[group] ?? 'Choose the email updates you want from this category.'}
             </p>
 
             <div className="mt-5 space-y-4">
