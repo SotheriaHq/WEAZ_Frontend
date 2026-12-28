@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store';
 import { useAuth } from '@/context/AuthContext';
+import HomeWithNotice from '@/components/HomeWithNotice';
 import { AuthGateFallback } from '@/components/AuthGateFallback';
 
 const RequireAdmin: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
@@ -25,7 +26,7 @@ const RequireAdmin: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
   }
 
   if (user.role !== 'SuperAdmin' && user.role !== 'Admin') {
-    return <Navigate to="/" replace />;
+    return <HomeWithNotice message="That page is for ARU staff. You're back on the home page." />;
   }
 
   if (
