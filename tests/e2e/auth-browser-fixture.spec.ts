@@ -17,9 +17,13 @@ const neutralReset = 'If the account is eligible, we’ll send a password reset 
 
 type TraceEntry = { path:string; body:Record<string,unknown>; credentialsPresent:boolean; referrerPresent:boolean };
 type FetchPolicy = { credentials?: RequestCredentials; referrerPolicy?: ReferrerPolicy };
-type FixtureWindow = Window & { fixtureTokenFetchPolicies?: FetchPolicy[] };
+type FixtureWindow = Window & {
+  fixtureTokenFetchPolicies?: FetchPolicy[];
+  fixtureAuth12Events?: { removedSessionKeys: number; expiredEvents: number };
+};
+type ProfileFault = { page: Page; enabled: boolean; failures: number; recoveries: number };
 
-async function installFixture(context: BrowserContext, signedIn = false) {
+async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault) {
   const requests: TraceEntry[] = [];
   const deniedWrites: string[] = [];
   const deniedExternalDocuments: string[] = [];
@@ -37,7 +41,7 @@ async function installFixture(context: BrowserContext, signedIn = false) {
     (window as FixtureWindow).fixtureTokenFetchPolicies = [];
     window.fetch = (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (/\/auth\/(password-reset\/(request|confirm)|verify-email\/confirm)$/.test(url)) {
+      if (/\/auth\/(password-reset\/(request|check|confirm)|verify-email\/confirm)$/.test(url)) {
         // Observe policy options only, never a token, email or password.
         (window as FixtureWindow).fixtureTokenFetchPolicies!.push({
           credentials:init?.credentials,
@@ -67,6 +71,13 @@ async function installFixture(context: BrowserContext, signedIn = false) {
     const ok=(data:unknown)=>reply(200,{success:true,statusCode:200,message:'OK',data});
     if (method === 'OPTIONS') return route.fulfill({status:204,headers});
     if (['GET','POST'].includes(method) && /\/auth\/(profile|refresh|me)$/.test(path)) {
+      if (method === 'GET' && path.endsWith('/auth/profile') && profileFault && req.frame().page() === profileFault.page) {
+        if (profileFault.enabled) {
+          profileFault.failures++;
+          return reply(503,{message:'Synthetic temporary profile error'});
+        }
+        if (profileFault.failures) profileFault.recoveries++;
+      }
       return signedIn ? ok({accessToken:sessionToken,user:signedInProfile,...signedInProfile}) : reply(401,{message:'Unauthorized'});
     }
     if (method === 'GET') {
@@ -76,13 +87,14 @@ async function installFixture(context: BrowserContext, signedIn = false) {
       if (path.endsWith('/users/me')) return signedIn ? ok(signedInProfile) : reply(401,{message:'Unauthorized'});
       return ok({});
     }
-    if (method === 'POST' && /\/auth\/(login-options|email-login-code\/request|password-reset\/(request|confirm)|verify-email\/confirm)$/.test(path)) {
+    if (method === 'POST' && /\/auth\/(login-options|email-login-code\/request|password-reset\/(request|check|confirm)|verify-email\/confirm)$/.test(path)) {
       const body = req.postDataJSON() as Record<string,unknown>;
       const allHeaders = await req.allHeaders();
       requests.push({path,body,credentialsPresent:Boolean(allHeaders.authorization || allHeaders.cookie),referrerPresent:Boolean(allHeaders.referer)});
       if (path.endsWith('/login-options')) return ok({requestId:'synthetic-options',methods:body.email === googleOnly ? googleMethods : uniformMethods,message:'Available login methods retrieved'});
       if (path.endsWith('/email-login-code/request')) return ok({message:'If eligible, a code has been sent.'});
       if (path.endsWith('/password-reset/request')) return ok({message:'If eligible, a reset link has been sent.'});
+      if (path.endsWith('/password-reset/check')) return ok({usable: true});
       if (path.endsWith('/password-reset/confirm')) return reply(400,{message:'Invalid or expired reset link'});
       if (path.endsWith('/verify-email/confirm')) return reply(200,{verified:true});
     }
@@ -101,9 +113,9 @@ async function installFixture(context: BrowserContext, signedIn = false) {
 function authRequests(fixture: Awaited<ReturnType<typeof installFixture>>, suffix: string) {
   return fixture.requests.filter(request=>request.path.endsWith(suffix));
 }
-async function assertTokenPolicy(page:Page) {
+async function assertTokenPolicy(page:Page, count = 1) {
   const policy=await page.evaluate(()=>(window as FixtureWindow).fixtureTokenFetchPolicies);
-  expect(policy).toEqual([{credentials:'omit',referrerPolicy:'no-referrer'}]);
+  expect(policy).toEqual(Array.from({length:count},()=>({credentials:'omit',referrerPolicy:'no-referrer'})));
 }
 
 test('email-first uniform methods remain neutral; Google-only opens one mocked email-code step',async({page,context})=>{
@@ -206,7 +218,7 @@ test('signed-in synthetic observer retains identity through token-scrubbed reset
   const confirmed=authRequests(fixture,'/password-reset/confirm');
   expect(confirmed.map(request=>request.body)).toEqual([{token:fragmentToken,newPassword:syntheticPassword}]);
   expect(confirmed.every(request=>!request.credentialsPresent && !request.referrerPresent)).toBe(true);
-  await assertTokenPolicy(page);
+  await assertTokenPolicy(page,2);
 
   await page.goto('/reset-password?token=legacy-query-fixture&source=fixture');
   await expect(page).toHaveURL(origin+'/reset-password?source=fixture');
@@ -217,6 +229,9 @@ test('signed-in synthetic observer retains identity through token-scrubbed reset
   await expect(page.getByRole('heading',{name:'Invalid Reset Link'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Request New Link'})).toBeVisible();
   expect(authRequests(fixture,'/password-reset/confirm')).toHaveLength(1);
+  const checks=authRequests(fixture,'/password-reset/check');
+  expect(checks.map(request=>request.body)).toEqual([{token:fragmentToken},{token:'legacy-query-fixture'}]);
+  expect(checks.every(request=>!request.credentialsPresent && !request.referrerPresent)).toBe(true);
   expect(await observer.evaluate(id=>JSON.parse(localStorage.getItem('ARU_USER') ?? '{}').id===id,signedInProfile.id)).toBe(true);
   await expect(observer.getByRole('button',{name:/Profile menu/})).toBeVisible();
   fixture.assertIsolated();
@@ -236,4 +251,50 @@ test('visible signed-out email verification posts once, scrubs token and offers 
   await assertTokenPolicy(page);
   expect(await page.evaluate(token=>[location.href,JSON.stringify(history.state),...Object.values(localStorage),...Object.values(sessionStorage)].some(value=>String(value).includes(token)),verificationToken)).toBe(false);
   fixture.assertIsolated();
+});
+
+test('AUTH12 keeps a healthy tab signed in during a transient profile failure in another tab', async ({page,context})=>{
+  await page.setViewportSize({width:1440,height:900});
+  const fault:ProfileFault={page,enabled:false,failures:0,recoveries:0};
+  const fixture=await installFixture(context,true,fault);
+  await page.goto('/size-charts');
+  await expect(page.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  const observer=await context.newPage();
+  await observer.setViewportSize({width:1440,height:900});
+  await observer.goto('/size-charts');
+  await expect(observer.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  await observer.evaluate(()=>{
+    const observed = {removedSessionKeys:0,expiredEvents:0};
+    (window as FixtureWindow).fixtureAuth12Events=observed;
+    window.addEventListener('storage',event=>{
+      if(event.storageArea===localStorage && event.newValue===null && /^(?:ARU|WIEZ|THREADLY)_(?:USER|ACCESS_TOKEN)$/.test(event.key ?? '')) observed.removedSessionKeys++;
+    });
+    window.addEventListener('auth:expired',()=>{observed.expiredEvents++;});
+  });
+
+  const healthy=async()=>{
+    await expect(observer.getByRole('button',{name:/Profile menu/})).toBeVisible();
+    await expect(observer.getByRole('button',{name:'Reconnect',exact:true})).toHaveCount(0);
+    expect(await observer.evaluate(id=>Boolean(localStorage.getItem('ARU_ACCESS_TOKEN')) && JSON.parse(localStorage.getItem('ARU_USER') ?? '{}').id===id,signedInProfile.id)).toBe(true);
+    expect(await observer.evaluate(()=>(window as FixtureWindow).fixtureAuth12Events)).toEqual({removedSessionKeys:0,expiredEvents:0});
+  };
+
+  fault.enabled=true;
+  const failure=page.waitForResponse(response=>new URL(response.url()).origin===fixtureApi && new URL(response.url()).pathname.endsWith('/auth/profile') && response.status()===503);
+  await page.reload();
+  await failure;
+  await expect(page.getByRole('button',{name:'Reconnect',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Profile menu/})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Sign In',exact:true})).toHaveCount(0);
+  expect(fault.failures).toBeGreaterThan(0);
+  await healthy();
+
+  fault.enabled=false;
+  await page.getByRole('button',{name:'Reconnect',exact:true}).click();
+  await expect.poll(()=>fault.recoveries).toBeGreaterThan(0);
+  await expect(page.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Reconnect',exact:true})).toHaveCount(0);
+  await healthy();
+  fixture.assertIsolated();
+  await observer.close();
 });

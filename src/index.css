@@ -4022,7 +4022,8 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
    is wide enough, and retain a full readable Bag It row on narrow tiles. */
 .aru-public-product-footer .aru-product-tile-footer { align-items: center; }
 .aru-public-product-footer .aru-public-product-action { width: 100%; }
-.aru-public-product-footer .aru-public-bag-it { flex: 1 0 max-content; min-width: max-content; min-height: 36px; }
+/* Leave the disabled stamp and its original Bag It label separate. */
+.aru-public-product-footer .aru-public-bag-it { flex: 1 0 max-content; min-width: max-content; min-height: 42px; }
 .aru-public-product-footer .aru-public-bag-it > span { white-space: nowrap; overflow-wrap: normal; }
 @container (min-width: 12.5rem) {
   .aru-public-product-footer .aru-public-product-action { width: auto; }
