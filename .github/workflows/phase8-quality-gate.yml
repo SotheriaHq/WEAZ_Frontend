@@ -45,6 +45,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: ORDER-06 isolated overdue browser regression
+        run: npx playwright test --config playwright.order06-overdue.config.ts
+
       - name: Compact Studio Reviews
         run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx src/components/reviews/reviewDisplay.test.ts src/pages/account/MyReviewsPage.test.tsx src/pages/account/myReviewPresentation.test.ts
 
