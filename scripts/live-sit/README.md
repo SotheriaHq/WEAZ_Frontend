@@ -35,6 +35,26 @@ node scripts/live-sit/run.mjs --line=D2-01       # one bug
 node scripts/live-sit/run.mjs --bugs             # all of them
 ```
 
+### By itself, when a new build is live
+
+```
+node scripts/live-sit/run.mjs --flow=new-build
+```
+
+This reads which web build is live. If that build was already replayed it stops
+at once. If not, it replays up to eight bugs, those still open first, and leaves
+the rest for the next call. Put it in anything that calls it again and again.
+Each line of its output names the bug, the checklist line and what changed:
+`FIXED`, `GONE`, `STILL THERE`, `CAME BACK` or `NOT JUDGED`. The full list is in
+`.tmp/live-sit/results/bugs.md`.
+
+In a separate worktree with no branch and no local change, it first moves to the
+latest SIT, so a replay that was merged with its fix is there in time.
+
+To use a demo window that is already open and signed in, start that window with
+a local debugging port and name the port, for example `ARU_LIVE_CDP_ADMIN=47313`.
+The runner opens its own page there and closes only that page.
+
 ## Test records
 
 `--writes` also makes a private draft product, design and collection, edits,
@@ -69,7 +89,8 @@ node scripts/live-sit/run.mjs --writes
   receipts, are answered locally.
 - The site renews its session on every page load, and SIT allows ten renewals a
   minute for one network address. The runner renews once per role and shares the
-  answer between its pages, so it does not use up what other windows need.
+  answer between its pages, so it does not use up what other windows need. Runners
+  on one computer count their renewals together and stop at five a minute.
 - Sign-ins stay in `.tmp/live-sit/profiles`, which Git ignores. Passwords are
   typed by a person into the site and are never read. Results hold no email,
   phone number, token or full id.

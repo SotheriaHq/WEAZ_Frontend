@@ -8,7 +8,9 @@ import { NAME_PREFIX, UnknownOutcomeError, createLedger, outcomeOf } from '../le
 import { redact } from '../redact.mjs';
 import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
 import { pastQuarters } from '../flows/replays.mjs';
-import { createRenewals, tokenEnds } from '../session.mjs';
+import { codeNames, sizeGaps } from '../flows/replays-later.mjs';
+import { followSit, replayNewBuild } from '../new-build.mjs';
+import { createAllowance, createRenewals, tokenEnds } from '../session.mjs';
 import { FLOWS, lineResults, selectFlows } from '../run.mjs';
 
 const API = 'https://api.weaz.me';
@@ -140,6 +142,59 @@ test('one page renews the session and the others share the answer', async () => 
   const token = `h.${Buffer.from('{"exp":100}').toString('base64url')}.s`;
   assert.equal(tokenEnds(JSON.stringify({ data: { accessToken: token } })), 100_000);
   assert.equal(tokenEnds('not json'), null);
+});
+
+test('renewals are counted across runners and stop short of the site limit', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'live-sit-'));
+  try {
+    let time = 1_000_000; const waits = [];
+    const make = () => createAllowance(join(folder, 'renewals.json'), { perMinute: 2, now: () => time, wait: async (ms) => { waits.push(ms); time += ms; } });
+    const [one, two] = [make(), make()];
+    await one.take(); await two.take();
+    assert.equal(waits.length, 0);
+    await one.take();
+    assert.equal(waits.length, 1);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('replays start by themselves on a new build, a few at a time, and name the bug', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'live-sit-'));
+  try {
+    const flows = [['D2-01', 'SHOP-01'], ['D2-04', 'SHOP-01'], ['LC-10', null]].map(([bug, closes]) => ({ id: `replay-${bug.toLowerCase()}`, bug, closes, role: 'guest', title: bug, lines: {} }));
+    let live = 'b1'; let good = new Set(['D2-04']); const ran = []; let said = []; let followed = 0;
+    const call = (over = {}) => { said = []; return replayNewBuild({
+      home, roles: ['guest'], flows: [...flows, { id: 'plain', role: 'guest', lines: {} }, { ...flows[0], id: 'other', role: 'admin' }], atATime: 2, say: (line) => said.push(line), readBuild: async () => live, follow: () => { followed += 1; return 'current'; },
+      run: async (batch) => { ran.push(batch.map((flow) => flow.bug)); return { build: live, flows: batch.map((flow) => ({ id: flow.id, state: 'DONE', reason: null, checks: [{ name: 'it works', ok: good.has(flow.bug) }] })) }; }, ...over }); };
+    assert.equal(await call(), 'replayed'); assert.match(said.join('\n'), /FAIL STILL THERE D2-01 \(SHOP-01\) on build b1/); assert.match(said.join('\n'), /1 replays are left/);
+    assert.equal(await call(), 'replayed'); assert.equal(await call(), 'nothing new');
+    assert.deepEqual([ran, followed], [[['D2-01', 'D2-04'], ['LC-10']], 1]);
+    live = 'b2'; good = new Set(['D2-01']);
+    await call(); // Bugs that were still there go first.
+    assert.deepEqual(ran.at(-1), ['D2-01', 'LC-10']); assert.match(said.join('\n'), /PASS FIXED D2-01/);
+    await call(); assert.match(said.join('\n'), /FAIL CAME BACK D2-04/);
+    assert.match(readFileSync(join(home, 'results', 'bugs.md'), 'utf8'), /\| D2-01 \| SHOP-01 \| FIXED \| b2 \|/);
+    live = 'b3';
+    assert.equal(await call({ run: async () => ({ build: 'b3', buildChangedDuringRun: true, flows: [] }) }), 'changed');
+    assert.equal(await call({ run: async (batch) => ({ build: 'b3', flows: batch.map((flow) => ({ id: flow.id, state: 'BLOCKED', reason: 'Fewer requests (429).', checks: [] })) }) }), 'replayed');
+    assert.equal(await call(), 'replayed'); // Neither try above counted.
+    live = 'b4'; assert.equal(await call({ follow: () => 'moved' }), 'moved');
+    assert.equal(await call({ readBuild: async () => { throw new Error('offline'); } }), 'unknown');
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test('the runner only updates a separate, untouched worktree', () => {
+  const git = (over = {}) => { const did = []; const answers = { '--absolute-git-dir': '/p/.git/worktrees/x', '--path-format=absolute': '/p/.git', '--abbrev-ref': 'HEAD', status: '', fetch: '', HEAD: 'old', FETCH_HEAD: 'new', checkout: '', ...over }; return [did, (...args) => { did.push(args[0]); return answers[args[0] === 'rev-parse' ? args[1] : args[0]]; }]; };
+  const attempt = (over) => { const [did, call] = git(over); return [followSit('/x', call), did.includes('checkout')]; };
+  assert.deepEqual(attempt(), ['moved', true]);
+  assert.deepEqual(attempt({ HEAD: 'new' }), ['current', false]);
+  for (const over of [{ '--absolute-git-dir': '/p/.git' }, { '--abbrev-ref': 'my-branch' }, { status: ' M a.mjs' }]) { const [said, moved] = attempt(over); assert.match(said, /^kept/); assert.equal(moved, false); }
+});
+
+test('policy and size chart checks see what a reader would', () => {
+  assert.deepEqual(codeNames('DEFAULT_SEED_AUTO_RELEASE_DAYS = 7 and deleteOwnAccount()'), ['DEFAULT_SEED_AUTO_RELEASE_DAYS', 'deleteOwnAccount()']);
+  assert.deepEqual(codeNames('ARU and Soteria Genesis Limited (NDPR), Customer Service, get in touch.'), []);
+  assert.deepEqual(sizeGaps(['84', '89-94', '99-104']), ['84 to 89', '94 to 99']);
+  assert.deepEqual(sizeGaps(['84-91', '91-96', '97-102']), []);
 });
 
 test('every bug replay can be run alone by its bug number', () => {

@@ -48,7 +48,7 @@ export function rowsOf(body) {
     const value = seen.shift();
     if (Array.isArray(value)) { if (!value.length || (value[0] && typeof value[0] === 'object')) return value; continue; }
     if (value && typeof value === 'object') {
-      for (const key of ['data', 'items', 'orders', 'results', 'rows', 'collections', 'designs', 'products']) if (key in value) seen.push(value[key]);
+      for (const key of ['data', 'documents', 'items', 'orders', 'results', 'rows', 'collections', 'designs', 'products']) if (key in value) seen.push(value[key]);
     }
   }
   return [];

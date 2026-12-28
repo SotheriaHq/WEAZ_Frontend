@@ -29,7 +29,36 @@ function demoPages({ pathname, searchParams }, faults, role) {
   if (pathname === '/admin/finance') parts.push(`<p>Refunds ₦0.00</p>${faults.rawFinance ? '<p>NEEDS_ATTENTION</p>' : ''}`);
   if (searchParams.get('tab') === 'market-preferences') parts.push(`<div id="prefs"></div><script>fetch('${API_ORIGIN}/user/preferences/market').then(r=>{if(r.status>=500)prefs.innerHTML='<p role="alert">Could not load</p><button>Retry Market preferences</button>${faults.optOutLost ? '' : '<button>Turn off Market personalisation</button>'}'})</script>`);
   if (pathname === '/help/verified-badge' && role === 'brand') parts.push(`<main><a href="/studio/store">Back to studio store</a> <a href="${faults.sameButtons ? '/studio/store' : '/studio/verification'}">Verification</a></main>`);
+  const policy = ['/terms', '/privacy', '/cookies', '/seller-terms', '/buyer-policy', '/payment-policy', '/community-guidelines', '/copyright', '/account-deletion'].includes(pathname);
+  if (policy) parts.push(`<main><p>${'A policy in plain words that anyone can follow. '.repeat(14)}</p><p>Write to <code style="color:${faults.hiddenWords ? '#fefefe' : '#222'}">support</code></p>${faults.codeInPolicy ? '<p>DEFAULT_SEED_AUTO_RELEASE_DAYS = 7, see deleteOwnAccount()</p>' : ''}<a href="https://weaz.me/account/delete">Delete</a> <a href="https://weaz.me/legal/archive">Archive</a> <a href="https://weaz.me/help">Help</a></main>`);
+  if (faults.missingPages && ['/account/delete', '/legal/archive', '/help'].includes(pathname)) parts.push('<h2>Page Not Found</h2>');
+  if (pathname === '/market') {
+    parts.push(`<button id="open" aria-label="Toggle sidebar" onclick="menu.hidden=shade.hidden=false;${faults.menuLoose ? '' : "menu.querySelector('a').focus()"}">=</button><button>Behind</button>
+      <div id="shade" class="shade" hidden style="position:fixed;inset:0;background:#0008"></div><div id="menu" hidden style="position:fixed;left:0;top:0;width:240px;height:100%;background:#fff"><a href="/size-charts">Size Charts</a><br><a href="/legal">Legal</a></div>
+      <script>if(!${Boolean(faults.menuLoose)})addEventListener('keydown',e=>{if(menu.hidden)return;const all=[...menu.querySelectorAll('a')];if(e.key==='Tab'){e.preventDefault();all[(all.indexOf(document.activeElement)+1)%all.length].focus()}if(e.key==='Escape'){menu.hidden=shade.hidden=true;document.getElementById('open').focus()}})</script>`);
+    if (searchParams.has('sort')) parts.push(`<button>Clear all</button>${faults.sortUnnamed ? '' : '<button>Price: high to low ×</button>'}`);
+    if (searchParams.has('view') && faults.twoSorts) parts.push('<main><select><option>Newest</option></select></main>');
+  }
+  if (pathname === '/runway') {
+    parts.push(`<main><textarea placeholder="Message brand..." style="background:#fff" class="hint"></textarea><style>.hint::placeholder{color:${faults.faintHint ? '#fff' : '#555'}}</style></main>
+      <button aria-label="Previous design" onclick="stage='b'">Up</button><button aria-label="Filter by tag" onclick="tag.hidden=false">Tag</button><form id="tag" hidden onsubmit="event.preventDefault();rail.textContent=${faults.wrongRail ? "'No other designs to show yet.'" : "'Arrangement'"}"><input aria-label="Filter discovery by tag"><button type="submit">Apply filters</button></form><aside id="rail" aria-label="Discover more designs">Filani</aside>
+      <button aria-label="Message Brand" onclick="${faults.noWayIn ? '' : 'box2.hidden=false'}">Message</button><div role="dialog" id="box2" hidden><button>Sign In</button></div>
+      <button aria-label="My Bag" onclick="${faults.bagReloads ? 'location.reload()' : 'bag2.hidden=false'}">B</button><div role="dialog" id="bag2" hidden>Sign in to view your bag</div>
+      <button aria-label="Runway help" onclick="tour.hidden=false">?</button><section id="tour" hidden aria-label="Runway guide" style="background:rgba(255,255,255,${faults.glassTour ? '0.2' : '1'})">1/3</section>`);
+  }
+  if (pathname === '/size-charts') parts.push(`<section><h3>Women Alpha Size Conversion Chart</h3><table><thead><tr><th>Alpha</th><th>Bust/Chest</th></tr></thead><tbody><tr><td>XS</td><td>84-88</td></tr><tr><td>S</td><td>89-94</td></tr><tr><td>M</td><td>${faults.sizeGap ? '99-104' : '95-104'}</td></tr></tbody></table></section>`);
+  if (pathname === '/search' && faults.innerWords) parts.push('<p>inspect a different entity type</p>');
+  if (pathname === '/help/verified-badge' && role === 'guest') parts.push(`<main>Verified badge meaning ${faults.sellerButtons ? '<a href="/studio/store">Back to studio store</a>' : ''}</main>`);
+  if (pathname.endsWith('-aso-oke-tailored-set') || pathname === '/p/another') parts.push(`<main><h1 id="top">Piece</h1><div style="height:2500px"></div><section><h2>Complete the Look</h2><a href="/p/another">Another</a></section></main>${pathname === '/p/another' && faults.opensLow ? '<script>onload=()=>scrollTo(0,2000)</script>' : ''}`);
+  if (role !== 'guest' && ['/legal', '/cookies', '/market', '/size-charts'].includes(pathname)) parts.push(`<header>${faults.flashesGuest ? '<button id="flash">Sign In</button><script>setTimeout(()=>flash.remove(),900)</script>' : ''}</header>`);
+  if (pathname.startsWith('/admin/custom-orders/') && faults.oldFeeWords) parts.push('<p>Payment processing fee</p>');
+  if (pathname === '/profile' && searchParams.get('kind') === 'custom' && faults.pipes) parts.push('<p>Refund needs ARU attention | ₦107,500.00.</p>');
+  if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<button onclick="line.hidden=false">Timeline</button><p id="line" hidden>${faults.rawTimeline ? 'Target Type: PRODUCTION' : 'Extra time for: Production'}</p>`);
+  if (pathname === '/admin/finance') parts.push('<p>Money returned out</p><p>Refunded funds ₦0.00</p>');
+  if (pathname === '/admin/audit') parts.push(`<main><input type="search" aria-label="Search audit logs" onkeydown="if(event.key==='Enter')hits.textContent=${faults.deafSearch ? "'Nothing'" : "this.value==='dispute'?'Dispute claimed':'User Force Password Reset'"}"><p id="hits"></p></main>`);
   if (pathname === '/brand/the02liners') {
+    parts.push(`<main><h1 style="font-size:28px"><span>The 02 Liners</span><a href="/help/verified-badge" aria-label="Verified" style="${faults.farSeal ? 'margin-left:600px' : 'margin-left:4px'}">V</a></h1><button aria-label="Add to wishlist" style="width:40px;height:40px">h</button>${faults.coversHeart ? '<button aria-label="Scroll to bottom" style="position:fixed;inset:0;opacity:.2">v</button>' : ''}
+      <details><summary>Filter and sort</summary>${faults.fewFilters ? '' : 'Minimum price, On sale only, In stock only, Colors, '}Sizes</details></main>`);
     const name = faults.namelessPrice ? '' : 'aria-label="Price"';
     const colour = (words, paint) => `<button onclick="${faults.greyColours ? '' : "this.setAttribute('aria-pressed','true')"}" aria-label="${words}" style="width:32px;height:32px;background:${faults.greyColours ? '#cbd5e1' : paint}"></button>`;
     parts.push(`<header><button onclick="history.pushState({usr:{from:${faults.forgetsPage ? "'/'" : 'location.pathname'}}},'','/login')">Sign In</button></header>`);
@@ -50,7 +79,7 @@ export function standIn({ faults = {} } = {}) {
   const product = { id: uuid(20), name: 'Stand-in Kaftan', slug: 'stand-in-kaftan', price: 1000, brandId: BRAND, publicationStatus: 'PUBLISHED', brand: { id: BRAND, name: 'Stand-in', state: 'Lagos State', country: faults.wrongCountry ? 'American Samoa' : 'Nigeria', ...(faults.publicEmail ? { contactEmail: 'owner@fixture.invalid' } : {}) } };
   const design = { id: uuid(21), title: 'Stand-in Design', status: 'PUBLISHED', visibility: 'PUBLIC', ownerId: OWNER, brandId: OTHER };
   const customOrder = (view) => ({
-    id: uuid(30), orderNumber: 'CO-STANDIN1', queue: { lane: 'ACTIVE' }, status: view === 'admin' && faults.disagree ? 'COMPLETED' : 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
+    id: uuid(30), orderNumber: 'CO-STANDIN1', queue: { lane: 'ACTIVE', refundSummary: { amount: 107500 } }, status: view === 'admin' && faults.disagree ? 'COMPLETED' : 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
     contactMasked: view === 'brand' ? !faults.unmasked : undefined,
     contactInfo: view === 'brand' && !faults.unmasked ? { email: 's•••@fixture.invalid', phone: '•••• 0000' } : { email: 'shopper@fixture.invalid', phone: '+2348000000000' },
     timelineEvents: [{ action: 'OPENED', ...(faults.staffIds ? { actorId: uuid(12) } : {}) }],
@@ -100,6 +129,7 @@ export function standIn({ faults = {} } = {}) {
     if (path === '/auth/profile') return ok(accounts[role]);
     if (path.startsWith('/admin')) {
       if (role !== 'admin') return no(403);
+      if (path === '/admin/finance/overview') return ok({ totalRefunds: faults.twoRefunds ? 0 : 654000, settlementState: { refundedFunds: 654000 } });
       if (path === '/admin/custom-orders/risk-dashboard') return ok({ brandRisk: [{ brandId: BRAND, brandName: 'Stand-in', currentOpenDisputes: 2 }] });
       if (path === '/admin/custom-orders') return ok([customOrder('admin')]);
       if (path === `/admin/custom-orders/${uuid(30)}`) return ok(customOrder('admin'));
@@ -159,7 +189,7 @@ export function standIn({ faults = {} } = {}) {
     return `<!doctype html><meta charset="utf-8"><title>${title === 'ARU' ? title : `${title} | ARU`}</title><meta name="viewport" content="width=device-width"><body style="margin:8px">${parts.join('')}</body>`;
   }
 
-  const PRIVATE = /^\/(orders|messages|notifications|settings|bag|account|studio|admin|profile)(\/|$)/;
+  const PRIVATE = /^\/(orders|messages|notifications|settings|bag|account\/reviews|studio|admin|profile)(\/|$)/;
   const cors = { 'access-control-allow-origin': SITE_ORIGIN, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*' };
   /** One handler per role, because the stand-in has no real sign-in. */
   const transport = (pageRole) => async (route) => {

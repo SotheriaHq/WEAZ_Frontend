@@ -5,17 +5,17 @@ import { rowsOf } from '../checks.mjs';
 import { buyerOrders } from './shopper.mjs';
 import { brandIdOf } from './brand.mjs';
 
-const STORE = '/brand/the02liners?tab=Store';
-const SIZED_PIECE = '/p/sit-launch-qa-lagos-teal-aso-oke-tailored-set';
-const DESKTOP = { width: 1440, height: 900 };
+export const STORE = '/brand/the02liners?tab=Store';
+export const SIZED_PIECE = '/p/sit-launch-qa-lagos-teal-aso-oke-tailored-set';
+export const DESKTOP = { width: 1440, height: 900 };
 const REVIEW = new Set(['DISPUTED', 'DELIVERY_ISSUE_REPORTED']);
 const ACTIVE_CHIP = /🧵\s*Active\b/;
 const REVIEW_CHIP = /🧵\s*Issue under review/i;
 const SIZE = /^(\d?X{0,3}S|S|M|L|\d?X{1,3}L|\d{1,2}|one size)$/i;
 
-const seen = (locator) => locator.filter({ visible: true }).first();
-const appears = (locator, timeout = 10_000) => locator.waitFor({ state: 'visible', timeout }).then(() => true, () => false);
-const goes = (locator, timeout = 3000) => locator.waitFor({ state: 'hidden', timeout }).then(() => true, () => false);
+export const seen = (locator) => locator.filter({ visible: true }).first();
+export const appears = (locator, timeout = 10_000) => locator.waitFor({ state: 'visible', timeout }).then(() => true, () => false);
+export const goes = (locator, timeout = 3000) => locator.waitFor({ state: 'hidden', timeout }).then(() => true, () => false);
 const naira = (text) => { const digits = String(text ?? '').replace(/[^\d.]/g, ''); return digits ? Number(digits) : null; };
 
 /** "Q1 2025" and the like, when that quarter is already over. */
@@ -23,7 +23,13 @@ export function pastQuarters(text, now = new Date()) {
   return [...text.matchAll(/\bQ([1-4])\s+(20\d\d)\b/g)].filter(([, quarter, year]) => new Date(Date.UTC(Number(year), Number(quarter) * 3, 1)) <= now).map(([label]) => label);
 }
 
-const replay = (bug, role, title, run, { reach = 'full', id = `replay-${bug.toLowerCase()}` } = {}) => ({ id, role, title, run, bug, lines: { [bug]: reach } });
+/** The checklist line that each bug was found under, so a result names both. */
+export const BUG_LINES = {
+  'D2-01': 'SHOP-01', 'D2-03': 'SHOP-01', 'D2-04': 'SHOP-01', 'D2-06': 'UI-04', 'D2-09': 'UI-09', 'D2-13': 'SHOP-01', 'D2-14': 'SHOP-01', 'D2-15': 'SHOP-01', 'D2-19': 'UI-02', 'D2-21': 'UI-02', 'D2-22': 'UI-02', 'D2-25': 'UI-09',
+  'D2-39': 'UI-17', 'D2-36': 'UI-17', 'D2-42': 'AUTH-01', 'D2-43': 'AUTH-01', 'D2-46': 'UI-04', 'D2-48': 'PRIV-01', 'D2-50': 'UI-02',
+  'LC-03': 'SHOP-01', 'LC-04': 'ORDER-04', 'LC-06': 'OP-01', 'LC-09': 'ORDER-06', 'LC-11': 'AUTH-01', 'LC-12': 'AUTH-01', 'LC-13': 'ORDER-03', 'LC-14': 'FIN-04', 'LC-16': 'OP-01', 'LC-17': 'UI-09', 'LC-19': 'DISP-01',
+};
+export const replay = (bug, role, title, run, { reach = 'full', id = `replay-${bug.toLowerCase()}` } = {}) => ({ id, role, title, run, bug, closes: BUG_LINES[bug] ?? null, lines: { [bug]: reach } });
 
 async function openStoreFilters(ctx, view) {
   if (view.crashed || !await appears(seen(view.page.locator('aside')))) { ctx.blocked('The store page did not show its filters.'); return false; }
