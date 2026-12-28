@@ -184,6 +184,9 @@ export const customOrderBrandActivityLabel = (eventType: string, payload?: Recor
     const kind = typeof payload?.kind === 'string' ? payload.kind : '';
     return brandQueueActivityLabels[kind] ?? 'Queue updated';
   }
+  if (eventType === 'ADMIN_ESCALATED' && payload?.kind === 'EXCEPTION_REVIEW_REQUEST') {
+    return 'Exception review requested';
+  }
   if (eventType === 'PROGRESS_STAGE_CHANGED' && typeof payload?.stage === 'string' && payload.stage.trim()) {
     return humanizeCustomOrderToken(payload.stage);
   }
@@ -207,6 +210,8 @@ export const customOrderBrandActivityDetails = (
     if (timelineInternalKeys.has(key) || value === null || value === undefined) continue;
     if (typeof value === 'string' && (!value.trim() || timelineUuid.test(value.trim()))) continue;
     if (eventType === 'QUEUE_UPDATED' && (key === 'kind' || key === 'sequence')) continue;
+    if (eventType === 'EXTENSION_REQUESTED' && key === 'sequence') continue;
+    if (eventType === 'ADMIN_ESCALATED' && key === 'kind' && value === 'EXCEPTION_REVIEW_REQUEST') continue;
     if (eventType === 'PROGRESS_STAGE_CHANGED' && key === 'stage' && typeof value === 'string') continue;
     result[key] = plainCustomOrderValue(value);
   }
