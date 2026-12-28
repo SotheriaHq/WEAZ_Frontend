@@ -1,0 +1,287 @@
+// Browser sessions. One private Chrome profile per role, kept under .tmp (git-ignored).
+// A real profile matters: SIT swaps the sign-in cookie on every refresh and ends
+// the whole session if an old copy is reused, so a saved cookie file would sign
+// the person out. The profile always holds the newest one.
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { API_ORIGIN, SITE_ORIGIN, assertSitUrl, createPermits, decide, parseSitUrl } from './guard.mjs';
+import { unwrap } from './checks.mjs';
+
+export const ROLES = {
+  shopper: { home: '/profile', matches: (p) => p.type !== 'BRAND' && !/admin/i.test(p.role ?? '') },
+  brand: { home: '/studio', matches: (p) => p.type === 'BRAND' && !/admin/i.test(p.role ?? '') },
+  admin: { home: '/admin', matches: (p) => /admin/i.test(p.role ?? '') },
+};
+
+export class BlockedError extends Error {
+  constructor(message) { super(message); this.name = 'BlockedError'; }
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Spaces page opens and caps how many run at once, across every role. */
+export function createPacer({ atOnce = 4, gapMs = 600 } = {}) {
+  let running = 0; let last = 0; const waiting = [];
+  return async function paced(task) {
+    if (running >= atOnce) await new Promise((resolve) => waiting.push(resolve));
+    running += 1;
+    try {
+      const wait = Math.max(0, last + gapMs - Date.now());
+      last = Date.now() + wait;
+      if (wait) await sleep(wait);
+      return await task();
+    } finally { running -= 1; waiting.shift()?.(); }
+  };
+}
+
+async function loadPlaywright() {
+  for (const name of ['@playwright/test', 'playwright']) {
+    try { const module = await import(name); const chromium = module.chromium ?? module.default?.chromium; if (chromium) return chromium; } catch { /* try the next one */ }
+  }
+  throw new Error('Playwright is missing. Run "npm ci" in the project folder first.');
+}
+
+/** Installed Chrome first, then Edge (always on Windows), then a Playwright browser. */
+async function launch(start, options) {
+  const custom = process.env.ARU_TEST_CHROMIUM_PATH;
+  if (custom) return start({ ...options, executablePath: custom });
+  let failure;
+  for (const channel of ['chrome', 'msedge', undefined]) {
+    try { return await start({ ...options, channel }); } catch (error) {
+      failure = error;
+      if (/ProcessSingleton|already (running|in use)|profile/i.test(error.message)) throw new BlockedError('This sign-in is open in another window. Close the other run or sign-in window first.');
+    }
+  }
+  throw new Error(`No browser could be started. Install Google Chrome. (${String(failure?.message).split('\n')[0]})`);
+}
+
+export async function createSessions({ home, show = false, pace = createPacer(), transport = null }) {
+  const chromium = await loadPlaywright();
+  const profileDir = (role) => join(home, 'profiles', role);
+  const open = new Map();
+  const common = { headless: !show, viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', locale: 'en-NG', timezoneId: 'Africa/Lagos' };
+
+  async function protect(context, state) {
+    await context.route('**/*', async (route) => {
+      const request = route.request();
+      const facts = { url: request.url(), method: request.method(), resourceType: request.resourceType() };
+      const verdict = decide(facts, state.permits);
+      if (verdict.action === 'allow') return transport ? transport(state.role)(route) : route.continue();
+      if (verdict.action === 'stub') {
+        state.stubbed += 1;
+        return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': SITE_ORIGIN, 'access-control-allow-credentials': 'true' }, body: '{"statusCode":200,"message":"Success","data":{}}' });
+      }
+      if (verdict.reason !== 'host') {
+        const path = new URL(facts.url).pathname;
+        state.blocked.push({ method: facts.method, path, page: request.frame()?.url?.() ?? '' });
+      }
+      return route.abort('blockedbyclient');
+    });
+    await context.routeWebSocket((url) => !parseSitUrl(url.href), (socket) => socket.close());
+    if (transport) await context.routeWebSocket((url) => Boolean(parseSitUrl(url.href)), (socket) => socket.close());
+    context.on('request', (request) => {
+      if (!request.url().startsWith(`${API_ORIGIN}/`)) return;
+      const header = request.headers().authorization;
+      if (header) state.token = header.replace(/^Bearer\s+/i, '');
+    });
+    context.on('response', (response) => {
+      if (response.url().startsWith(`${API_ORIGIN}/`) && response.status() === 429) state.rateLimited += 1;
+    });
+  }
+
+  async function start(role) {
+    const state = { role, token: null, profile: null, permits: createPermits(), blocked: [], stubbed: 0, rateLimited: 0 };
+    let context; let browser = null;
+    if (role === 'guest') {
+      const { viewport, serviceWorkers, locale, timezoneId } = common;
+      browser = await launch((options) => chromium.launch(options), { headless: common.headless });
+      context = await browser.newContext({ viewport, serviceWorkers, locale, timezoneId });
+    } else {
+      if (!existsSync(profileDir(role))) throw new BlockedError(`Not signed in as ${role}. Run: node scripts/live-sit/run.mjs signin ${role}`);
+      context = await launch((options) => chromium.launchPersistentContext(profileDir(role), options), common);
+    }
+    await protect(context, state);
+    const session = { role, state, context, close: async () => { await context.close(); await browser?.close(); } };
+    Object.assign(session, tools(session, pace));
+    const anchor = context.pages()[0] ?? await context.newPage();
+    session.anchor = anchor;
+    try {
+      await anchor.goto(`${SITE_ORIGIN}${role === 'guest' ? '/legal' : ROLES[role].home}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    } catch (error) {
+      await session.close();
+      throw new BlockedError(`weaz.me did not open from this computer (${error.message.match(/net::\w+/)?.[0] ?? 'no answer'}).`);
+    }
+    if (role !== 'guest') {
+      for (let i = 0; i < 40 && !state.token; i += 1) await sleep(500);
+      const answer = state.token ? await session.get('/auth/profile') : null;
+      if (answer?.status !== 200) { await session.close(); throw new BlockedError(`The ${role} sign-in has ended. Run: node scripts/live-sit/run.mjs signin ${role}`); }
+      state.profile = unwrap(answer.body);
+      if (!ROLES[role].matches(state.profile)) { await session.close(); throw new BlockedError(`The saved ${role} sign-in belongs to another kind of account. Sign in again.`); }
+    }
+    return session;
+  }
+
+  return {
+    async get(role) {
+      if (!open.has(role)) open.set(role, start(role));
+      return open.get(role);
+    },
+    async closeAll() {
+      for (const pending of open.values()) await pending.then((session) => session.close()).catch(() => {});
+      open.clear();
+    },
+    signOut(role) { rmSync(profileDir(role), { recursive: true, force: true }); },
+    /** A visible window that a person signs in to. Nothing typed is read or kept. */
+    async signIn(role, { waitMs = 15 * 60_000, say = console.log } = {}) {
+      mkdirSync(profileDir(role), { recursive: true });
+      const context = await launch((options) => chromium.launchPersistentContext(profileDir(role), options), { ...common, headless: false, viewport: null });
+      let token = null;
+      context.on('request', (request) => {
+        const header = request.url().startsWith(`${API_ORIGIN}/`) && request.headers().authorization;
+        if (header) token = header;
+      });
+      try {
+        const page = context.pages()[0] ?? await context.newPage();
+        await page.goto(`${SITE_ORIGIN}/login`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+        say(`Sign in as the test ${role} in the window that opened. It closes by itself.`);
+        const until = Date.now() + waitMs;
+        while (Date.now() < until && context.pages().length) {
+          await sleep(1500);
+          const current = context.pages().find((item) => item.url().startsWith(SITE_ORIGIN));
+          if (!token || !current) continue;
+          const profile = await current.evaluate(async ([api, auth]) => {
+            const response = await fetch(`${api}/auth/profile`, { headers: { Authorization: auth }, credentials: 'include' });
+            return response.ok ? response.json() : null;
+          }, [API_ORIGIN, token]).catch(() => null);
+          if (!profile) continue;
+          const account = unwrap(profile);
+          if (ROLES[role].matches(account)) { await sleep(1500); return true; }
+          say(`That account is not a ${role}. Sign out in the window and use the ${role} test account.`);
+          token = null;
+        }
+        return false;
+      } finally { await context.close().catch(() => {}); }
+    },
+  };
+}
+
+const CRASH = /Something Went Wrong|Connection Lost|ARU has been updated|\bServer Error\b|Unexpected Application Error/i;
+
+function tools(session, pace) {
+  const { state } = session;
+
+  async function send(method, path, { body, anonymous = false, headers = {} } = {}) {
+    assertSitUrl(`${API_ORIGIN}${path}`);
+    return session.anchor.evaluate(async (call) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30_000);
+      try {
+        const response = await fetch(call.url, {
+          method: call.method, signal: controller.signal, redirect: 'error', cache: 'no-store',
+          credentials: call.anonymous ? 'omit' : 'include',
+          headers: { Accept: 'application/json', ...(call.body ? { 'Content-Type': 'application/json' } : {}), ...(call.token && !call.anonymous ? { Authorization: `Bearer ${call.token}` } : {}), ...call.headers },
+          body: call.body ? JSON.stringify(call.body) : undefined,
+        });
+        const text = await response.text();
+        let parsed = null; try { parsed = JSON.parse(text); } catch { parsed = text; }
+        return { status: response.status, body: parsed };
+      } catch (error) { return { status: 0, body: null, error: String(error?.name ?? error) }; } finally { clearTimeout(timer); }
+    }, { url: `${API_ORIGIN}${path}`, method, body, anonymous, headers, token: state.token });
+  }
+
+  async function get(path, options = {}) {
+    let answer = await send('GET', path, options);
+    if (answer.status === 401 && state.role !== 'guest' && !options.anonymous && !options.expectDenied) {
+      // Let the app renew its own session, then read once more. Only reads repeat.
+      state.token = null;
+      await session.anchor.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      for (let i = 0; i < 20 && !state.token; i += 1) await sleep(500);
+      answer = await send('GET', path, options);
+    }
+    if (answer.status === 429) throw new BlockedError('SIT asked for fewer requests (429). Run this flow again in a minute.');
+    if (answer.status === 0 || answer.status >= 502) throw new BlockedError(`SIT did not answer ${path.split('?')[0]} (${answer.status || answer.error}).`);
+    return answer;
+  }
+
+  /** Reads that must succeed for the flow to mean anything. */
+  async function read(path) {
+    const answer = await get(path);
+    if (answer.status !== 200) throw new BlockedError(`GET ${path.split('?')[0]} answered ${answer.status}.`);
+    return unwrap(answer.body);
+  }
+
+  async function settle(page, inflight) {
+    let calm = 0;
+    for (let i = 0; i < 60 && calm < 3; i += 1) {
+      await sleep(400);
+      const drawn = await page.evaluate(() => (document.body?.innerText ?? '').trim().length > 20).catch(() => false);
+      calm = drawn && inflight.count <= 0 ? calm + 1 : 0;
+    }
+    return calm >= 3;
+  }
+
+  /** Opens a page the way a person would, waits for it to settle, runs `use`. */
+  async function visit(path, use, { width = 1280, height = 900, init } = {}) {
+    assertSitUrl(`${SITE_ORIGIN}${path}`);
+    return pace(async () => {
+      const page = await session.context.newPage();
+      const inflight = { count: 0 };
+      const api = (request) => request.url().startsWith(`${API_ORIGIN}/`) && !request.url().includes('/socket.io');
+      page.on('request', (request) => { if (api(request)) inflight.count += 1; });
+      const done = (request) => { if (api(request)) inflight.count -= 1; };
+      page.on('requestfinished', done); page.on('requestfailed', done);
+      const failures = [];
+      page.on('response', (response) => { if (api(response) && response.status() >= 500) failures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
+      try {
+        await page.setViewportSize({ width, height });
+        if (init) await page.addInitScript(init);
+        await page.goto(`${SITE_ORIGIN}${path}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+        let settled = await settle(page, inflight);
+        let text = await page.evaluate(() => document.body.innerText);
+        if (/ARU has been updated|Connection Lost/i.test(text)) {
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          settled = await settle(page, inflight);
+          text = await page.evaluate(() => document.body.innerText);
+        }
+        if (/verify you are human|just a moment|checking your browser/i.test(text)) throw new BlockedError('The site showed a human check. Open weaz.me in this browser yourself.');
+        if (!parseSitUrl(page.url())) throw new BlockedError('The page left weaz.me.');
+        const view = {
+          page, settled, text, failures,
+          path: new URL(page.url()).pathname,
+          location: page.url().slice(SITE_ORIGIN.length),
+          title: await page.title(),
+          crashed: CRASH.test(text) ? text.match(CRASH)[0] : null,
+        };
+        if (state.rateLimited) { state.rateLimited = 0; throw new BlockedError('SIT asked for fewer requests (429). Run this flow again in a minute.'); }
+        return await use(view);
+      } finally { await page.close().catch(() => {}); }
+    });
+  }
+
+  return { get, read, send, visit };
+}
+
+/** Visible text, controls and pictures that end past the right edge. */
+export function pastRightEdge() {
+  const width = document.documentElement.clientWidth;
+  const scrolls = (element) => {
+    for (let node = element; node && node !== document.body; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (/(auto|scroll)/.test(style.overflowX) && node.scrollWidth > node.clientWidth) return true;
+      if (style.position === 'fixed' && node.getBoundingClientRect().left >= width) return true;
+      if (node.getAttribute('aria-hidden') === 'true' || style.visibility === 'hidden' || style.opacity === '0') return true;
+    }
+    return false;
+  };
+  const found = [];
+  if (document.documentElement.scrollWidth > width + 1) found.push(`page is ${document.documentElement.scrollWidth - width}px too wide`);
+  for (const element of document.querySelectorAll('button, a, img, input, h1, h2, h3, p, span, li')) {
+    const box = element.getBoundingClientRect();
+    if (box.width < 4 || box.height < 4 || box.right <= width + 1 || box.left >= width) continue;
+    if (/^(P|SPAN|LI)$/.test(element.tagName) && !element.textContent.trim()) continue;
+    if (scrolls(element)) continue;
+    found.push(`${element.tagName.toLowerCase()} ends ${Math.round(box.right - width)}px past the edge`);
+    if (found.length > 5) break;
+  }
+  return found;
+}
