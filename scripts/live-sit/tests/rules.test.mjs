@@ -8,6 +8,7 @@ import { NAME_PREFIX, UnknownOutcomeError, createLedger, outcomeOf } from '../le
 import { redact } from '../redact.mjs';
 import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
 import { pastQuarters } from '../flows/replays.mjs';
+import { createRenewals, tokenEnds } from '../session.mjs';
 import { FLOWS, lineResults, selectFlows } from '../run.mjs';
 
 const API = 'https://api.weaz.me';
@@ -119,6 +120,26 @@ test('writing flows stay out unless asked for, and share one lock', () => {
   assert.ok(writers.length && writers.every((flow) => flow.lock && flow.role === 'brand'));
   assert.equal(new Set(FLOWS.map((flow) => flow.id)).size, FLOWS.length);
   assert.deepEqual(selectFlows({ line: 'priv-05' }).map((flow) => flow.id), ['shopper-order-privacy', 'brand-order-staff-ids']);
+});
+
+test('one page renews the session and the others share the answer', async () => {
+  let time = 0; let sent = 0; const answers = [];
+  const renewals = createRenewals({ now: () => time, lastsMs: 1000 });
+  const ask = () => renewals.share(async () => { sent += 1; return answers.shift(); });
+  answers.push({ status: 200, body: '{}' });
+  const together = await Promise.all([ask(), ask(), ask()]);
+  assert.deepEqual([sent, together.filter((item) => item.first).length], [1, 1]);
+  time = 1001; answers.push(null, { status: 401, body: '{}' });
+  const lost = await Promise.all([ask(), ask()]); // The first page closed early, so the second asks.
+  assert.deepEqual([sent, lost[0].answer, lost[1].answer.status], [3, null, 401]);
+  time = 3000; answers.push({ status: 429, body: '{}' }, { status: 200, body: '{}' });
+  assert.equal((await ask()).answer.status, 429);
+  assert.equal((await ask()).answer.status, 200); // A refusal is never kept.
+  renewals.forget(); answers.push({ status: 200, body: '{}' });
+  assert.equal((await ask()).first, true);
+  const token = `h.${Buffer.from('{"exp":100}').toString('base64url')}.s`;
+  assert.equal(tokenEnds(JSON.stringify({ data: { accessToken: token } })), 100_000);
+  assert.equal(tokenEnds('not json'), null);
 });
 
 test('every bug replay can be run alone by its bug number', () => {

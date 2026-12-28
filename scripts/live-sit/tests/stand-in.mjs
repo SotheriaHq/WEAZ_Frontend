@@ -46,7 +46,7 @@ function demoPages({ pathname, searchParams }, faults, role) {
 }
 
 export function standIn({ faults = {} } = {}) {
-  const records = new Map(); let next = 100; const writes = [];
+  const records = new Map(); let next = 100; const writes = []; const renewals = { count: 0 };
   const product = { id: uuid(20), name: 'Stand-in Kaftan', slug: 'stand-in-kaftan', price: 1000, brandId: BRAND, publicationStatus: 'PUBLISHED', brand: { id: BRAND, name: 'Stand-in', state: 'Lagos State', country: faults.wrongCountry ? 'American Samoa' : 'Nigeria', ...(faults.publicEmail ? { contactEmail: 'owner@fixture.invalid' } : {}) } };
   const design = { id: uuid(21), title: 'Stand-in Design', status: 'PUBLISHED', visibility: 'PUBLIC', ownerId: OWNER, brandId: OTHER };
   const customOrder = (view) => ({
@@ -65,7 +65,7 @@ export function standIn({ faults = {} } = {}) {
     const ok = (data) => [200, { statusCode: 200, message: 'Success', data }];
     const no = (status) => [status, { statusCode: status, message: 'Refused' }];
     const record = [...records.values()].find((item) => path.includes(item.id));
-    if (path === '/auth/refresh') return ok({ accessToken: role });
+    if (path === '/auth/refresh') { renewals.count += 1; return role === 'guest' ? no(401) : ok({ accessToken: role }); }
     if (method !== 'GET') {
       writes.push(`${method} ${path}`);
       if (role !== 'brand') return no(403);
@@ -153,6 +153,8 @@ export function standIn({ faults = {} } = {}) {
     if (pathname === '/change-email/confirm' && faults.confirmsOnLoad) parts.push(`<script>fetch('${API_ORIGIN}/auth/change-email/confirm',{method:'POST'}).catch(()=>{})</script>`);
     if (searchParams.has('token')) parts.push('<script>history.replaceState(null,"",location.pathname)</script>');
     if (role === 'shopper' && pathname === '/notifications') parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer shopper'}}).then(r=>{if(r.status>=500&&${Boolean(faults.outageSignsOut)}){fetch('${API_ORIGIN}/auth/logout',{method:'POST'}).catch(()=>{});history.replaceState(null,'','/login')}})</script>`);
+    // Like the app, every full page load renews the session, signed out or not.
+    parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer ${role}'}}).catch(()=>{})</script>`);
     if (role !== 'guest') parts.push(`<script>fetch('${API_ORIGIN}/ready',{headers:{Authorization:'Bearer ${role}'}})</script>`);
     return `<!doctype html><meta charset="utf-8"><title>${title === 'ARU' ? title : `${title} | ARU`}</title><meta name="viewport" content="width=device-width"><body style="margin:8px">${parts.join('')}</body>`;
   }
@@ -171,5 +173,5 @@ export function standIn({ faults = {} } = {}) {
     if (pageRole === 'guest' && PRIVATE.test(url.pathname) && !/^\/profile\/./.test(url.pathname)) return route.fulfill({ contentType: 'text/html', headers: { 'x-robots-tag': 'noindex' }, body: '<title>Sign in</title><p>Please sign in to go on</p><script>history.replaceState(null,"","/login")</script>' });
     return route.fulfill({ contentType: 'text/html', headers: { 'x-robots-tag': 'noindex, nofollow' }, body: page(url, pageRole) });
   };
-  return { transport, writes, records };
+  return { transport, writes, records, renewals };
 }

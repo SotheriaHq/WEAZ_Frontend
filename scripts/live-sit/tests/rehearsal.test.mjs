@@ -30,6 +30,8 @@ test('a healthy site passes every flow and leaves nothing behind', { skip: !brow
   const { report, site, files } = await rehearse();
   const problems = report.flows.flatMap((flow) => [...(flow.state === 'DONE' ? [] : [`${flow.id}: ${flow.state} ${flow.reason}`]), ...flow.checks.filter((check) => !check.ok).map((check) => `${flow.id}: ${check.name} ${check.detail ?? ''}`)]);
   assert.deepEqual(problems, []);
+  // SIT allows ten session renewals a minute per network address, shared with every other open window.
+  assert.ok(site.renewals.count >= 4 && site.renewals.count <= 7, `${site.renewals.count} session renewals`);
   assert.equal(report.leftBehind.length, 0);
   assert.equal(site.records.size, 0);
   assert.ok(site.writes.every((write) => /^(POST|PATCH|DELETE) \/(products|designs|store-collections)/.test(write)), site.writes.join('\n'));

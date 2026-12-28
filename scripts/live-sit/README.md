@@ -67,6 +67,9 @@ node scripts/live-sit/run.mjs --writes
   outcome is taken from that.
 - Background writes that a page makes by itself, such as view counts and read
   receipts, are answered locally.
+- The site renews its session on every page load, and SIT allows ten renewals a
+  minute for one network address. The runner renews once per role and shares the
+  answer between its pages, so it does not use up what other windows need.
 - Sign-ins stay in `.tmp/live-sit/profiles`, which Git ignores. Passwords are
   typed by a person into the site and are never read. Results hold no email,
   phone number, token or full id.
