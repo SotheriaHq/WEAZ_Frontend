@@ -8,7 +8,7 @@ import { NAME_PREFIX, UnknownOutcomeError, createLedger, outcomeOf } from '../le
 import { redact } from '../redact.mjs';
 import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
 import { pastQuarters } from '../flows/replays.mjs';
-import { noticeTarget, paymentProblems, releaseProblem, releasedTotal } from '../flows/cycles.mjs';
+import { datesOutOfOrder, noticeTarget, paymentProblems, releaseProblem, queueProblems, releasedTotal } from '../flows/cycles.mjs';
 import { countBoxes, reportWindowOver, sizesInOrder } from '../flows/replays-third.mjs';
 import { takeTurn } from '../turn.mjs';
 import { codeNames, sizeGaps } from '../flows/replays-later.mjs';
@@ -269,6 +269,14 @@ test('money checks see a wrong total, a double payment, a missing reversal and a
   assert.match(stage('2026-12-10T10:00:00Z'), /still held/);
   assert.equal(stage('2026-12-10T10:00:00Z', null, 'FROZEN'), null);
   assert.match(stage('2026-12-10T10:00:00Z', '2026-12-10T09:00:00Z'), /before/);
+});
+
+test('order dates and queue places that cannot be right are named', () => {
+  assert.deepEqual(datesOutOfOrder({ createdAt: '2026-12-01', paidAt: '2026-12-01', deliveredAt: '2026-12-05' }), []);
+  assert.deepEqual(datesOutOfOrder({ createdAt: '2026-12-02', paidAt: '2026-12-03', deliveredAt: '2026-12-01', promisedProductionAt: '2026-12-09', promisedDeliveryAt: '2026-12-08' }), ['delivered before paid', 'delivery promised before production']);
+  const at = (position, waitingCount, status = 'IN_PRODUCTION') => ({ status, queue: { position, waitingCount } });
+  assert.deepEqual(queueProblems([at(1, 2), at(2, 2), at(null, 0, 'COMPLETED')]), []);
+  assert.equal(queueProblems([at(1, 2), at(1, 2), at(3, 2), at(2, 2, 'DISPUTED')]).length, 3);
 });
 
 test('a notice only leads to a page of the site, and never to one that asks the payment company', () => {

@@ -14,6 +14,7 @@ export const thirdApi = (path, role, faults) => {
   if (path === `/designs/${DESIGN}`) return { id: DESIGN, title: 'Navy Agbada', status: 'PUBLISHED' };
   if (role === 'shopper' && path === '/store/cart') return { items: [] };
   if (role === 'shopper' && path === '/custom-orders/checkout-bag') return { items: [] };
+  if (role === 'admin' && path === '/admin/finance/escrow-holds') return { items: [{ id: 'h', referenceId: '00000000-0000-4000-8000-000000000030', holdType: 'CUSTOM_ORDER', status: faults.notFrozen ? 'RELEASED' : 'FROZEN', canManualRelease: Boolean(faults.notFrozen) }] };
   if (path === '/v1/search') return { products: [{ id: 'x', name: 'Stand-in Kaftan' }], storeCollections: [{ id: 'c', title: 'Harmattan', ...(faults.bareCollection ? {} : { imageUrl: 'https://weaz.me/a.webp' }) }] };
   return null;
 };
@@ -38,6 +39,8 @@ export function thirdPages({ pathname, searchParams }, faults, role) {
   }
   const done = FINISHED.findIndex((order) => order.id === searchParams.get('orderId'));
   if (pathname === '/profile' && done >= 0) parts.push(`<p>${FINISHED[done].orderNumber} Completed</p>${done === 0 || faults.lateReport ? `<details><summary>Report issue</summary><label>What went wrong<textarea></textarea></label>${faults.noPhoto ? '' : '<input type="file">'}</details>` : ''}`);
+  if (pathname === '/payment-policy' && faults.typo) parts.push('<p>passed througe are deducted</p>');
+  if (pathname === '/admin/finance') parts.push(`<button onclick="holds.hidden=false">🔒 Escrow</button><table id="holds" hidden><tbody><tr><td>Frozen</td><td><button>View order</button></td></tr></tbody></table>`);
   if (pathname === '/custom-orders/new') parts.push(`<label><input type="checkbox" ${faults.ticked ? 'checked' : ''}>I confirm these measurement values are the exact snapshot I want</label>`);
   if (pathname === '/orders') parts.push(`<main><button onclick="std.hidden=true;cus.hidden=false">Custom orders tab</button><p>${faults.twoNumbers ? '#ORD-0000' : CODE}</p><div id="std"><p>Total orders</p><p>1</p><p>In progress</p><p>0</p><p>Completed</p><p>${faults.uncounted ? 0 : 1}</p></div><div id="cus" hidden><p>Custom orders</p><p>1</p><p>In progress</p><p>0</p><p>Action needed</p><p>${faults.uncounted ? 0 : 1}</p></div></main>`);
   if (pathname === `/orders/${ORDER}`) parts.push(`<p>Order ID ${CODE}</p>`);

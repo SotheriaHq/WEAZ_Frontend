@@ -277,6 +277,28 @@ export default [
       ctx.check('A shopper has to tick it', !await box.isChecked());
     }, DESKTOP);
   }),
+  replay('D2-164', 'guest', 'The payment policy has no broken words', async (ctx) => {
+    const { visit } = await ctx.session('guest');
+    await visit('/payment-policy', async (view) => {
+      if (view.crashed || view.text.length < 500) return ctx.blocked('The payment policy did not open.');
+      const broken = view.text.match(/\bthrouge\b|\bPaystacke\b|DEFAULT_[A-Z_]+/g) ?? [];
+      ctx.check('No broken word or code setting', broken.length === 0, [...new Set(broken)]);
+    }, DESKTOP);
+  }),
+  replay('PC-E10', 'admin', 'Escrow shows a disputed order as frozen, with no Release', async (ctx) => {
+    const { read, visit } = await ctx.session('admin');
+    const disputed = new Set(rowsOf(await read('/admin/custom-orders?limit=50&status=DISPUTED')).filter((order) => order.status === 'DISPUTED').map((order) => order.id));
+    const holds = rowsOf(await read('/admin/finance/escrow-holds?limit=50'));
+    const mine = holds.filter((hold) => disputed.has(hold.referenceId));
+    if (!mine.length) return ctx.blocked('No disputed custom order is in the escrow list.');
+    for (const hold of mine) ctx.check(`CO-${hold.referenceId.slice(0, 8).toUpperCase()} is frozen and cannot be released`, hold.status === 'FROZEN' && !hold.canManualRelease, `${hold.status}${hold.canManualRelease ? ', Release offered' : ''}`);
+    await visit('/admin/finance', async ({ page }) => {
+      await seen(page.getByRole('button', { name: /escrow$/i }).or(page.getByRole('tab', { name: /escrow$/i }))).click({ timeout: 6000 }).catch(() => {});
+      const rows = page.locator('table tbody tr').filter({ hasText: /disput|frozen/i });
+      if (!await appears(rows.first(), 8000)) return ctx.note('The Escrow table was not reached, so only the data was judged.');
+      ctx.check('No frozen row has a Release button', await rows.getByRole('button', { name: 'Release', exact: true }).count() === 0);
+    }, DESKTOP);
+  }),
 
   replay('PC-D13', 'brand', 'Leaving Orders closes the open order', async (ctx) => {
     const { visit } = await ctx.session('brand');
