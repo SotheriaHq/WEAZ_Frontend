@@ -34,6 +34,7 @@ export function formatDisplayDate(value: DateInput, options: DisplayOptions = {}
 export function formatDisplayDateTime(value: DateInput, options: DisplayOptions = {}): string {
   const date = toDate(value);
   if (!date) return options.fallback ?? '';
-  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', ...(options.timeZone ? { timeZone: options.timeZone } : {}) });
+  // Same clock as src/lib/dayTime.ts ("4:00 am"), so every page reads the time one way.
+  const time = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, ...(options.timeZone ? { timeZone: options.timeZone } : {}) }).format(date);
   return `${formatDisplayDate(date, options)}, ${time}`;
 }

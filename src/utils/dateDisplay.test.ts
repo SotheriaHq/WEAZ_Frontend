@@ -22,3 +22,9 @@ describe('dates in a set time zone', () => {
     expect(formatDisplayDateTime('2026-12-27T23:30:00Z', { timeZone: 'Africa/Lagos' })).toMatch(/^28 Dec 2026, /);
   });
 });
+
+describe('formatDisplayDateTime clock', () => {
+  it('uses the 12-hour clock the rest of the site uses', () => {
+    expect(formatDisplayDateTime('2026-12-28T15:05:00Z', { timeZone: 'Africa/Lagos' })).toBe('28 Dec 2026, 4:05 pm');
+  });
+});
