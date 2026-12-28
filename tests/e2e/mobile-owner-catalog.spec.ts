@@ -1055,8 +1055,8 @@ test('Studio compact disabled Bag It controls keep the same footer geometry',asy
   }
 });
 
-for(const width of [320, 760, 1280, 1440]){
-  test(`public Store mixed prices retain stacked Bag It and order availability at ${width}px`,async({page},info)=>{
+for(const width of [320, 760, 1280, 1363, 1440]){
+  test(`public Store mixed prices use a width-appropriate Bag It row at ${width}px`,async({page},info)=>{
     await page.setViewportSize({width,height:900});
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await installOwnerMocks(page,true,false,true,false,'light',false,false,false,'active');
@@ -1065,27 +1065,92 @@ for(const width of [320, 760, 1280, 1440]){
     const cards=page.locator('[data-card-branch="product"]');
     await expect(cards).toHaveCount(3,{timeout:30000});
     for(const card of await cards.all()){
-      const bag=card.getByRole('button',{name:'Bag It'});
+      const bag=card.getByRole('button',{name:'Bag It',exact:true});
       await expect(bag).toBeVisible();
       const result=await card.evaluate(el=>{
         const button=el.querySelector('button[aria-label="Bag It"]')!;
         const price=el.querySelector('.aru-price-current')!;
-        const former=el.querySelector('.aru-price-former');
-        const r=el.getBoundingClientRect(),b=button.getBoundingClientRect(),p=price.getBoundingClientRect();
         const metadata=el.querySelector('[data-public-product-metadata]')!;
-        const lastPriceBottom=Math.max(p.bottom,former?.getBoundingClientRect().bottom??p.bottom);
-        return {stacked:b.top>=lastPriceBottom-1,inside:p.left>=r.left-1&&p.right<=r.right+1&&b.left>=r.left-1&&b.right<=r.right+1,price:price.textContent,
-          width:r.width, height:r.height, gap:b.top-lastPriceBottom, metadataGap:b.top-metadata.getBoundingClientRect().bottom};
+        const footer=el.querySelector('[data-product-tile-footer]')!;
+        const priceArea=footer.querySelector('[data-product-tile-footer-price]')!;
+        const r=el.getBoundingClientRect(),b=button.getBoundingClientRect(),p=price.getBoundingClientRect(),f=footer.getBoundingClientRect(),a=priceArea.getBoundingClientRect();
+        const label=button.querySelector('[data-bag-it-label]')!,labelRange=document.createRange(); labelRange.selectNodeContents(label);
+        return {footerWidth:f.width,inline:b.left>=a.right-1,centerDelta:Math.abs((a.top+a.bottom)-(b.top+b.bottom))/2,
+          stacked:b.top>=a.bottom-1,inside:p.left>=r.left-1&&p.right<=r.right+1&&b.left>=r.left-1&&b.right<=r.right+1,
+          price:price.textContent,metadataGap:f.top-metadata.getBoundingClientRect().bottom,labelLines:new Set([...labelRange.getClientRects()].map(x=>Math.round(x.top))).size};
       });
-      expect(result.stacked&&result.inside).toBe(true);
-      expect(result.gap).toBeLessThanOrEqual(12);
+      expect(result.inside).toBe(true);
+      if(result.footerWidth>=200){expect(result.inline).toBe(true);expect(result.centerDelta).toBeLessThanOrEqual(3);}
+      else expect(result.stacked).toBe(true);
       expect(result.metadataGap).toBeLessThanOrEqual(9);
-      console.log('Public compact footer geometry',width,JSON.stringify(result));
-      if(result.price?.includes('987,654,321.25')) await expect(bag).toBeDisabled();
-      else await expect(bag).toBeEnabled();
+      expect(result.labelLines).toBeLessThanOrEqual(1);
+      if(result.price?.includes('987,654,321.25')){
+        await expect(bag).toBeDisabled();
+        await expect(card.locator('[data-orders-off-stamp]')).toBeVisible();
+      }else await expect(bag).toBeEnabled();
     }
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath('public-product-footer.png'),fullPage:true});
+  });
+}
+
+// Canonical public Store collection detail is built from the same ProductTile
+// cards, not the legacy inline viewer. Keep both regular amounts and the actual
+// Bag It controls visible at the measured width without exercising any action.
+for (const width of [390, 760, 1280, 1363, 1440]) {
+  test(`public collection product prices and Bag It use the compact footer at ${width}px`, async ({page}, info) => {
+    await page.setViewportSize({width,height:950});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await installOwnerMocks(page,true,false,true,true);
+    const writes:string[]=[];
+    page.on('request',req=>{
+      if(!['GET','HEAD','OPTIONS'].includes(req.method()) && /\/(?:bag|cart|orders|checkout|payments)(?:\/|$)/.test(new URL(req.url()).pathname))writes.push(new URL(req.url()).pathname);
+    });
+    await page.goto('/collections/collection-01');
+    await dismissConsent(page);
+    const main=page.locator('main');
+    await expect(main.getByRole('heading',{name:'Fixture Collection',exact:true})).toBeVisible({timeout:20000});
+    const cards=main.locator('[data-card-branch="product"]');
+    await expect(cards).toHaveCount(2,{timeout:20000});
+    const results=[];
+    for(const name of ['Owner Product','Fixture Dress']){
+      const card=cards.filter({hasText:name});
+      await expect(card.getByText(name,{exact:true})).toBeVisible();
+      const bag=card.getByRole('button',{name:'Bag It',exact:true});
+      await expect(bag).toBeVisible();
+      await expect(bag).toBeEnabled();
+      const geometry=await card.evaluate(el=>{
+        const p=el.querySelector('.aru-price-current')!,b=el.querySelector('button[aria-label="Bag It"]')!;
+        const footer=el.querySelector('[data-product-tile-footer]')!,area=footer.querySelector('[data-product-tile-footer-price]')!;
+        const card=el.getBoundingClientRect(),pr=p.getBoundingClientRect(),br=b.getBoundingClientRect(),fr=footer.getBoundingClientRect(),ar=area.getBoundingClientRect();
+        const range=document.createRange();range.selectNodeContents(p);
+        const label=b.querySelector('[data-bag-it-label]')!,labelRange=document.createRange();labelRange.selectNodeContents(label);
+        return {width:card.width,footerWidth:fr.width,price:p.textContent,centerDelta:Math.abs((pr.top+pr.bottom)-(br.top+br.bottom))/2,
+          gap:br.left-pr.right,priceLines:new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size,
+          bagLabelLines:new Set([...labelRange.getClientRects()].map(r=>Math.round(r.top))).size,
+          inline:br.left>=ar.right-1,stacked:br.top>=ar.bottom-1,
+          inside:pr.left>=card.left-1&&pr.right<=card.right+1&&br.left>=card.left-1&&br.right<=card.right+1};
+      });
+      results.push(geometry);
+    }
+    await info.attach('public-collection-price-row-geometry',{body:JSON.stringify(results,null,2),contentType:'application/json'});
+    await page.screenshot({path:info.outputPath('public-collection-price-rows.png'),fullPage:true});
+    expect(results[0].price).toContain('95,000');
+    expect(results[1].price).toContain('65,000');
+    expect(Math.abs(results[0].width-results[1].width)).toBeLessThanOrEqual(1);
+    for(const geometry of results){
+      if(geometry.footerWidth>=200){
+        expect.soft(geometry.inline).toBe(true);
+        expect.soft(geometry.centerDelta,'price and Bag It must sit on one row').toBeLessThanOrEqual(3);
+        expect.soft(geometry.gap,'price must not overlap Bag It').toBeGreaterThanOrEqual(-1);
+      }else expect.soft(geometry.stacked).toBe(true);
+      expect.soft(geometry.priceLines,'ordinary price must remain on one line').toBe(1);
+      expect.soft(geometry.bagLabelLines).toBeLessThanOrEqual(1);
+      expect.soft(geometry.inside).toBe(true);
+    }
+    if(results.every(x=>x.footerWidth>=200))expect.soft(Math.abs(results[0].gap-results[1].gap)).toBeLessThanOrEqual(8);
+    expect(writes).toEqual([]);
+    await noHorizontalOverflow(page);
   });
 }
 
