@@ -126,6 +126,8 @@ test('already-read bag catalogue entity opens Store and Back restores its exact 
   ];
   const mock = await installMocks(page, true, notificationItems);
   mock.runwayChunk.release(); mock.runwayFeed.release();
+  page.on('pageerror', (error) => console.log('STORE-TAB-DIAG pageerror', error.message));
+  page.on('console', (message) => { if (message.type() === 'error') console.log('STORE-TAB-DIAG console', message.text().slice(0, 300)); });
   await page.goto('/notifications');
   const consent = page.getByRole('button', { name: 'Reject optional' });
   if (await consent.isVisible()) await consent.click();
@@ -137,9 +139,13 @@ test('already-read bag catalogue entity opens Store and Back restores its exact 
   await catalogue.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`/profile/${visitor.id}?tab=Store`);
-  // The visitor profile is a lazy route that waits on two profile requests,
-  // so its tabs can take longer than the default 5s on a busy CI runner.
-  await expect(page.getByRole('tab', { name: /^Store/ })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
+  try {
+    await expect(page.getByRole('tab', { name: /^Store/ })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
+  } catch (error) {
+    console.log('STORE-TAB-DIAG url', page.url());
+    console.log('STORE-TAB-DIAG aria', (await page.locator('body').ariaSnapshot()).slice(0, 6000));
+    throw error;
+  }
   await page.goBack();
   await expect(page).toHaveURL('/notifications');
   await expect(catalogue).toBeFocused({ timeout: 10000 });
