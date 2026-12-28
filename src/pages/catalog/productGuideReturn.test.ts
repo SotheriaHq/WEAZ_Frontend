@@ -32,6 +32,18 @@ describe('product size guide return', () => {
     const changed = { ...fixture(2), variants: [{ id: 'different-sku', size: 'M', color: 'Indigo', stock: 4 }] };
     expect(validateProductGuideReturn(changed, selection)).toEqual({ size: '', color: '', needsReview: true });
   });
+  it('keeps a chosen colour when no size was chosen yet, and asks for nothing to be chosen again', () => {
+    // The page names the first piece in the chosen colour even before a size is chosen.
+    const noSize = { ...selection, size: '', variantId: 'sku-xs' };
+    expect(validateProductGuideReturn(fixture(2), noSize)).toEqual({ size: '', color: 'Indigo', needsReview: false });
+    expect(validateProductGuideReturn(fixture(2), { size: '', color: '' })).toEqual({ size: '', color: '', needsReview: false });
+  });
+  it('still says so when the chosen colour itself is gone or sold out', () => {
+    const noSize = { size: '', color: 'Indigo' };
+    const withOnly = (color: string, stock: number) => ({ ...fixture(2), variants: [{ id: 'sku', size: 'M', color, stock }] }) as ProductDto;
+    expect(validateProductGuideReturn(withOnly('Clay', 4), noSize)).toEqual({ size: '', color: '', needsReview: true });
+    expect(validateProductGuideReturn(withOnly('Indigo', 0), noSize)).toEqual({ size: '', color: 'Indigo', needsReview: true });
+  });
   it('uses stable media IDs, never ephemeral array positions or media URLs', () => {
     expect(stableProductMediaId({ id: 'image-2', fileUploadId: 'file-2' })).toBe('file-2');
     expect(stableProductMediaId({ id: 'image-2' })).toBe('image-2');
