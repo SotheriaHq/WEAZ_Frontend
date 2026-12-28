@@ -61,6 +61,15 @@ describe('Store product card media entry', () => {
     expect(screen.getByRole('button', { name: 'Bag It' })).toHaveClass('wiez-bag-heartbeat', 'bg-purple-600');
   });
 
+  it('offers a custom order only while the brand takes orders', () => {
+    const open = { ...product('custom', first), customAvailable: true };
+    const closed = { ...open, brand: { ...open.brand, acceptsOrders: false } };
+    const view = render(<StoreProductCard product={open} />);
+    expect(screen.getByRole('img', { name: 'Custom Order' })).toBeInTheDocument();
+    view.rerender(<StoreProductCard product={closed} />);
+    expect(screen.queryByRole('img', { name: 'Custom Order' })).not.toBeInTheDocument();
+  });
+
   it('keeps ordinary unavailable or self-product actions neutral instead of applying Orders Off styling', () => {
     const onClick = vi.fn();
     render(<BagItButton disabled onClick={onClick} />);
