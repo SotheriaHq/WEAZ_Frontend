@@ -1600,12 +1600,11 @@ export const EndUserProfile: React.FC = () => {
                   key={key}
                   type="button"
                   onClick={() => setActiveTab(key)}
-                  className={`relative flex min-w-0 flex-shrink-0 items-center gap-2 px-4 py-3.5 text-sm transition-colors sm:px-6 ${key === 'Patches' ? 'font-bold' : 'font-semibold'} ${
+                  className={`relative flex min-w-0 flex-shrink-0 items-center gap-2 px-4 py-3.5 text-sm transition-colors sm:px-6 ${
+                    // Only the open tab looks chosen; Patches gets no special weight.
                     active
-                      ? 'aru-selected text-theme'
-                      : key === 'Patches'
-                        ? 'text-theme'
-                        : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                      ? 'aru-selected font-bold text-theme'
+                      : 'font-semibold text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
                   }`}
                 >
                   <span className="text-base leading-none">{TAB_ICONS[key]}</span>

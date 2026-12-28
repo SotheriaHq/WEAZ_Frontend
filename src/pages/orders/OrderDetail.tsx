@@ -247,7 +247,7 @@ const OrderDetail: React.FC = () => {
                 </p>
               </div>
 
-              <div className="text-right">
+              <div className="flex flex-col items-end text-right">
                 <p className="text-sm text-gray-500">Total</p>
                 <p className="money text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
                   {formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}

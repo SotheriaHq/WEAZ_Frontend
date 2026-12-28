@@ -325,7 +325,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                       type="button"
                       onClick={() => void handleShare()}
                       disabled={saving || !shareTarget.trim()}
-                      className="rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-sm font-semibold px-4.5 py-2 disabled:opacity-60 inline-flex items-center justify-center gap-2 transition"
+                      className="btn-frost-primary shrink-0 whitespace-nowrap px-5 py-2 text-sm font-semibold disabled:opacity-60 inline-flex items-center justify-center gap-2"
                     >
                       {saving ? <MuseLoader size={16} /> : null}
                       Share fittings
