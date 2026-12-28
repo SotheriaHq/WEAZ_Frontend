@@ -652,7 +652,7 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     if (await loadMore.isVisible().catch(() => false)) await loadMore.click();
     const heading = catalog.getByRole('heading', { name: 'Indigo Trench Coat', exact: true });
     await expect(heading).toBeVisible();
-    const cell = catalog.locator('[data-market-cell]').filter({ has: heading });
+    const cell = catalog.locator('[data-market-cell]').filter({ has: page.getByRole('heading', { name: 'Indigo Trench Coat', exact: true }) });
     const opener = cell.locator('a[data-market-card]');
     await expect(opener).toHaveCount(1);
     await opener.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
