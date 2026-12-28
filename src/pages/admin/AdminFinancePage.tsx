@@ -1131,8 +1131,11 @@ const AdminFinancePage: React.FC = () => {
                     <MetricCard label="Final release pending" value={amountOf(overview.settlementState.finalReleasePendingFunds, overview.settlementState.currency || overview.currency)} note="Waiting for trigger or delay" />
                     <MetricCard label="Final release eligible" value={amountOf(overview.settlementState.finalReleaseEligibleFunds, overview.settlementState.currency || overview.currency)} note="Ready for payout eligibility" />
                     <MetricCard label="Frozen funds" value={amountOf(overview.settlementState.frozenFunds, overview.settlementState.currency || overview.currency)} note={Number(overview.settlementState.disputeFrozenFunds ?? 0) > 0 ? `Includes ${amountOf(overview.settlementState.disputeFrozenFunds, overview.settlementState.currency || overview.currency)} held while disputes are open` : 'Temporarily blocked funds'} />
-                    <MetricCard label="Refunded funds" value={amountOf(overview.settlementState.refundedFunds, overview.settlementState.currency || overview.currency)} note="Refunded or reversed settlement value" />
-                    <MetricCard label="Brand wallet available" value={amountOf(overview.settlementState.availableBrandWalletFunds, overview.settlementState.currency || overview.currency)} note="Available brand wallet funds" />
+                    <MetricCard label="Refunded funds" value={amountOf(overview.settlementState.refundedFunds, overview.settlementState.currency || overview.currency)} note="Money returned out" />
+                    <MetricCard label="Brand wallet available" value={amountOf(overview.settlementState.availableBrandWalletFunds, overview.settlementState.currency || overview.currency)} note="After open-dispute holds" />
+                    {typeof overview.settlementState.brandWalletBeforeDisputeHoldsFunds === 'number' && (
+                      <MetricCard label="Brand wallet before dispute holds" value={amountOf(overview.settlementState.brandWalletBeforeDisputeHoldsFunds, overview.settlementState.currency || overview.currency)} note="Before money held for open disputes" />
+                    )}
                     <MetricCard label="Payout pending" value={amountOf(overview.settlementState.payoutPendingFunds, overview.settlementState.currency || overview.currency)} note="Queued or in-process payouts" />
                     <MetricCard label="Paid out" value={amountOf(overview.settlementState.paidOutFunds, overview.settlementState.currency || overview.currency)} note="Already paid to brands" />
                   </div>

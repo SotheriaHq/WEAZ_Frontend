@@ -153,13 +153,15 @@ describe('recovering', () => {
       configurable: true,
       value: { href: 'https://weaz.me/runway', replace, reload: vi.fn() },
     });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
   });
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
   it('reloads onto a cache-busted URL', async () => {
     const { recoverFromStaleBundle } = await load();
 
     expect(recoverFromStaleBundle('test-key')).toBe(true);
-    expect(replace).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(replace.mock.calls[0][0]).toMatch(/[?&]_r=\d+/);
   });
 
@@ -168,7 +170,7 @@ describe('recovering', () => {
 
     expect(recoverFromStaleBundle('test-key')).toBe(true);
     expect(recoverFromStaleBundle('test-key')).toBe(false);
-    expect(replace).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
   });
 
   it('lets a boundary recover again after a later release in the same tab', async () => {
@@ -180,8 +182,35 @@ describe('recovering', () => {
       expect(recoverFromStaleBundle('test-key')).toBe(false);
       dateNow.mockReturnValue(1_000_000 + STALE_BOUNDARY_RECOVERY_COOLDOWN + 1);
       expect(recoverFromStaleBundle('test-key')).toBe(true);
-      expect(replace).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(2));
     } finally { dateNow.mockRestore(); }
+  });
+
+  it('waits while the host answers not found during a release, then reloads', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 404 })
+      .mockResolvedValueOnce({ ok: false, status: 404 })
+      .mockResolvedValueOnce({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchMock);
+    const { replaceWhenServing } = await load();
+    replaceWhenServing('https://weaz.me/runway?_r=1');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(replace).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(replace).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(replace).toHaveBeenCalledWith('https://weaz.me/runway?_r=1');
+  });
+
+  it('goes anyway after about 20 seconds so recovery never stalls', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline host')));
+    const { replaceWhenServing } = await load();
+    replaceWhenServing('https://weaz.me/runway?_r=2');
+    await vi.advanceTimersByTimeAsync(7 * 2_500 + 10);
+    expect(replace).toHaveBeenCalledTimes(1);
   });
 
   it('treats a marker left by an older build as an old attempt', async () => {
@@ -197,7 +226,7 @@ describe('recovering', () => {
       expect(requestStaleChunkReload()).toBe(true);
       expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.router)).toBe(false);
       expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.root)).toBe(false);
-      expect(replace).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
       dateNow.mockReturnValue(111_000);
       expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.router)).toBe(true);
       expect(recoverFromStaleBundle(STALE_BUNDLE_SESSION_KEYS.root)).toBe(false);

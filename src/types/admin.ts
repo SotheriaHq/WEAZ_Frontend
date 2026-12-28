@@ -1359,6 +1359,8 @@ export interface AdminFinanceSettlementState {
   disputeFrozenFunds?: number;
   refundedFunds: number;
   availableBrandWalletFunds: number;
+  /** Brand wallet funds before open-dispute holds are taken off. */
+  brandWalletBeforeDisputeHoldsFunds?: number;
   payoutPendingFunds: number;
   paidOutFunds: number;
 }
