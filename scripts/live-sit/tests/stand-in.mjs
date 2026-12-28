@@ -25,10 +25,12 @@ function demoPages({ pathname, searchParams }, faults, role) {
   if (/live-check-no-such/.test(pathname)) parts.push(`<p>Product not found.</p>${faults.deadEnd ? '' : '<a href="/market">Go to Market</a>'}`);
   if (pathname === '/trending' && faults.oldDate) parts.push('<p>Expected: Q1 2025</p>');
   if (pathname === '/size-charts') parts.push(`<h2>Bespoke Size Charts</h2>${faults.certified ? '<p>ISO Certified Tailoring</p>' : ''}`);
+  if (pathname === '/profile' && searchParams.get('orderId') && (searchParams.get('tab') === 'orders' || !faults.tabNeeded)) parts.push('<h3>You have confirmed receipt</h3>');
   if (pathname === '/help/verified-badge' && role === 'brand') parts.push(`<main><a href="/studio/store">Back to studio store</a> <a href="${faults.sameButtons ? '/studio/store' : '/studio/verification'}">Verification</a></main>`);
   if (pathname === '/brand/the02liners') {
     const name = faults.namelessPrice ? '' : 'aria-label="Price"';
     const colour = (words, paint) => `<button onclick="${faults.greyColours ? '' : "this.setAttribute('aria-pressed','true')"}" aria-label="${words}" style="width:32px;height:32px;background:${faults.greyColours ? '#cbd5e1' : paint}"></button>`;
+    parts.push(`<header><button onclick="history.pushState({usr:{from:${faults.forgetsPage ? "'/'" : 'location.pathname'}}},'','/login')">Sign In</button></header>`);
     parts.push(`<main><div id="list"><div data-testid="catalog-store-typeahead"><input id="q" oninput="hits.hidden=!q.value"><div id="hits" data-testid="catalog-store-suggestions" hidden><div role="option" onclick="show('product')">Lagos piece</div></div></div>
       <button id="sort" onclick="menu.hidden=false">Newest</button><div id="menu" hidden><button role="menuitem" onclick="sort.textContent='Price: Low to High';${faults.menuStays ? '' : 'menu.hidden=true'}">Price: Low to High</button></div>
       <aside><div><h5>Color</h5><div>${colour('Indigo', '#312e81')}${colour('Teal', '#0f766e')}</div></div><input type="number" ${name}><input type="number" ${name}></aside>

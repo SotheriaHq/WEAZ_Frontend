@@ -235,6 +235,31 @@ export default [
     }, DESKTOP);
   }),
 
+  replay('LC-12', 'guest', 'Sign In remembers the page it was pressed on', async (ctx) => {
+    const { visit } = await ctx.session('guest');
+    const from = STORE.split('?')[0];
+    await visit(from, async ({ page }) => {
+      const signIn = seen(page.getByRole('button', { name: 'Sign In', exact: true }).or(page.getByRole('link', { name: 'Sign In', exact: true })));
+      if (!await appears(signIn)) return ctx.blocked('The page showed no Sign In button.');
+      await signIn.click();
+      await page.waitForURL(/\/login/, { timeout: 10_000 }).catch(() => {});
+      const kept = await page.evaluate(() => decodeURIComponent(location.href) + JSON.stringify(history.state));
+      ctx.check('The sign-in page knows where to go back to', kept.includes('/login') && kept.includes(from), 'no return page is kept');
+    }, DESKTOP);
+  }, { reach: 'part' }),
+
+  replay('LC-13', 'shopper', 'An order link opened fresh shows the order', async (ctx) => {
+    const { visit } = await ctx.session('shopper');
+    const order = (await buyerOrders(ctx)).find((item) => item.kind === 'standard')?.order;
+    if (!order) return ctx.blocked('This shopper has no standard order.');
+    const headings = (path) => visit(path, ({ page }) => page.locator('h1, h2, h3, h4').filter({ visible: true }).evaluateAll((items) => items.map((item) => item.innerText.trim()).filter(Boolean)), DESKTOP);
+    const profile = await headings('/profile');
+    const own = (await headings(`/profile?tab=orders&kind=standard&orderId=${order.id}`)).filter((text) => !profile.includes(text));
+    if (!own.length) return ctx.blocked('The order page has no heading of its own to look for.');
+    const fresh = await headings(`/profile?kind=standard&orderId=${order.id}`);
+    ctx.check('The link without its tab still opens the order', own.some((text) => fresh.includes(text)), 'it opened the profile instead');
+  }),
+
   replay('LC-10', 'brand', 'The verified badge page has no two buttons for one place', async (ctx) => {
     const { visit } = await ctx.session('brand');
     await visit('/help/verified-badge', async ({ page, crashed }) => {
