@@ -81,6 +81,12 @@ const PRIVATE_PAGE_TITLES: Record<string, string> = {
   '/studio': `Studio | ${PRODUCT_NAME}`,
   '/admin': `Admin | ${PRODUCT_NAME}`,
   '/dashboard': `Dashboard | ${PRODUCT_NAME}`,
+  '/search': `Search | ${PRODUCT_NAME}`,
+  '/login': `Sign In | ${PRODUCT_NAME}`,
+  '/signup': `Sign Up | ${PRODUCT_NAME}`,
+  '/forgot-password': `Forgot Password | ${PRODUCT_NAME}`,
+  '/reset-password': `Reset Password | ${PRODUCT_NAME}`,
+  '/trending': `Trending | ${PRODUCT_NAME}`,
 };
 
 const privatePageTitle = (pathname: string, search: string): string | undefined => {

@@ -1155,7 +1155,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
   return (
     <div className="min-w-0 space-y-4 sm:space-y-6">
       {ConfirmDialog}
-      <QueueFacts queue={order.queue} />
+      <QueueFacts queue={order.queue} orderStatus={order.status} />
       <QueueOrderActions orderId={order.id} queue={order.queue} audience="buyer" onChanged={async () => { setOrder(await customOrdersBuyerApi.getById(orderId)); }} />
       {/*
         One row on a phone, not three.
@@ -2074,7 +2074,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                         <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
                           {formatCustomOrderCode(order.id)}
                         </span>
-                        {order.queue ? <QueueFacts queue={order.queue} /> : null}
+                        {order.queue ? <QueueFacts queue={order.queue} orderStatus={order.status} /> : null}
                         {buyerLifecyclePresentation(order.status) ? (
                           <CustomOrderBadge value={order.status} />
                         ) : (

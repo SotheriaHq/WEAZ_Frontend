@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
+import { CheckCircle2, ArrowRight } from 'lucide-react';
 import { customOrdersBuyerApi, type CustomOrderChartFamily } from '@/api/CustomOrderApi';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import {
@@ -159,10 +159,6 @@ const SizeChartsPage: React.FC = () => {
         <header id="size-chart-preferences" className="scroll-mt-24 relative overflow-hidden rounded-[2.5rem] border border-black/10 bg-gradient-to-br from-white via-purple-50/20 to-pink-50/30 p-6 sm:p-8 dark:border-white/10 dark:from-[#151020] dark:via-[#110d18] dark:to-[#1a1228] shadow-sm">
           <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-3xl space-y-2">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-brand-subtle,rgba(147,51,234,0.1))] px-3 py-1 text-xs font-semibold text-[var(--wiez-action-brand,#9333ea)] dark:text-[var(--wiez-brand-mark-on-dark,#af87f4)]">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>ISO 8559-1:2017 Certified Tailoring Standards</span>
-              </div>
               <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
                 Bespoke Size Charts &amp; Measurement Guide
               </h1>
