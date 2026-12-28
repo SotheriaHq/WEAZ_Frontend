@@ -258,7 +258,10 @@ function CatalogShopTabSession({
     queryFn: async ({ signal }) => {
       try {
         const response = await apiClient.get<ProductCategory[]>('/products/categories', { signal });
-        return unwrapApiResponse(response.data) || [];
+        // A response that is not a list (an error body, an empty object) must
+        // not take the whole Store down when the tabs are built from it.
+        const list = unwrapApiResponse(response.data);
+        return Array.isArray(list) ? list : [];
       } catch (err) {
         console.error('Failed to fetch categories', err);
         return [];
