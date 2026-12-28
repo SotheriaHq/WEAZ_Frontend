@@ -12,6 +12,9 @@ const accounts = {
   admin: { id: uuid(12), type: 'REGULAR', role: 'SuperAdmin', email: 'admin@fixture.invalid' },
 };
 
+/** A sign-in that names its account and session, as the real one does. */
+export const bearer = (role) => (accounts[role] ? `x.${Buffer.from(JSON.stringify({ sub: accounts[role].id, sid: uuid(900), authVersion: 1, role: accounts[role].role })).toString('base64url')}.${role}` : role);
+
 /** The places where live demos found bugs, in their repaired state unless a fault is planted. */
 function demoPages({ pathname, searchParams }, faults, role) {
   const parts = [];
@@ -105,7 +108,8 @@ export function standIn({ faults = {} } = {}) {
     id: uuid(30), orderNumber: 'CO-STANDIN1', buyerPriceSummary: { grandTotal: 139000 }, createdAt: '2026-12-01T00:00:00Z', completedAt: faults.datesMixed ? '2026-11-01T00:00:00Z' : undefined, queue: { lane: 'ACTIVE', ...(faults.keepsPlace ? { position: 1, waitingCount: 1 } : {}), refundSummary: { amount: view === 'brand' && faults.refundDiffers ? 1 : 107500, status: 'PROCESSING' } }, status: view === 'admin' && faults.disagree ? 'COMPLETED' : 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
     contactMasked: view === 'brand' ? !faults.unmasked : undefined,
     contactInfo: view === 'brand' && !faults.unmasked ? { email: 's•••@fixture.invalid', phone: '•••• 0000' } : { email: 'shopper@fixture.invalid', phone: '+2348000000000' },
-    timelineEvents: [{ action: 'OPENED', ...(faults.staffIds ? { actorId: uuid(12) } : {}) }],
+    timelineEvents: [{ action: 'OPENED', actorType: 'ADMIN', ...(faults.staffIds ? { actorId: uuid(12) } : {}) }],
+    progressEvents: [{ stage: 'CUTTING', ...(faults.staffIds ? { changedById: uuid(13) } : {}) }],
     disputes: [{ id: uuid(31), openedAt: '2026-12-10T00:00:00Z', status: 'AWAITING_PARTY_CONSENT', proposal: { resolution: 'EXTEND' } }],
     ...(view === 'admin' ? { disputeFunds: { frozenForDispute: 5000, activeRelease: null } } : {}),
   });
@@ -113,13 +117,13 @@ export function standIn({ faults = {} } = {}) {
   const payment = { reference: 'REF-1', state: 'ORDER_READY', amount: 97500, processingFee: 1586.3, totalCharged: faults.wrongTotal ? 99000 : 99086.3, orderCount: 1 };
   const standardOrder = (view, id = uuid(40)) => ({ id, buyerId: id === uuid(40) ? uuid(10) : uuid(11), paymentStatus: 'PAID', totalAmount: 97500, financeBreakdown: money, buyerReceipt: { grossAmount: faults.wrongReceipt ? 95000 : 97500 }, status: 'DELIVERED', deliveredAt: '2026-12-01T00:00:00Z', contactMasked: view === 'brand' ? false : undefined, contactInfo: { email: 'shopper@fixture.invalid', phone: '+2348000000000' }, brand: { name: 'Stand-in' } });
 
-  const roleOf = (request) => { const token = (request.headers().authorization ?? '').replace('Bearer ', ''); return accounts[token] ? token : 'guest'; };
+  const roleOf = (request) => { const token = (request.headers().authorization ?? '').split(/[ .]/).pop(); return accounts[token] ? token : 'guest'; };
 
   function api(method, path, role, body, query) {
     const ok = (data) => [200, { statusCode: 200, message: 'Success', data }];
     const no = (status) => [status, { statusCode: status, message: 'Refused' }];
     const record = [...records.values()].find((item) => path.includes(item.id));
-    if (path === '/auth/refresh') { renewals.count += 1; return role === 'guest' ? no(401) : ok({ accessToken: role }); }
+    if (path === '/auth/refresh') { renewals.count += 1; return role === 'guest' ? no(401) : ok({ accessToken: bearer(role) }); }
     if (method !== 'GET') {
       writes.push(`${method} ${path}`);
       if (role !== 'brand') return no(403);
@@ -156,6 +160,8 @@ export function standIn({ faults = {} } = {}) {
     if (path === `/brands/${OTHER}/products`) return ok({ items: [] });
     if (path === `/products/${product.id}`) return ok(product);
     if (path === `/designs/${design.id}`) return ok(design);
+    if (path === `/brands/${OWNER}` && role === 'guest') return ok({ id: OWNER, brandFullName: 'Stand-in', verificationStatus: 'PENDING', isStoreOpen: true, storeAvailability: faults.calledOpen ? 'OPEN' : 'LIMITED' });
+    if (path === `/brands/${BRAND}/subscription` && role === 'brand') return ok({ invoices: [{ status: 'PAID', amountNgn: 5000 }, { status: faults.leftWaiting ? 'PENDING' : 'FAILED', amountNgn: 5000, createdAt: '2026-12-28T02:10:00Z' }] });
     if (path === `/collections/user/${OWNER}`) return ok({ items: [design] });
     const third = thirdApi(path, role, faults);
     if (third) return ok(path === '/v1/search' ? { ...third, products: [product] } : third);
@@ -212,6 +218,9 @@ export function standIn({ faults = {} } = {}) {
     }
     parts.push(...demoPages(url, faults, role), ...cyclePages(url, faults, role), ...thirdPages(url, faults, role));
     if (pathname.startsWith('/orders/')) parts.push(faults.reviewClash ? '<p>Reviews are temporarily unavailable.</p><button>Write a review</button>' : '<button>Write a review</button>');
+    if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<p id="late"></p><script>fetch('${API_ORIGIN}/brands/${BRAND}/custom-orders/'+location.pathname.split('/').pop(),{headers:{Authorization:'Bearer ${bearer(role)}'}}).then(r=>r.json()).then(({data:o})=>{const due=new Date(o.promisedProductionAt);if(${Boolean(faults.alwaysLate)}||(!${Boolean(faults.neverLate)}&&o.status==='IN_PRODUCTION'&&due<new Date()))late.textContent='Overdue since '+due.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})})</script>`);
+    if (pathname === '/runway' && role === 'shopper') parts.push(`<script>addEventListener('online',()=>{const me='${accounts.shopper.id}:${uuid(900)}:1:User';for(const [key,path] of [['offline_thread_queue_v1',x=>'/collections/'+x.id+'/reactions/thread'],['offline_comment_queue_v1',x=>'/api/v1/collections/'+x.targetId+'/comments']])for(const x of JSON.parse(localStorage.getItem(key)||'[]'))if(!${Boolean(faults.deafQueue)}&&(${Boolean(faults.anyonesQueue)}||x.ownerId===me))fetch('${API_ORIGIN}'+path(x),{method:'POST'}).catch(()=>{})})</script>`);
+    if (pathname === `/profile/${OWNER}`) parts.push(`<span role="img" data-store-status="${faults.badgeOpen ? 'OPEN' : 'LIMITED'}">Limited</span>`);
     if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<p>Full email and phone shown once you dispatch the order</p>${faults.rawWords ? '<p>PAYMENT_CONFIRMED</p>' : ''}`);
     if (pathname === '/studio' && tab === 'finance') parts.push(`<p>Available <b>₦${faults.wrongBalance ? '1' : '383,620.00'}</b></p><p>Held while a dispute is open: ₦5,000.00</p>`);
     if (tab === 'store-general') parts.push(`<main>Store settings <a href="/market">Market</a>${faults.deadLink ? '<a href="#">More</a>' : ''}</main>`);
@@ -221,10 +230,10 @@ export function standIn({ faults = {} } = {}) {
     if (edited && (role === 'brand' || faults.draftLeaks)) parts.push(`<p>${edited.name ?? edited.title}</p>`);
     if (pathname === '/change-email/confirm' && faults.confirmsOnLoad) parts.push(`<script>fetch('${API_ORIGIN}/auth/change-email/confirm',{method:'POST'}).catch(()=>{})</script>`);
     if (searchParams.has('token')) parts.push('<script>history.replaceState(null,"",location.pathname)</script>');
-    if (role === 'shopper' && pathname === '/notifications') parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer shopper'}}).then(r=>{if(r.status>=500&&${Boolean(faults.outageSignsOut)}){fetch('${API_ORIGIN}/auth/logout',{method:'POST'}).catch(()=>{});history.replaceState(null,'','/login')}})</script>`);
+    if (role === 'shopper' && pathname === '/notifications') parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer ${bearer('shopper')}'}}).then(r=>{if(r.status>=500&&${Boolean(faults.outageSignsOut)}){fetch('${API_ORIGIN}/auth/logout',{method:'POST'}).catch(()=>{});history.replaceState(null,'','/login')}})</script>`);
     // Like the app, every full page load renews the session, signed out or not.
-    parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer ${role}'}}).catch(()=>{})</script>`);
-    if (role !== 'guest') parts.push(`<script>fetch('${API_ORIGIN}/ready',{headers:{Authorization:'Bearer ${role}'}})</script>`);
+    parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer ${bearer(role)}'}}).catch(()=>{})</script>`);
+    if (role !== 'guest') parts.push(`<script>fetch('${API_ORIGIN}/ready',{headers:{Authorization:'Bearer ${bearer(role)}'}})</script>`);
     return `<!doctype html><meta charset="utf-8"><title>${title === 'ARU' ? title : `${title} | ARU`}</title><meta name="viewport" content="width=device-width"><body style="margin:8px">${parts.join('')}</body>`;
   }
 

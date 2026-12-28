@@ -316,7 +316,7 @@ function tools(session, pace) {
   }
 
   /** Opens a page the way a person would, waits for it to settle, runs `use`. */
-  async function visit(path, use, { width = 1280, height = 900, breakReads = null, mayEndAtSignIn = false, watchFor = null, slowRenewalMs = 0 } = {}) {
+  async function visit(path, use, { width = 1280, height = 900, breakReads = null, mayEndAtSignIn = false, watchFor = null, slowRenewalMs = 0, pretend = null, plant = null } = {}) {
     assertSitUrl(`${SITE_ORIGIN}${path}`);
     return pace(async () => {
       const page = await session.context.newPage();
@@ -331,6 +331,10 @@ function tools(session, pace) {
         await page.setViewportSize({ width, height });
         // Pretends that the service failed for matching calls. Nothing reaches SIT.
         if (breakReads) await page.route((url) => url.origin === API_ORIGIN && breakReads.test(url.pathname), (route) => route.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': SITE_ORIGIN, 'access-control-allow-credentials': 'true' }, body: '{"statusCode":500,"message":"Planted failure"}' }));
+        // Answers one read with a pretend body, for a case the live data does not have. Nothing reaches SIT.
+        if (pretend) await page.route((url) => url.origin === API_ORIGIN && url.pathname in pretend, (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': SITE_ORIGIN, 'access-control-allow-credentials': 'true' }, body: JSON.stringify(pretend[new URL(route.request().url()).pathname]) }) : route.fallback()));
+        // Puts lists into the browser's own storage for this visit. They are taken out again below.
+        if (plant) await page.addInitScript((lists) => { if (window.top === window) for (const [key, rows] of Object.entries(lists)) localStorage.setItem(key, JSON.stringify([...JSON.parse(localStorage.getItem(key) || '[]').filter((row) => !String(row?.queueId).startsWith('live-check')), ...rows])); }, plant);
         // Notes whether a control with these exact words is ever on screen, even for a moment.
         if (watchFor) await page.addInitScript((words) => {
           window.liveCheckSaw = false;
@@ -359,7 +363,15 @@ function tools(session, pace) {
         };
         if (state.rateLimited) { state.rateLimited = 0; throw new BlockedError('SIT asked for fewer requests (429). Run this flow again in a minute.'); }
         return await use(view);
-      } finally { await page.close().catch(() => {}); }
+      } finally {
+        if (plant) await page.evaluate((keys) => {
+          for (const key of keys) {
+            const rest = JSON.parse(localStorage.getItem(key) || '[]').filter((row) => !String(row?.queueId).startsWith('live-check'));
+            if (rest.length) localStorage.setItem(key, JSON.stringify(rest)); else localStorage.removeItem(key);
+          }
+        }, Object.keys(plant)).catch(() => {});
+        await page.close().catch(() => {});
+      }
     });
   }
 

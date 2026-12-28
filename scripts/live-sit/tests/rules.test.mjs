@@ -10,6 +10,7 @@ import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatc
 import { pastQuarters } from '../flows/replays.mjs';
 import { datesOutOfOrder, noticeTarget, paymentProblems, releaseProblem, queueProblems, releasedTotal } from '../flows/cycles.mjs';
 import { countBoxes, reportWindowOver, sizesInOrder } from '../flows/replays-third.mjs';
+import { identityOf, savedOffline, staffMade, storeTruth, unfinishedPlanPayments } from '../flows/gaps.mjs';
 import { takeTurn } from '../turn.mjs';
 import { codeNames, sizeGaps } from '../flows/replays-later.mjs';
 import { followSit, replayNewBuild } from '../new-build.mjs';
@@ -124,7 +125,7 @@ test('writing flows stay out unless asked for, and share one lock', () => {
   const writers = selectFlows({ writes: true }).filter((flow) => flow.writes);
   assert.ok(writers.length && writers.every((flow) => flow.lock && flow.role === 'brand'));
   assert.equal(new Set(FLOWS.map((flow) => flow.id)).size, FLOWS.length);
-  assert.deepEqual(selectFlows({ line: 'priv-05' }).map((flow) => flow.id), ['shopper-order-privacy', 'brand-order-staff-ids']);
+  assert.deepEqual(selectFlows({ line: 'priv-05' }).map((flow) => flow.id), ['shopper-order-privacy', 'brand-order-staff-ids', 'shopper-staff-steps', 'brand-staff-steps']);
 });
 
 test('one page renews the session and the others share the answer', async () => {
@@ -295,4 +296,33 @@ test('sizes and order boxes are read the way a person reads them', () => {
   assert.ok(sizesInOrder(['XS', 'S', 'M', 'L', 'XL']) && sizesInOrder(['One size', 'M']));
   assert.ok(!sizesInOrder(['XS', 'XL', 'L', 'S', 'M']));
   assert.deepEqual(countBoxes('Orders\nTotal orders\n5\nIn progress\n0\nCompleted 3', ['Total orders', 'In progress', 'Completed']), { 'Total orders': 5, 'In progress': 0 });
+});
+
+test('a store is open only when it is approved and open', () => {
+  assert.equal(storeTruth({ verificationStatus: 'APPROVED', isStoreOpen: true, storeAvailability: 'OPEN' }), null);
+  assert.equal(storeTruth({ verificationStatus: 'NOT_SUBMITTED', isStoreOpen: true, storeAvailability: 'LIMITED' }), null);
+  assert.equal(storeTruth({ verificationStatus: 'APPROVED', isStoreOpen: false, storeAvailability: 'CLOSED' }), null);
+  assert.match(storeTruth({ verificationStatus: 'REJECTED', isStoreOpen: true, storeAvailability: 'OPEN' }), /should be LIMITED/);
+  assert.match(storeTruth({ verificationStatus: 'REJECTED', isStoreOpen: true }), /no storeAvailability/);
+});
+
+test('only a plan payment that was started and never closed counts as waiting', () => {
+  const rows = ['PAID', 'FAILED', 'CANCELLED', 'EXPIRED', 'PENDING', 'HOSTED_INITIALIZING'].map((status) => ({ status, amountNgn: 5000 }));
+  assert.deepEqual(unfinishedPlanPayments([...rows, { status: 'PENDING', amountNgn: 0 }]).map((row) => row.status), ['PENDING', 'HOSTED_INITIALIZING']);
+  assert.deepEqual(unfinishedPlanPayments(undefined), []);
+});
+
+test('staff ids are judged only on an order that staff worked on', () => {
+  const order = (timelineEvents, progressEvents) => ({ kind: 'custom', order: { timelineEvents, progressEvents } });
+  assert.equal(staffMade([order([{ actorType: 'BUYER' }], [{}]), order([{ actorType: 'ADMIN' }], []), order(undefined, undefined)]).length, 0);
+  assert.equal(staffMade([order([{ actorType: 'ADMIN' }], [{ stage: 'CUTTING' }])]).length, 1);
+});
+
+test('planted offline entries name their owner, are easy to take out, and could never be sent by the runner', () => {
+  const token = `x.${Buffer.from(JSON.stringify({ sub: 'a', sid: 'b', authVersion: 2, role: 'User' })).toString('base64url')}.y`;
+  assert.equal(identityOf(token), 'a:b:2:User');
+  assert.equal(identityOf('nonsense'), null);
+  const rows = Object.values(savedOffline('a:b:2:User')).flat();
+  assert.ok(rows.length === 2 && rows.every((row) => row.ownerId === 'a:b:2:User' && row.queueId.startsWith('live-check')));
+  for (const path of [`/collections/${rows[0].id}/reactions/thread`, `/api/v1/collections/${rows[1].targetId}/comments`]) assert.equal(act('POST', `${API}${path}`), 'block');
 });
