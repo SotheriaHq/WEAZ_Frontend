@@ -236,6 +236,37 @@ describe('FinancePage', () => {
     expect(api.requestPayout).not.toHaveBeenCalled();
   });
 
+  it('renders Finance ledger dates using readable month names and keeps money cells on one line', async () => {
+    api.getHeldFunds.mockResolvedValue({ items: [{
+      id: 'hold-amount', holdType: 'STANDARD_ORDER', referenceId: 'ref-hold', title: 'Synthetic held order',
+      currency: 'NGN', grossAmount: 97500, commissionAmount: 9750, releasedNetAmount: 0,
+      heldNetAmount: 87750, status: 'HELD', nextReleaseAt: '2026-12-01T12:00:00.000Z',
+    }] });
+    api.getIncomingTransactions.mockResolvedValue({ items: [{
+      id: 'credit-amount', referenceType: 'Order', referenceId: 'ref-credit', title: 'Synthetic incoming credit',
+      currency: 'NGN', grossAmount: 10000, commissionAmount: 1000, netAmount: 9000,
+      stage: 'DELIVERED_RELEASE', amount: 9000, createdAt: '2026-12-01T12:00:00.000Z',
+    }] });
+    api.getPayouts.mockResolvedValue([
+      { id: 'payout-amount', amount: 5000, status: 'COMPLETED', createdAt: '2026-12-01T12:00:00.000Z' },
+    ]);
+    renderPage();
+    const held = await screen.findByRole('region', { name: 'Held Funds list' });
+    const incoming = await screen.findByRole('region', { name: 'Incoming Transactions list' });
+    const payouts = await screen.findByRole('region', { name: 'Payout History list' });
+    for (const [region, count] of [[held, 4], [incoming, 3], [payouts, 1]] as const) {
+      expect(within(region).getByText(/\d{1,2} Dec 2026/)).toBeInTheDocument();
+      const amounts = [...region.querySelectorAll('td.tabular-nums')];
+      expect(amounts).toHaveLength(count);
+      for (const amount of amounts) {
+        expect(amount).toHaveClass('whitespace-nowrap');
+        expect(amount).toHaveTextContent(/₦[\d,.]+/);
+      }
+      expect(region).toHaveClass('overflow-auto');
+    }
+    expect(api.requestPayout).not.toHaveBeenCalled();
+  });
+
   it('does not fabricate zero displayed holds when the list payload is unavailable', async () => {
     api.getHeldFunds.mockResolvedValue({ message: 'unavailable' });
     renderPage();
