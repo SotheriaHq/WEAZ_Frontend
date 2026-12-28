@@ -1,15 +1,11 @@
 import { MoneyInput } from '@/components/ui/MoneyInput';
+import { needsDarkMark, resolveColorSwatch } from '@/utils/colorSwatch';
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Filter, RotateCcw, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { getRangeError } from '@/utils/rangeValidation';
 
-const COLOR_HEX_MAP: Record<string, string> = {
-  Black: '#000000', White: '#FFFFFF', Navy: '#1E3A5F', Red: '#DC2626',
-  Green: '#16A34A', Blue: '#2563EB', Pink: '#EC4899', Brown: '#92400E',
-  Gray: '#6B7280', Purple: '#9333EA', Yellow: '#EAB308', Orange: '#EA580C',
-};
 
 interface ProductCategory {
   id: string;
@@ -36,6 +32,8 @@ interface FilterDrawerProps {
   onApply: (filters: FilterState) => void;
   categories: ProductCategory[];
   availableColors: string[];
+  /** The brand's own hex per colour name, where variants carry one. */
+  colorHexCodes?: Record<string, string>;
   availableSizes: string[];
 }
 
@@ -46,6 +44,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   onApply,
   categories,
   availableColors,
+  colorHexCodes,
   availableSizes,
 }) => {
   const [localFilters, setLocalFilters] = useState<FilterState>(initialFilters);
@@ -244,11 +243,12 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                       <div className="flex flex-wrap gap-3">
                         {availableColors.map((color) => {
                           const isSelected = localFilters.selectedColors.includes(color);
-                          const hex = COLOR_HEX_MAP[color] ?? '#CBD5E1';
+                          const fill = resolveColorSwatch(color, colorHexCodes);
                           return (
                             <button
                               key={color}
                               type="button"
+                              aria-pressed={isSelected}
                               onClick={() =>
                                 setLocalFilters((prev) => ({
                                   ...prev,
@@ -257,20 +257,20 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                                     : [...prev.selectedColors, color],
                                 }))
                               }
-                              className={`group relative h-9 w-9 rounded-full border-2 transition-all ${
-                                isSelected
-                                  ? 'border-gray-400 ring-2 ring-gray-300 dark:ring-white/20 scale-110'
-                                  : 'border-gray-200 dark:border-white/20 hover:scale-105'
+                              className={`inline-flex items-center gap-2 rounded-full bg-gray-100 py-1 pl-1 pr-3 text-sm text-gray-800 transition-transform dark:bg-white/10 dark:text-gray-100 ${
+                                isSelected ? 'scale-105 font-semibold' : 'hover:scale-[1.02]'
                               }`}
-                              style={{ backgroundColor: hex }}
-                              aria-label={color}
-                              title={color}
                             >
-                              {isSelected && (
-                                <span className="absolute inset-0 flex items-center justify-center">
-                                  <svg className="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke={hex === '#FFFFFF' || hex === '#EAB308' ? '#000' : '#fff'} strokeWidth="2.5"><path d="M3 8.5l3.5 3.5L13 4.5" /></svg>
-                                </span>
-                              )}
+                              <span
+                                aria-hidden="true"
+                                className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+                                style={{ background: fill }}
+                              >
+                                {isSelected && (
+                                  <svg className="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke={needsDarkMark(fill) ? '#000' : '#fff'} strokeWidth="2.5"><path d="M3 8.5l3.5 3.5L13 4.5" /></svg>
+                                )}
+                              </span>
+                              {color}
                             </button>
                           );
                         })}
