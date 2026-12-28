@@ -70,6 +70,34 @@ const boundaryAttemptAt = (sessionKey: string): number => {
   return Number.isFinite(value) && value > 1 ? value : 0;
 };
 
+const SERVING_PROBE_TRIES = 8;
+const SERVING_PROBE_DELAY_MS = 2_500;
+
+/**
+ * During a release the host can answer "not found" for a few seconds. A reload
+ * in that gap lands on the host's own page, where no ARU code runs to recover.
+ * So ask for the page first and only go there once it is served, trying again
+ * for about 20 seconds before going anyway.
+ */
+export const replaceWhenServing = (target: string): void => {
+  if (typeof fetch !== 'function') {
+    window.location.replace(target);
+    return;
+  }
+  let tries = 0;
+  const attempt = () => {
+    tries += 1;
+    fetch(target, { cache: 'no-store', credentials: 'same-origin', headers: { accept: 'text/html' } })
+      .then((response) => (response.ok ? window.location.replace(target) : retry()))
+      .catch(retry);
+  };
+  const retry = () => {
+    if (tries >= SERVING_PROBE_TRIES) window.location.replace(target);
+    else setTimeout(attempt, SERVING_PROBE_DELAY_MS);
+  };
+  attempt();
+};
+
 export const requestStaleChunkReload = (sessionKey?: string): boolean => {
   if (isOffline()) return false;
   try {
@@ -90,7 +118,7 @@ export const requestStaleChunkReload = (sessionKey?: string): boolean => {
   try {
     const url = new URL(window.location.href);
     url.searchParams.set('_r', String(Date.now()));
-    window.location.replace(url.toString());
+    replaceWhenServing(url.toString());
     return true;
   } catch {
     try {
