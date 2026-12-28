@@ -64,7 +64,7 @@ describe('SeoHead', () => {
   it.each([
     ['/profile', 'Profile'], ['/bag/payment-history', 'Payment History'],
     ['/bag/payment-return', 'Payment Status'], ['/bag/confirmation', 'Order Confirmation'],
-    ['/bag', 'Bag'], ['/checkout', 'Checkout'], ['/orders', 'Orders'],
+    ['/bag', 'Bag'], ['/checkout', 'Checkout'], ['/orders', 'Orders'], ['/orders/95546e8d-test', 'Order'],
     ['/notifications', 'Notifications'], ['/messages', 'Messages'], ['/account/reviews', 'My Reviews'],
     ['/settings', 'Settings'], ['/settings/collections', 'Collection Settings'],
     ['/studio', 'Studio'], ['/admin', 'Admin'], ['/dashboard', 'Dashboard'],
