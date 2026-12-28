@@ -44,7 +44,9 @@ describe('Settings navigation consolidation', () => {
 
   it('keeps Business away from shoppers', () => {
     expect(itemKeys(false, true, 'studio')).toEqual([]);
-    expect(itemKeys(false, true, 'personal')).toContain('billing');
+    // A shopper has no wallet, so Accounts stays out of their menu (D2-108).
+    expect(itemKeys(false, true, 'personal')).not.toContain('billing');
+    expect(itemKeys(true, true, 'personal')).toContain('billing');
     expect(itemKeys(false, true, 'brand')).not.toContain('subscriptions');
     expect(itemKeys(true, true, 'brand')).toContain('subscriptions');
   });

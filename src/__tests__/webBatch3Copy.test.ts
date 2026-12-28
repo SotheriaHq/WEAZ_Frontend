@@ -77,3 +77,9 @@ describe('plan price review (PC-BR1, PC-BR3)', () => {
     expect(page).toContain('showNotice({');
   });
 });
+
+describe('store category row keeps Sort on screen (D2-79)', () => {
+  it('lets the category chips shrink and scroll instead of widening the row', () => {
+    expect(read('src/components/catalog/CatalogShopTab.tsx')).toContain('<div className={`min-w-0 flex-1 transition-all');
+  });
+});
