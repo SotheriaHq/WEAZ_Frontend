@@ -29,6 +29,11 @@ export function requestPublicPasswordReset(action: ResetAction, payload: ResetPa
   return submitPublicTokenOperation(`password-reset/${action}`, payload);
 }
 
+/** Asks whether a reset link would still be taken. It uses nothing up. */
+export function requestPublicPasswordResetCheck(token: string) {
+  return submitPublicTokenOperation('password-reset/check', { token });
+}
+
 export function requestPublicEmailChange(token: string) {
   return submitPublicTokenOperation('change-email/confirm', { token });
 }

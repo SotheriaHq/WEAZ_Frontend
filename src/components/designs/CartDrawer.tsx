@@ -408,10 +408,11 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                         {/* Delete button - top right */}
                         {cartLineQuantityLimit(item) !== 0 && (
                         <button
+                          type="button"
                           onClick={() => handleRemoveItem(item.id)}
                           disabled={isLoading}
                           aria-label={`Remove ${item.product.name}`}
-                          className="absolute -top-1.5 -right-1.5 p-1 text-gray-400 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10"
+                          className="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center text-gray-500 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full shadow-sm hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all duration-200 z-10 after:absolute after:-inset-2 after:content-[''] disabled:opacity-50"
                         >
                           <Trash2 size={12} />
                         </button>

@@ -11,6 +11,22 @@ describe('payment history recovery', () => {
     expect(determineNotificationRoute({ type:'PAYMENT_STATUS_UPDATED', payload:{ reference:'TH-UC-fixture-exact',gateway:'PAYSTACK' } } as any)).toBe('/bag/payment-return?reference=TH-UC-fixture-exact&gateway=PAYSTACK&statusOnly=1');
     expect(determineNotificationRoute({ type:'PAYMENT_STATUS_UPDATED', payload:{ reference:'../bad',gateway:'PAYSTACK' }, targetUrl:'https://example.com' } as any)).toBe('/bag/payment-history');
   });
+  it('says how far a refund is and opens that order', async () => {
+    const paid = {gateway:'PAYSTACK',state:'ORDER_READY',amount:109238.58,currency:'NGN',createdAt:'2026-12-22',orderCount:2};
+    mock.list.mockResolvedValue({items:[
+      {...paid,reference:'TH-UC-refunding',refunds:[
+        {orderType:'CUSTOM',orderId:'97414da0-0000-4000-8000-000000000000',status:'PROCESSING',amount:109238.58,currency:'NGN',updatedAt:'2026-12-27T10:00:00Z'},
+        {orderType:'STANDARD',orderId:'67789266-0000-4000-8000-000000000000',status:'SETTLED',amount:97500,currency:'NGN',updatedAt:'2026-12-27T10:00:00Z'},
+      ]},
+      {...paid,reference:'TH-UC-kept'},
+    ],nextCursor:null});
+    render(<MemoryRouter><PaymentHistoryPage /></MemoryRouter>);
+    const refunds = within(await screen.findByRole('list',{name:'Refunds from this payment'}));
+    expect(refunds.getByText(/^Refund processing:/)).toHaveTextContent('109,238.58');
+    expect(refunds.getByText(/^Refund processed by the payment provider:/)).toHaveTextContent('97,500.00');
+    expect(refunds.getByRole('link',{name:'Open order #97414DA0'})).toHaveAttribute('href','/profile?tab=orders&kind=custom&orderId=97414da0-0000-4000-8000-000000000000');
+    expect(refunds.getByRole('link',{name:'Open order #67789266'})).toHaveAttribute('href','/orders/67789266-0000-4000-8000-000000000000');
+  });
   it('gives a neutral no-action instruction on a review history card', async () => {
     mock.list.mockResolvedValue({items:[{reference:'TH-UC-review',gateway:'PAYSTACK',state:'REVIEW',amount:12,processingFee:2,totalCharged:14,currency:'NGN',createdAt:'2026-01-01',orderCount:0}],nextCursor:null});
     render(<MemoryRouter><PaymentHistoryPage /></MemoryRouter>);

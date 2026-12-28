@@ -191,9 +191,11 @@ export const BrandPatchProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           targetIds,
         })
         .then((res) => {
-          const rows = Array.isArray(res.data?.items)
-            ? (res.data.items as Array<Record<string, any>>)
-            : [];
+          // The server puts its answer under `data`. An answer that can't be read
+          // must not count as "not patched", so what is known stays as it is.
+          const answered = res.data?.data?.items ?? res.data?.items;
+          if (!Array.isArray(answered)) return;
+          const rows = answered as Array<Record<string, any>>;
           const resultById = new Map<string, boolean>();
 
           rows.forEach((row) => {

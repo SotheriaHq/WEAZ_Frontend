@@ -7,12 +7,13 @@ import { getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
 import type { RootState } from '@/store';
 import { publicLinkApi } from '@/api/PublicLinkApi';
 import { ProfileRouteProvider } from '@/context/ProfileRouteContext';
+import { isRateLimited, TOO_MANY_REQUESTS_MESSAGE } from '@/utils/errorMessage';
 import { ProfileLayout } from '@/components/catalog/ProfileLayout';
 import { Layout } from '@/components/Layout';
 
 type Resolution =
   | { key: string; ownerId: string }
-  | { key: string; error: 'not-found' | 'unavailable' };
+  | { key: string; error: 'not-found' | 'busy' | 'unavailable' };
 
 const BrandCanonicalPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -40,7 +41,7 @@ const BrandCanonicalPage: React.FC = () => {
       if (active) {
         setResolution({
           key,
-          error: isAxiosError(error) && error.response?.status === 404 ? 'not-found' : 'unavailable',
+          error: isRateLimited(error) ? 'busy' : isAxiosError(error) && error.response?.status === 404 ? 'not-found' : 'unavailable',
         });
       }
     });
@@ -68,9 +69,9 @@ const BrandCanonicalPage: React.FC = () => {
       <Layout>
         <div className="mx-auto flex min-h-[50vh] max-w-xl flex-col items-center justify-center gap-3 px-4 text-center" role="status">
           <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
-            {error === 'not-found' ? 'Storefront not found.' : 'Storefront unavailable. Please try again.'}
+            {error === 'not-found' ? 'Storefront not found.' : error === 'busy' ? TOO_MANY_REQUESTS_MESSAGE : 'Storefront unavailable. Please try again.'}
           </p>
-          {error === 'unavailable' && (
+          {error !== 'not-found' && (
             <button type="button" className="rounded-full bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white" onClick={() => {
               setResolution(null);
               setAttempt((value) => value + 1);

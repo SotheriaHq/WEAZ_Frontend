@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useResetLinkToken } from '@/hooks/useResetLinkToken';
 import { AuthApi } from '@/api/AuthApi';
@@ -35,6 +35,19 @@ const ResetPasswordForm: React.FC<{ token: string }> = ({ token }) => {
   const [success, setSuccess] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [linkEnded, setLinkEnded] = useState(false);
+  const submitted = useRef(false);
+
+  // Say that an old link is no use before anyone types a password twice. The
+  // form shows meanwhile, and stays when the answer doesn't come.
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    void AuthApi.isPasswordResetLinkEnded(token).then((ended) => {
+      if (active && ended && !submitted.current) setLinkEnded(true);
+    });
+    return () => { active = false; };
+  }, [token]);
 
   const passwordLength = useMemo(() => getPasswordLength(newPassword), [newPassword]);
   const passwordValid = useMemo(
@@ -59,6 +72,7 @@ const ResetPasswordForm: React.FC<{ token: string }> = ({ token }) => {
       return;
     }
 
+    submitted.current = true;
     setIsLoading(true);
     setError(null);
 
@@ -83,7 +97,7 @@ const ResetPasswordForm: React.FC<{ token: string }> = ({ token }) => {
     }
   };
 
-  if (!token) {
+  if (!token || linkEnded) {
     return (
       <div className="min-h-screen w-full bg-[var(--surface-primary)] text-[var(--text-primary)] font-sans antialiased overflow-x-hidden">
         <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
@@ -111,10 +125,12 @@ const ResetPasswordForm: React.FC<{ token: string }> = ({ token }) => {
                 <span className="text-2xl">⚠️</span>
               </div>
               <h1 className="text-xl sm:text-2xl font-serif font-bold auth-heading mb-3">
-                Invalid Reset Link
+                {linkEnded ? 'This link no longer works' : 'Invalid Reset Link'}
               </h1>
               <p className="text-sm auth-muted mb-6">
-                This password reset link is missing a valid token. Please request a new reset link.
+                {linkEnded
+                  ? 'A reset link works once, and only for a short time. Request a new one to set your password.'
+                  : 'This password reset link is missing a valid token. Please request a new reset link.'}
               </p>
               <Link
                 to="/forgot-password"
