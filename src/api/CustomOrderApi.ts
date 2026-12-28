@@ -297,6 +297,8 @@ export interface DisputeQueueRow {
   claimedAt: string | null;
   claimDueAt: string | null;
   claimOverdue: boolean;
+  decisionDueAt?: string | null;
+  decisionOverdue?: boolean;
   escalatedAt: string | null;
   escalationCount: number;
 

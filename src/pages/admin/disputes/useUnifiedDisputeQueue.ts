@@ -6,6 +6,8 @@ import type { AdminDispute } from '@/types/admin';
 import { adminVerificationRequirement } from '@/auth/adminVerificationRequirement';
 import { unwrapApiResponse } from '@/types/auth';
 
+import { disputeDeadline } from './disputeDeadline';
+
 export type DisputeKind = 'ORDER' | 'GENERAL';
 
 export interface UnifiedDisputeRow {
@@ -20,6 +22,7 @@ export interface UnifiedDisputeRow {
   ownerId: string | null;
   ownerLabel: string;
   overdue: boolean;
+  overdueLabel?: string | null;
   order?: DisputeQueueRow;
   generic?: AdminDispute;
 }
@@ -32,6 +35,7 @@ function describeReason(reason: string): string {
 }
 
 function mapOrderDispute(row: DisputeQueueRow): UnifiedDisputeRow {
+  const deadline = disputeDeadline(row);
   return {
     key: `order:${row.id}`,
     kind: 'ORDER',
@@ -51,7 +55,8 @@ function mapOrderDispute(row: DisputeQueueRow): UnifiedDisputeRow {
         ? `Claimed by ${row.claimedByAdminName}`
         : 'Claimed'
       : 'Unclaimed',
-    overdue: row.claimOverdue,
+    overdue: deadline.overdue,
+    overdueLabel: deadline.overdueLabel,
     order: row,
   };
 }
