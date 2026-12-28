@@ -19,24 +19,25 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false) {
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: "light"|"dark" = "light") {
   let oldRequested = false;
   let releaseOld = () => {};
   const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
   let currentRequests = 0;
   const conversationReads:string[]=[];
   const attemptedSends:string[]=[];
-  const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN'}:null;
+  const attemptedPreferenceWrites:string[]=[];
+  const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN',...(theme==='dark'?{themePreference:'dark'}:{})}:null;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId})).toString('base64url')+'.sig';
   if(profile) await page.addInitScript(({profile,token})=>{localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile,token});
 
-  await page.addInitScript(() => {
+  await page.addInitScript((theme) => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
     localStorage.setItem('wiez.consent',consent);
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  });
+    localStorage.setItem('theme',theme);
+    localStorage.setItem('wiez.theme',theme);
+  },theme);
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -44,6 +45,10 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     if (url.protocol === 'data:' || (url.origin === origin && ['document','script','stylesheet','font','image','media'].includes(req.resourceType()))) return route.continue();
     const headers = {'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers'] ?? 'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
+    if(theme==='dark' && path.endsWith('/users/me/preferences') && (req.method()==='PATCH' || (req.method()==='OPTIONS' && req.headers()['access-control-request-method']==='PATCH'))){
+      attemptedPreferenceWrites.push(req.method());
+      return route.abort();
+    }
     if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')) return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
     if(path.endsWith('/custom-order-configuration')) return auth?ok({id:'fixture-configuration'}):ok({});
@@ -103,7 +108,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
     return ok({});
   });
-  return {oldRequested:()=>oldRequested,releaseOld,conversationReads,attemptedSends};
+  return {oldRequested:()=>oldRequested,releaseOld,conversationReads,attemptedSends,attemptedPreferenceWrites};
 }
 
 async function dismissFixtureConsent(page:Page) {
@@ -468,6 +473,59 @@ test('homepage desktop Gallery and skippable guide are available without removin
   await page.locator('nav').getByRole('button',{name:'Gallery view'}).click();
   await expect(page).toHaveURL(/runwayView=gallery/);
   await expect(page.locator('nav').getByRole('button',{name:'Stage view'})).toBeVisible();
+});
+
+test('dark signed-in Runway keeps category selection and comment focus without writing preferences',async({page},info)=>{
+  await page.setViewportSize({width:1440,height:900});
+  const fixture=await installMocks(page,false,false,{type:'REGULAR',existing:true},false,'dark');
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  if(await guide.isVisible()) await guide.getByRole('button',{name:'Skip tour'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await expect(page.locator('html')).toHaveCSS('color-scheme','dark');
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  await expect(stage).toBeVisible();
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const rail=page.getByRole('complementary',{name:'Discover more designs'});
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  const explore=page.getByRole('button',{name:'Explore',exact:true});
+  const discover=page.getByRole('button',{name:'Discover',exact:true});
+  await explore.click();
+  await expect(explore).toHaveAttribute('aria-pressed','true');
+  await expect(explore).toHaveClass(/aru-selected/);
+  await expect(explore).toHaveClass(/active:scale-95/);
+  await expect(discover).toHaveAttribute('aria-pressed','false');
+  await discover.click();
+  await expect(discover).toHaveAttribute('aria-pressed','true');
+  await expect(discover).toHaveClass(/aru-selected/);
+  await expect(explore).toHaveAttribute('aria-pressed','false');
+  await expect(explore).not.toHaveClass(/aru-selected/);
+  const composer=meta.locator('.desktop-runway-comment-composer');
+  const input=meta.getByRole('textbox',{name:'Add a comment'});
+  await expect(composer).toHaveCSS('border-bottom-width','0px');
+  await input.focus();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS('border-bottom-width','0px');
+  await expect(input).toHaveCSS('box-shadow','none');
+  await expect(input).toHaveCSS('border-top-left-radius','8px');
+  await expect(composer).toHaveCSS('outline-style','none');
+  await stage.focus();
+  await input.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS('box-shadow','none');
+  await expect(input).toHaveCSS('border-bottom-width','0px');
+  await expect(composer).toHaveCSS('outline-style','none');
+  await rail.getByRole('button',{name:'Search designs'}).click();
+  const search=rail.getByRole('searchbox');
+  await expect(search).toBeVisible();
+  await search.focus();
+  await expect(search).toHaveCSS('border-bottom-width','1px');
+  await expect(search).toHaveCSS('border-top-left-radius','6px');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.screenshot({path:info.outputPath('runway-dark-focus.png'),animations:'disabled'});
+  expect(fixture.attemptedPreferenceWrites).toEqual([]);
+  expect(fixture.attemptedSends).toEqual([]);
 });
 
 for (const actor of ['REGULAR','BRAND'] as const) test(`paired Runway actions preserve ${actor} commerce eligibility and do not send on Message Brand`, async({page})=>{
