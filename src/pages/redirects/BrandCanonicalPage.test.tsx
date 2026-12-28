@@ -72,6 +72,14 @@ describe('canonical public storefront route', () => {
     expect(screen.queryByText('old-owner:Reviews')).not.toBeInTheDocument();
   });
 
+  it('names the brand in the page title as soon as the brand is known (D2-186)', async () => {
+    document.title='ARU';
+    resolveStorefrontBySlug.mockResolvedValue({ownerId:'liners-owner',displayName:'The 02 Liners'});
+    open('/brand/the02liners');
+    expect(await screen.findByText('liners-owner:Store')).toBeInTheDocument();
+    expect(document.title).toBe('The 02 Liners on ARU');
+  });
+
   it('shows an explicit session retry without resolving an unconfirmed storefront', () => {
     fixture.sessionUnconfirmed=true;
     open('/brand/ebisline?tab=Store');

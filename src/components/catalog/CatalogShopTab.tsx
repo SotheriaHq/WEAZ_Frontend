@@ -1229,6 +1229,7 @@ function CatalogShopTabSession({
                       value={minPrice ?? ''}
                       onChange={(e) => setMinPrice(e.target.value ? Number(e.target.value) : undefined)}
                       placeholder="Min"
+                      aria-label="Lowest price"
                       className="wiez-search-input px-3 py-2 text-sm"
                     />
                     <input
@@ -1237,6 +1238,7 @@ function CatalogShopTabSession({
                       value={maxPrice ?? ''}
                       onChange={(e) => setMaxPrice(e.target.value ? Number(e.target.value) : undefined)}
                       placeholder="Max"
+                      aria-label="Highest price"
                       className="wiez-search-input px-3 py-2 text-sm"
                     />
                   </div>

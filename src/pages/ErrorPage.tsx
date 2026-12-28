@@ -190,16 +190,18 @@ const ErrorPage: React.FC = () => {
           )}
         </motion.div>
 
-        {/* Status code badge */}
-        <motion.div
-          className={`inline-flex items-center gap-2 ${accentColor} bg-white/5 border border-white/10 rounded-full px-4 py-2 mb-6`}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-        >
-          <Icon className="w-4 h-4" />
-          <span className="font-mono font-bold">{status}</span>
-        </motion.div>
+        {/* Status code badge. A lost connection or a new release has no code to show. */}
+        {status > 0 ? (
+          <motion.div
+            className={`inline-flex items-center gap-2 ${accentColor} bg-white/5 border border-white/10 rounded-full px-4 py-2 mb-6`}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+          >
+            <Icon className="w-4 h-4" />
+            <span className="font-mono font-bold">{status}</span>
+          </motion.div>
+        ) : null}
 
         {/* Title & Message */}
         <motion.div

@@ -1,3 +1,4 @@
+import { formatDay, formatDayTime } from '@/lib/dayTime';
 import OrderReviewPrompts from '@/components/reviews/OrderReviewPrompts';
 import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
@@ -6,6 +7,7 @@ import { hasOrderReceipt, OrderDetailRows, OrderReceiptView } from '@/components
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
+import { customOrderActivity } from '@/features/orders/customOrderActivity';
 import { buyerInactiveProductionPresentation, buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
 import { withProfileOrder } from '@/features/orders/profileOrderLink';
 import { formatMoney } from '@/utils/moneyFormatting';
@@ -51,7 +53,6 @@ import {
   formatCustomOrderCode,
   formatMeasurementLabel,
   formatMeasurementSnapshotValue,
-  humanizeCustomOrderToken,
 } from '@/components/custom-orders/customOrderFormatting';
 import { messagingApi, type ThreadSummaryResponse } from '@/api/MessagingApi';
 import { fetchCustomBagCount, openCartDrawer } from '@/features/cartSlice';
@@ -70,7 +71,7 @@ import { CustomOrderTag, OrderConversationButton } from '@/components/messaging/
 import { useCachedResource } from '@/hooks/useCachedResource';
 import { queryClient } from '@/query/queryClient';
 import { useRealtime } from '@/realtime/RealtimeProvider';
-import { DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
+import { buyerDisputeStep, DISPUTE_DEADLINE_NOTE, isCustomOrderInDispute } from '@/lib/customOrderDisputeNote';
 
 const STANDARD_STATUS_OPTIONS = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED', 'COMPLETED'] as const;
 const CUSTOM_STATUS_OPTIONS = ['ALL', 'PENDING', 'UP_NEXT', 'ACTIVE', 'IN_DELIVERY', 'HELD', 'CANCELLED', 'COMPLETED', 'ISSUES'] as const;
@@ -126,22 +127,7 @@ const normalizeStatus = (value: string | undefined): string => {
 const formatCurrency = (amount: number, currency: string): string =>
   formatMoney(Number(amount ?? 0), currency || 'NGN');
 
-const formatDate = (iso: string): string => {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: '2-digit',
-    year: 'numeric',
-  }).format(parsed);
-};
-
-const formatDateTimeValue = (value?: string | null): string => {
-  if (!value) return 'Recorded';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return 'Recorded';
-  return parsed.toLocaleString();
-};
+const formatDateTimeValue = (value?: string | null): string => formatDayTime(value) || 'Recorded';
 
 const textValue = (value: unknown, fallback = 'Not provided'): string => {
   if (typeof value === 'string' && value.trim()) return value.trim();
@@ -636,7 +622,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
     ((!queue?.lane || queue.lane === 'NONE') && (order?.status ?? previewOrder?.status) === 'QUEUED');
   const waitingStatusLabel = queue?.lane === 'UP_NEXT' ? 'Up Next' : queue?.lane === 'PENDING' ? 'Pending' : 'Queued';
   const resolvedOrderStatus = order?.status ?? previewOrder?.status;
-  const lifecycle = buyerLifecyclePresentation(resolvedOrderStatus);
+  const lifecycle = buyerLifecyclePresentation(resolvedOrderStatus, queue?.lane === 'TERMINAL' && queue.canResubmit === true);
   const inactiveProduction = buyerInactiveProductionPresentation(resolvedOrderStatus, Boolean(queue?.canResubmit));
   const inactiveProductionLabel = inactiveProduction?.label;
   const deliveryTrack = useMemo((): {
@@ -999,29 +985,10 @@ export const BuyerCustomOrderDetailView: React.FC<{
     BUYER_STAGE_FLOW.findIndex((step) => step.value === effectiveStage),
     0,
   );
-  const activityEntries = useMemo(() => {
-    if (!order) return [];
-
-    const progressRows = order.progressEvents.map((event) => ({
-      id: `progress-${event.id}`,
-      label: humanizeCustomOrderToken(event.stage),
-      detail: event.note || 'Progress stage updated',
-      occurredAt: event.changedAt,
-      kind: 'PROGRESS' as const,
-    }));
-
-    const timelineRows = order.timelineEvents.slice(0, 10).map((event) => ({
-      id: `timeline-${event.id}`,
-      label: humanizeCustomOrderToken(event.eventType),
-      detail: '',
-      occurredAt: event.createdAt,
-      kind: 'TIMELINE' as const,
-    }));
-
-    return [...progressRows, ...timelineRows].sort(
-      (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
-    );
-  }, [order]);
+  const activityEntries = useMemo(
+    () => (order ? customOrderActivity(order.progressEvents, order.timelineEvents) : []),
+    [order],
+  );
   const mediaUrl = order?.source.primaryMediaUrl ?? previewOrder?.sourcePrimaryMediaUrl ?? null;
   const sourceMediaUrls = (order?.source.mediaUrls && order.source.mediaUrls.length > 0)
     ? order.source.mediaUrls
@@ -1050,7 +1017,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
       : 'Awaiting payment';
   const statusLabel = lifecycle?.label ?? (queue?.canResubmit ? 'Cancelled' : waitingForActive ? waitingStatusLabel : paymentPending ? paymentStatusLabel : null);
   const headline = lifecycle?.headline ?? (queue?.canResubmit ? 'Order cancelled' : waitingForActive ? (queue?.lane === 'UP_NEXT' ? 'Up Next for production' : 'Waiting in the brand queue') : paymentPending ? paymentStatusLabel : getBuyerCustomHeadline(effectiveStage));
-  const description = lifecycle?.description ?? (queue?.canResubmit ? 'This order was cancelled. Follow its refund status below; resubmitting requires a separate payment and current quote.' : waitingForActive ? 'Payment is captured and held. Production begins when an Active slot becomes available. The cancellation deadline continues while this order waits.' : paymentPending
+  const description = lifecycle?.description ?? (queue?.canResubmit ? 'Where your refund stands is at the top of this page.' : waitingForActive ? 'Payment is captured and held. Production begins when an Active slot becomes available. The cancellation deadline continues while this order waits.' : paymentPending
     ? paymentStatusValue === 'FAILED'
       ? 'Your payment did not complete. Please retry to place this custom order.'
       : 'Complete payment to place this custom order and notify the brand.'
@@ -1224,8 +1191,9 @@ export const BuyerCustomOrderDetailView: React.FC<{
         hasUnread={Boolean(order.hasUnreadBuyerAdminNotice)}
         busy={noticeBusy}
         interventionReason={order.adminInterventionReason}
+        // An open report already says that ARU is on it, in the box above.
         interventionOpen={Boolean(
-          order.adminInterventionAt && !order.adminInterventionResolvedAt,
+          !openDelayDispute && order.adminInterventionAt && !order.adminInterventionResolvedAt,
         )}
         onAcknowledge={() => void handleAckAdminNotices()}
       />
@@ -1466,7 +1434,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
             {activeDispute ? (
               <div className="mt-4 rounded-2xl border border-rose-300/60 bg-rose-50 px-4 py-4 text-sm text-rose-900 dark:border-rose-700/40 dark:bg-rose-500/10 dark:text-rose-100">
                 <div className="font-semibold">Active dispute</div>
-                <div className="mt-1">Status: {humanizeCustomOrderToken(activeDispute.status)}</div>
+                <div className="mt-1">{buyerDisputeStep(activeDispute.status)}</div>
               </div>
             ) : (
               <div className="mt-4 text-sm text-gray-500 dark:text-gray-400">No active dispute on this order.</div>
@@ -1929,7 +1897,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                           <span className="font-mono">
                             #{order.id.slice(0, 8).toUpperCase()}
                           </span>
-                          <span>{formatDate(order.createdAt)}</span>
+                          <span>{formatDay(order.createdAt)}</span>
                           <span className={`rounded-md px-1.5 py-0.5 font-bold ${statusBadgeClass(normalizedStatus)}`}>
                             {normalizedStatus}
                           </span>
@@ -2011,7 +1979,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                       </div>
 
                       <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-                        {order.brand?.name || 'Brand'} · {formatDate(order.createdAt)}
+                        {order.brand?.name || 'Brand'} · {formatDay(order.createdAt)}
                       </div>
 
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

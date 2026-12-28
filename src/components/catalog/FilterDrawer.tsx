@@ -178,6 +178,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                           value={localFilters.minPrice ?? ''}
                           numeric onValueChange={(raw) => setLocalFilters(prev => ({ ...prev, minPrice: raw ? Number(raw) : undefined }))}
                           placeholder="0"
+                          aria-label="Lowest price"
                           aria-invalid={priceRangeError.min ? true : undefined}
                           className={`wiez-search-input px-3 py-2.5 text-sm ${
                             priceRangeError.min ? 'border-red-500' : ''
@@ -191,6 +192,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                           value={localFilters.maxPrice ?? ''}
                           numeric onValueChange={(raw) => setLocalFilters(prev => ({ ...prev, maxPrice: raw ? Number(raw) : undefined }))}
                           placeholder="Any"
+                          aria-label="Highest price"
                           aria-invalid={priceRangeError.max ? true : undefined}
                           className={`wiez-search-input px-3 py-2.5 text-sm ${
                             priceRangeError.max ? 'border-red-500' : ''

@@ -1,6 +1,12 @@
 import React from 'react';
 import type { CustomOrderTimelineEvent } from '@/api/CustomOrderApi';
-import { humanizeCustomOrderToken } from './customOrderFormatting';
+
+/** Why ARU stepped in, in plain words. A reason not listed here is left out. */
+const REVIEW_REASONS: Record<string, string> = {
+  EXTENSION_REJECTED: 'You turned down the maker’s request for more time.',
+  DELIVERY_OVERDUE: 'You reported that the delivery is late.',
+  PRODUCTION_OVERDUE: 'You reported that the production is late.',
+};
 
 const formatDateTime = (value?: string | null) => {
   if (!value) return '—';
@@ -75,8 +81,8 @@ export const AdminNoticePanel: React.FC<{
             {interventionOpen
               ? 'Someone at ARU is working on this with the maker. You will hear from us here.'
               : 'Updates from ARU about this order. You do not need to reply.'}
-            {interventionReason
-              ? ` Reason: ${humanizeCustomOrderToken(interventionReason).toLowerCase()}.`
+            {interventionOpen && interventionReason && REVIEW_REASONS[interventionReason]
+              ? ` ${REVIEW_REASONS[interventionReason]}`
               : ''}
           </p>
         </div>

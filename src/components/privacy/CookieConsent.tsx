@@ -43,6 +43,15 @@ export default function CookieConsent() {
   const bodyId = useId();
   const visible = !decided || settingsOpen;
 
+  // Declared before the effect that moves focus into the panel, so it sees the button that opened it.
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const opener = document.activeElement;
+    return () => {
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus();
+    };
+  }, [settingsOpen]);
+
   useEffect(() => {
     if (!settingsOpen) return;
     setChoices(record ? { analytics: record.analytics, thirdPartySignIn: record.thirdPartySignIn } : OPTIONAL_OFF);

@@ -75,7 +75,7 @@ describe('Studio custom order detail', () => {
     </QueryClientProvider>);
     expect(await screen.findByRole('heading', { name: 'Bespoke ceremony collection' })).toBeVisible();
     expect(screen.getByText('Buyer paid total', { exact: true })).toBeVisible();
-    expect(screen.getByText('In dispute with ARU admin. This date still applies.')).toBeVisible();
+    expect(screen.getByText('ARU is reviewing a dispute on this order. This date still applies.')).toBeVisible();
     expect(screen.getByRole('button', { name: /1 open dispute needs your attention/ })).toBeVisible();
     expect(within(screen.getByRole('region', { name: 'Production progress' })).getByRole('listitem', { current: 'step' })).toBeVisible();
     const workspace = within(screen.getByRole('navigation', { name: 'Order workspace' }));

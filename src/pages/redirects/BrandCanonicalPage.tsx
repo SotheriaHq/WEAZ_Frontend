@@ -10,9 +10,11 @@ import { ProfileRouteProvider } from '@/context/ProfileRouteContext';
 import { isRateLimited, TOO_MANY_REQUESTS_MESSAGE } from '@/utils/errorMessage';
 import { ProfileLayout } from '@/components/catalog/ProfileLayout';
 import { Layout } from '@/components/Layout';
+import { usePageTitleOverride } from '@/components/seo/SeoHead';
+import { PRODUCT_NAME } from '@/brand/identity';
 
 type Resolution =
-  | { key: string; ownerId: string }
+  | { key: string; ownerId: string; name?: string }
   | { key: string; error: 'not-found' | 'busy' | 'unavailable' };
 
 const BrandCanonicalPage: React.FC = () => {
@@ -36,7 +38,7 @@ const BrandCanonicalPage: React.FC = () => {
         setResolution({ key, error: 'not-found' });
         return;
       }
-      setResolution({ key, ownerId: store.ownerId });
+      setResolution({ key, ownerId: store.ownerId, name: store.displayName?.trim() });
     }).catch((error: unknown) => {
       if (active) {
         setResolution({
@@ -52,6 +54,9 @@ const BrandCanonicalPage: React.FC = () => {
   }, [slug, key, ready]);
 
   const resolved = ready && resolution?.key === key ? resolution : null;
+  // The page already knows the brand, so its title doesn't wait for the search details to load.
+  const brandName = resolved && 'ownerId' in resolved ? resolved.name : undefined;
+  usePageTitleOverride(brandName ? `${brandName} on ${PRODUCT_NAME}` : null);
   if (sessionUnconfirmed) {
     return (
       <Layout>

@@ -8,7 +8,7 @@ const ACTIVE_DISPUTE_STATUSES = new Set([
   'AWAITING_PARTY_CONSENT',
 ]);
 
-export const DISPUTE_DEADLINE_NOTE = 'In dispute with ARU admin. This date still applies.';
+export const DISPUTE_DEADLINE_NOTE = 'ARU is reviewing a dispute on this order. This date still applies.';
 
 export function isCustomOrderInDispute(order: OrderLike | null | undefined): boolean {
   if (!order) return false;
@@ -17,3 +17,14 @@ export function isCustomOrderInDispute(order: OrderLike | null | undefined): boo
     ACTIVE_DISPUTE_STATUSES.has(String(dispute.status ?? '').toUpperCase()),
   );
 }
+
+const BUYER_DISPUTE_STEPS: Record<string, string> = {
+  OPEN: 'ARU has received it.',
+  BRAND_RESPONDED: 'The maker has replied.',
+  ADMIN_REVIEW: 'ARU is reviewing it.',
+  AWAITING_PARTY_CONSENT: 'ARU has proposed a way to settle this.',
+};
+
+/** Where a shopper's dispute stands, in plain words. */
+export const buyerDisputeStep = (status: string | null | undefined): string =>
+  BUYER_DISPUTE_STEPS[String(status ?? '').toUpperCase()] ?? 'ARU has received it.';
