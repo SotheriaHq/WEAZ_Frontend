@@ -1362,9 +1362,6 @@ function CatalogShopTabSession({
                       key={p.id}
                       product={p}
                       isOwnerView={isOwner}
-                      // Same fixed picture height as Market, so a row never has
-                      // three picture heights with gaps above the titles.
-                      alignMarketCard
                       onViewProduct={(product) => openStoreProduct(product, 'store')}
                     />
                   ))

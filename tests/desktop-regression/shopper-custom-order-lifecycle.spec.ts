@@ -75,7 +75,7 @@ for(const [width,theme] of [[390,'dark'],[1440,'light']] as const){
         await expect(page.getByText('Delivery deadline',{exact:true})).toHaveCount(0);
         for(const [label,date] of [['Recorded production promise',productionAt],['Recorded delivery promise',deliveryAt]]){
           const fact=page.getByText(label,{exact:true}).locator('xpath=..');
-          const displayed=await page.evaluate(value=>new Date(value).toLocaleString(),date);
+          const displayed=await page.evaluate(value=>{const d=new Date(value);const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];return `${d.getDate()} ${m} ${d.getFullYear()}, ${new Intl.DateTimeFormat('en-GB',{hour:'numeric',minute:'2-digit',hour12:true}).format(d)}`;},date);
           await expect(fact).toContainText(displayed);
           await expect(fact).not.toContainText(/Due in|Late by/i);
         }
