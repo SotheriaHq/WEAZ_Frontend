@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Flag } from 'lucide-react';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import AuthRequiredPrompt from '@/components/auth/AuthRequiredPrompt';
 import { toast } from 'sonner';
 import Modal from '@/components/ui/Modal';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -26,7 +29,9 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
   label = 'Report',
   className,
 }) => {
+  const isAuthenticated = useSelector((state: RootState) => state.user.isAuthenticated);
   const [open, setOpen] = useState(false);
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const [reasons, setReasons] = useState<Array<{ value: string; label: string }>>([]);
   const [reasonCode, setReasonCode] = useState('');
   const [note, setNote] = useState('');
@@ -34,9 +39,11 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const selectedValidReason = reasons.some((reason) => reason.value === reasonCode);
+
   useEffect(() => {
     let mounted = true;
-    if (!open || reasons.length > 0) return;
+    if (!open || !isAuthenticated || reasons.length > 0) return;
 
     contentIntegrityApi.getReportReasonCodes()
       .then((response) => {
@@ -53,10 +60,16 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
     return () => {
       mounted = false;
     };
-  }, [open, reasons.length]);
+  }, [open, isAuthenticated, reasons.length]);
 
   const submitReport = async () => {
-    if (!reasonCode) {
+    if (!isAuthenticated) {
+      setOpen(false);
+      setShowAuthPrompt(true);
+      return;
+    }
+    if (submitting || submitted) return;
+    if (!selectedValidReason) {
       setError('Select a report reason.');
       return;
     }
@@ -84,14 +97,23 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (isAuthenticated) setOpen(true);
+          else setShowAuthPrompt(true);
+        }}
         disabled={submitted}
         className={className}
       >
         <Flag size={14} />
         {submitted ? 'Reported' : label}
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Report content" size="md" backdropStyle="light">
+      <AuthRequiredPrompt
+        isOpen={showAuthPrompt && !isAuthenticated}
+        onClose={() => setShowAuthPrompt(false)}
+        title="Sign in to report content"
+        description="Sign in to send a report to ARU for review."
+      />
+      <Modal open={open && isAuthenticated} onClose={() => setOpen(false)} title="Report content" size="md" backdropStyle="light">
         <div className="space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-300">
             Send this product or design media to ARU review. Reports do not remove content automatically.
@@ -133,7 +155,7 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
             <button
               type="button"
               onClick={() => void submitReport()}
-              disabled={submitting || submitted}
+              disabled={!isAuthenticated || !selectedValidReason || submitting || submitted}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
             >
               {submitting ? 'Reporting...' : 'Submit report'}
