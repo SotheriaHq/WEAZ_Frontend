@@ -773,8 +773,12 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                           }
                         />
                         {isCurrent ? (
-                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                            ✓ ACTIVE
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${subscription?.status === 'ACTIVE'
+                            ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                            : subscription?.status === 'PAST_DUE'
+                              ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                              : 'bg-slate-500/20 text-slate-700 dark:text-slate-300'}`}>
+                            {subscription?.status === 'ACTIVE' ? '✓ ACTIVE' : subscription?.status}
                           </span>
                         ) : null}
                       </div>
