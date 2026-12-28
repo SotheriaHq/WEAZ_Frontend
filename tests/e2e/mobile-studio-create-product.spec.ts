@@ -12,14 +12,15 @@ const garment='Embroidered festival outerwear with layered sleeves';
 const collection='Ceremony collection with a deliberately long full name';
 const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
 
-type ReplacementFixture = { mode:'failure'|'success'|'lost'|'append', posts:string[], deletes:string[], otherWrites:string[], reads:number, media:Array<{id:string;fileUploadId:string;url:string;viewSlot:string;isPrimary:boolean}> };
+type ReplacementFixture = { mode:'failure'|'success'|'lost'|'append'|'stale'|'concurrent'|'pendingCover', coverWrites:number, releaseCover?:()=>void, posts:string[], deletes:string[], otherWrites:string[], reads:number, media:Array<{id:string;fileUploadId:string;url:string;viewSlot:string;isPrimary:boolean}> };
 const replacementProduct='11111111-1111-4111-8111-111111111181';
 const oldFront='11111111-1111-4111-8111-111111111182';
 const oldBack='11111111-1111-4111-8111-111111111183';
 const newFront='11111111-1111-4111-8111-111111111184';
+const otherFront='11111111-1111-4111-8111-111111111185';
 const frontUrl=origin+'/fixture-owner-front.svg',backUrl=origin+'/fixture-owner-back.svg',newUrl=origin+'/fixture-owner-new.svg';
 function replacementFixture(mode:ReplacementFixture['mode']):ReplacementFixture{
-  return {mode,posts:[],deletes:[],otherWrites:[],reads:0,media:[
+  return {mode,coverWrites:0,posts:[],deletes:[],otherWrites:[],reads:0,media:[
     {id:oldFront,fileUploadId:oldFront,url:frontUrl,viewSlot:'FRONT',isPrimary:true},
     {id:oldBack,fileUploadId:oldBack,url:backUrl,viewSlot:'BACK',isPrimary:false},
   ]};
@@ -57,12 +58,25 @@ async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileF
         }
         return ok({id:newFront,url:newUrl,viewSlot:'LEFT_SIDE'});
       }
+      if(replacement.mode==='stale'){
+        replacement.media=replacement.media.map(m=>m.id===oldFront?{...m,id:otherFront,fileUploadId:otherFront,url:newUrl}:m);
+        return route.fulfill({status:409,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic CAS conflict'})});
+      }
       const old=replacement.media.find(m=>m.id===oldFront);
       if(old && /name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/.test(body)){
         replacement.media=replacement.media.map(m=>m.id===oldFront?{...m,id:newFront,fileUploadId:newFront,url:newUrl}:m);
       }
       if(replacement.mode==='lost')return route.abort('connectionreset');
+      if(replacement.mode==='concurrent'){
+        replacement.media=[...replacement.media].reverse().map(m=>({...m,isPrimary:m.id===oldBack}));
+      }
       return ok({id:newFront,url:newUrl,viewSlot:'FRONT'});
+    }
+    if(replacement?.mode==='pendingCover' && path.endsWith('/products/'+replacementProduct+'/media/'+oldBack+'/primary') && req.method()==='PATCH'){
+      replacement.coverWrites++;
+      await new Promise<void>(resolve=>{replacement.releaseCover=resolve;});
+      replacement.media=replacement.media.map(m=>({...m,isPrimary:m.id===oldBack}));
+      return ok({});
     }
     if(replacement && path.endsWith('/products/'+replacementProduct+'/media/'+oldFront) && req.method()==='DELETE'){
       replacement.deletes.push(path);
@@ -375,4 +389,44 @@ test('ordinary empty product slot upload omits replacement ID and retains existi
   expect(fixture.otherWrites).toEqual([]);
   await expect(page.locator('[data-slot="LEFT_SIDE"]').getByRole('img',{name:'Left Side media'})).toBeVisible();
   await expect(front).toContainText('Cover');
+});
+
+for(const mode of ['stale','concurrent'] as const) test(`persisted replacement ${mode} media change fails closed without another write`,async({page})=>{
+  const fixture=replacementFixture(mode);
+  await openReplacementEditor(page,fixture);
+  const reads=fixture.reads;
+  await dropReplacementImage(page);
+  await expect(page.locator('p[role="alert"]').filter({hasText:'The replacement could not be confirmed'})).toBeVisible({timeout:30000});
+  expect(fixture.reads).toBeGreaterThan(reads+1);
+  expect(fixture.posts).toHaveLength(1);
+  expect(fixture.posts[0]).toMatch(/name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/);
+  expect(fixture.media.map(m=>[m.id,m.isPrimary])).toEqual(mode==='stale'?[[otherFront,true],[oldBack,false]]:[[oldBack,true],[newFront,false]]);
+  await dropReplacementImage(page);
+  const save=page.getByRole('button',{name:'Save Changes',exact:true});
+  await expect(save).toBeVisible();
+  await save.click();
+  await expect(page.getByText('Reopen the product to verify its images before saving.',{exact:true})).toBeVisible();
+  expect(fixture.posts).toHaveLength(1);
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+});
+
+test('replacement is refused while an earlier persisted cover write is unresolved',async({page})=>{
+  const fixture=replacementFixture('pendingCover');
+  await openReplacementEditor(page,fixture);
+  const back=page.locator('[data-slot="BACK"]');
+  await back.hover();
+  await back.getByRole('button',{name:'Set Back as cover'}).click();
+  try{
+    await expect.poll(()=>Boolean(fixture.releaseCover)).toBe(true);
+    await dropReplacementImage(page);
+    await expect(page.getByText('Wait for the existing image changes to finish before replacing an image.',{exact:true})).toBeVisible();
+    expect(fixture.posts).toEqual([]);
+    expect(fixture.deletes).toEqual([]);
+    expect(fixture.otherWrites).toEqual([]);
+  }finally{
+    fixture.releaseCover?.();
+  }
+  await expect(back).toContainText('Cover');
+  expect(fixture.coverWrites).toBe(1);
 });
