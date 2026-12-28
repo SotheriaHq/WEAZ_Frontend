@@ -325,8 +325,8 @@ function tools(session, pace) {
       page.on('request', (request) => { if (api(request)) inflight.count += 1; });
       const done = (request) => { if (api(request)) inflight.count -= 1; };
       page.on('requestfinished', done); page.on('requestfailed', done);
-      const failures = [];
-      page.on('response', (response) => { if (api(response) && response.status() >= 500) failures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
+      const failures = []; const refused = [];
+      page.on('response', (response) => { if (api(response) && response.status() >= 500) failures.push(`${response.status()} ${new URL(response.url()).pathname}`); if (api(response) && response.status() === 400) refused.push(new URL(response.url()).pathname); });
       try {
         await page.setViewportSize({ width, height });
         // Pretends that the service failed for matching calls. Nothing reaches SIT.
@@ -350,7 +350,7 @@ function tools(session, pace) {
         if (!parseSitUrl(page.url())) throw new BlockedError('The page left weaz.me.');
         if (state.role !== 'guest' && !mayEndAtSignIn && new URL(page.url()).pathname.startsWith('/login')) throw new BlockedError(`The ${state.role} sign-in ended during the run. Run: node scripts/live-sit/run.mjs signin ${state.role}`);
         const view = {
-          page, settled, text, failures,
+          page, settled, text, failures, refused,
           path: new URL(page.url()).pathname,
           location: page.url().slice(SITE_ORIGIN.length),
           title: await page.title(),
