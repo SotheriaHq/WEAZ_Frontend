@@ -380,7 +380,7 @@ const AdminCustomOrdersPage: React.FC = () => {
                     <div className="font-semibold text-slate-900 dark:text-white">{entry.sourceTitle}</div>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <CustomOrderBadge value={entry.status} />
-                      <QueueFacts queue={entry.queue} />
+                      <QueueFacts queue={entry.queue} orderStatus={entry.status} />
                       <CustomOrderBadge value={entry.currentProgressStage ?? 'ORDER_PLACED'} type="stage" />
                       {/*
                         The dispute tag, which the status badge cannot carry: a
@@ -432,7 +432,7 @@ const AdminCustomOrdersPage: React.FC = () => {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <CustomOrderBadge value={selected.status} />
-                  <QueueFacts queue={selected.queue} />
+                  <QueueFacts queue={selected.queue} orderStatus={selected.status} />
                   <QueueOrderActions orderId={selected.id} queue={selected.queue} audience="admin" onChanged={refresh} />
                   <CustomOrderBadge value={selected.paymentStatus} type="payment" />
                   <CustomOrderBadge value={selected.currentProgressStage ?? 'ORDER_PLACED'} type="stage" />

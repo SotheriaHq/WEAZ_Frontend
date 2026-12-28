@@ -501,7 +501,7 @@ const PaymentReturnContent: React.FC = () => {
             We will send you a notification the moment it is confirmed. You can safely close this page now.
           </p>
           <p className="mt-1">
-            If you believe payment was charged, tap <strong>Verify again</strong> in a few minutes or contact support with reference <strong>{reference}</strong>.
+            If you believe payment was charged, tap <strong>Check payment status</strong> in a few minutes or contact support with reference <strong>{reference}</strong>.
           </p>
         </div>
       )}
@@ -545,7 +545,7 @@ const PaymentReturnContent: React.FC = () => {
             onClick={() => void handleVerifyAgain()}
             loading={submitting || autoVerifying || preparingUnifiedRetry}
           >
-            🔄 Verify again
+            🔄 Check payment status
           </Button>
         )}
         <Button

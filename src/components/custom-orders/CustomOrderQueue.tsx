@@ -60,7 +60,14 @@ const money = (value: number | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(
     value ?? 0,
   );
-export function QueueFacts({ queue }: { queue?: QueuePresenter | null }) {
+/** An order under issue review is not "Active" to the people reading it, even
+ * while its production capacity stays reserved. Show the same words as the
+ * order's own status, and drop the queue position for that time. */
+const ISSUE_REVIEW_STATUSES = new Set(['DISPUTED', 'DELIVERY_ISSUE_REPORTED']);
+export const isIssueReviewStatus = (status?: string | null) =>
+  typeof status === 'string' && ISSUE_REVIEW_STATUSES.has(status.trim().toUpperCase());
+
+export function QueueFacts({ queue, orderStatus }: { queue?: QueuePresenter | null; orderStatus?: string | null }) {
   const tickNow = useQueueTick(
     queue?.lane === 'PENDING' || queue?.lane === 'UP_NEXT',
     queue,
@@ -73,13 +80,13 @@ export function QueueFacts({ queue }: { queue?: QueuePresenter | null }) {
       <div className="flex flex-wrap gap-2">
         <span className="font-semibold text-violet-800 dark:text-violet-200">
           🧵{' '}
-          {queue.lane === 'TERMINAL'
+          {isIssueReviewStatus(orderStatus) ? 'Issue under review' : queue.lane === 'TERMINAL'
             ? queue.canResubmit
               ? 'Cancelled'
               : 'Completed'
             : (queueLaneLabels[queue.lane] ?? queue.lane)}
         </span>
-        {queue.position != null ? (
+        {queue.position != null && !isIssueReviewStatus(orderStatus) ? (
           <span className="py-1">
             Position {queue.position} | {queue.waitingCount} waiting
           </span>

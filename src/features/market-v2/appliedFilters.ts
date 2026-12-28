@@ -31,8 +31,10 @@ export const formatNaira = (amount: number) => formatMoney(amount);
 
 // Price bands arrive as exclusive lower bounds such as 85,000.01 so they don't
 // overlap. Shoppers read prices in whole naira, so labels show the band edges
-// rounded to the naira; the filter values themselves are unchanged.
-const bandFloor = (amount: number) => formatNaira(Math.floor(amount));
+// as whole naira; the filter values themselves are unchanged. A lower bound is
+// rounded up, because a ₦85,000 piece is not in a band that starts above
+// ₦85,000: the label reads ₦85,001, never ₦85,000.
+const bandFloor = (amount: number) => formatNaira(Math.ceil(amount));
 const bandCeiling = (amount: number) => formatNaira(Math.ceil(amount));
 
 export function formatPriceRange(min: number | null, max: number | null): string {
