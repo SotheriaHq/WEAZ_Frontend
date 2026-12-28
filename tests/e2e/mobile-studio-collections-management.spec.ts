@@ -14,7 +14,7 @@ const collections=names.map((title,i)=>({
   visibility:'PUBLIC',owner:{id:brandId,firstName:'Fixture'},coverImage:cover,isAvailableInStore:true,linkedProductCount:2,
   catalogEligibleProductCount:i===0?2:0,previewImages:[{url:cover},{url:landscape}],updatedAt:'2026-01-01T16:00:00Z',
 }));
-async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded", editorDetails = false){
+async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded", editorDetails = false, listFixtures: unknown[] = collections){
   let mode = initialMode;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue})=>{
@@ -44,7 +44,7 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     if(editorDetails && path.endsWith('/categories'))return ok([{id:'category-1',name:'Outerwear',types:[{id:'type-1',name:'Jacket'}]}]);
     if(path.endsWith('/store-collections/user/'+brandId)){
       if(mode==='failed')return route.fulfill({status:500,headers,contentType:'application/json',body:'{"message":"Fixture failure"}'});
-      return ok({items:mode==='empty'?[]:collections,hasNextPage:false});
+      return ok({items:mode==='empty'?[]:listFixtures,hasNextPage:false});
     }
     if(path.endsWith('/brands/'+brandId+'/products'))return ok({items:[
       {id:'portrait-product',name:'Portrait garment',price:10000,totalStock:3,publicationStatus:'PUBLISHED',isActive:true,thumbnail:cover,images:[cover]},
@@ -238,3 +238,48 @@ test('late published collection detail cannot hydrate a new editor after Back', 
   await expect(page.getByRole('button',{name:'Save changes',exact:true})).toHaveCount(0);
   expect(mutations).toEqual([]);
 });
+
+const mixedCollectionCards = [
+  {...collections[0],id:'mixed-0',title:'Indigo',name:'Indigo'},
+  {...collections[1],id:'mixed-1',title:'An intentionally long ceremony collection title which must remain readable at every responsive width',name:'An intentionally long ceremony collection title which must remain readable at every responsive width',visibility:'PRIVATE',publicationBlockedReason:'PRODUCTS_IN_REVIEW',status:'IN_REVIEW'},
+  {...collections[1],id:'mixed-2',title:'Empty draft',name:'Empty draft',coverImage:null,previewImages:[],linkedProductCount:0,catalogEligibleProductCount:0,publicationBlockedReason:'NO_PRODUCTS'},
+  {...collections[0],id:'mixed-3',title:'Landscape capsule',name:'Landscape capsule',coverImage:landscape,previewImages:[{url:landscape}]},
+];
+for(const width of [320,760,1280]){
+  test(`collection cards keep equal height and aligned compact media actions at ${width}px`,async({page},info)=>{
+    await page.setViewportSize({width,height:900});
+    await installOwnerMocks(page,'loaded',false,mixedCollectionCards);
+    await page.goto('/studio/store?view=collections'); await dismissConsent(page);
+    const cards=page.getByRole('article'); await expect(cards).toHaveCount(4);
+    const geometries=[];
+    for(const entry of mixedCollectionCards){
+      const card=cards.filter({has:page.getByRole('heading',{name:entry.name,exact:true})});
+      await expect(card).toBeVisible();
+      const title=card.getByRole('heading',{name:entry.name,exact:true});
+      await expect(title).toBeVisible();
+      const preview=card.getByRole('button',{name:new RegExp(`^(View collection|Open draft) ${entry.name}$`)});
+      const edit=card.getByRole('button',{name:`Edit ${entry.name}`,exact:true});
+      const remove=card.getByRole('button',{name:`Delete ${entry.name}`,exact:true});
+      const menu=card.getByRole('button',{name:`Collection actions for ${entry.name}`,exact:true});
+      await expect(preview).toBeVisible(); await expect(edit).toBeVisible(); await expect(remove).toBeVisible(); await expect(menu).toBeVisible();
+      const [outer,media,action,deleteAction,text]=await Promise.all([card.boundingBox(),preview.boundingBox(),edit.boundingBox(),remove.boundingBox(),title.boundingBox()]);
+      expect(outer&&media&&action&&deleteAction&&text).toBeTruthy();
+      geometries.push({height:outer!.height,mediaOffset:media!.y-outer!.y,actionOffset:action!.y-outer!.y,mediaHeight:media!.height});
+      expect(Math.abs(action!.y-deleteAction!.y)).toBeLessThanOrEqual(1);
+      expect(action!.y-(media!.y+media!.height)).toBeLessThanOrEqual(6);
+      expect(action!.y).toBeGreaterThanOrEqual(media!.y+media!.height-1);
+      expect(text!.x+text!.width).toBeLessThanOrEqual(outer!.x+outer!.width+1);
+      expect(await title.evaluate(node=>getComputedStyle(node).textOverflow)).toBe('clip');
+      expect(await card.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    for(const key of ['height','mediaOffset','actionOffset','mediaHeight'] as const){
+      const values=geometries.map(geometry=>geometry[key]);
+      expect(Math.max(...values)-Math.min(...values),`${key} at ${width}px`).toBeLessThanOrEqual(2);
+    }
+    await expect(page.getByText('Some linked products are still in review.',{exact:true})).toBeVisible();
+    await expect(page.getByText('Add at least one published product before going live.',{exact:true})).toBeVisible();
+    await expect(page.getByText('No images yet',{exact:true})).toBeVisible();
+    await noHorizontalOverflow(page);
+    await page.screenshot({path:info.outputPath(`equal-collection-cards-${width}.png`),fullPage:true,animations:'disabled'});
+  });
+}
