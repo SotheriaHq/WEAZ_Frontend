@@ -23,6 +23,8 @@ type Options = {
   initialType: string | null;
   initialUrl: string | null;
   embedded: boolean;
+  /** A previous public gallery selection must match the current authorized media list. */
+  preferredMediaId?: string | null;
   /** Only an authenticated, known viewer may resolve a private capability. */
   viewerId: string | null;
 };
@@ -54,7 +56,7 @@ const withStatus = (
  * hostage. State is fenced by viewer, session epoch and current gallery.
  */
 export function useDesignGalleryMedia({
-  open, itemId, collectionId, initialType, initialUrl, embedded, viewerId,
+  open, itemId, collectionId, initialType, initialUrl, embedded, viewerId, preferredMediaId,
 }: Options) {
   const queryClient = useQueryClient();
   const epoch = useSyncExternalStore(subscribeMediaSession, getMediaSessionEpoch, getMediaSessionEpoch);
@@ -65,7 +67,7 @@ export function useDesignGalleryMedia({
   // A prop from a formerly authenticated feed is not proof of current access.
   const seedAllowed = mountViewer.current === viewerScope;
   const seedUrl = seedAllowed && isUsableMediaUrl(initialUrl) ? initialUrl! : '';
-  const scope = JSON.stringify([open, viewerScope, itemId, collectionId, initialType, initialUrl, embedded]);
+  const scope = JSON.stringify([open, viewerScope, itemId, collectionId, initialType, initialUrl, embedded, preferredMediaId]);
   const liveScope = useRef(scope);
   liveScope.current = scope;
 
@@ -120,7 +122,9 @@ export function useDesignGalleryMedia({
         }
         if (parsed.length === 0) { settleSeed(); return; }
         const items = parsed.map(({ media }) => media);
-        setSnapshot({ scope, items, selectedId: items.some(media => media.id === itemId) ? itemId : items[0].id });
+        const preferred = seedAllowed && typeof preferredMediaId === 'string' && items.some(media => media.id === preferredMediaId)
+          ? preferredMediaId : null;
+        setSnapshot({ scope, items, selectedId: preferred ?? (items.some(media => media.id === itemId) ? itemId : items[0].id) });
 
         // BrandApi retains the existing exact-file/variant authorization and
         // in-flight deduplication. The gallery cache is viewer + epoch scoped;
@@ -157,7 +161,7 @@ export function useDesignGalleryMedia({
       }
     })();
     return () => { cancelled = true; };
-  }, [collectionId, embedded, epoch, initial, itemId, open, queryClient, scope, seedAllowed, seedUrl, viewerId, viewerScope]);
+  }, [collectionId, embedded, epoch, initial, itemId, open, queryClient, scope, seedAllowed, seedUrl, viewerId, viewerScope, preferredMediaId]);
 
   const activeMediaIndex = Math.max(0, visible.items.findIndex(media => media.id === visible.selectedId));
   const activeMedia = visible.items[activeMediaIndex] ?? null;
