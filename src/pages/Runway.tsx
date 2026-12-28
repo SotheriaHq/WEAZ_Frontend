@@ -884,7 +884,7 @@ const Runway: React.FC<RunwayProps> = () => {
           {!isDesignFocus && exhausted && presentationItems.length > 0 ? (
             <div className="sr-only">End of pinned matches for {pinnedQuery}</div>
           ) : null}
-          <DesignViewModal
+          <DesignViewModal showBrandHandle={false}
             open={Boolean(viewItem)}
             item={viewItem}
             onClose={closeViewModal}
@@ -923,7 +923,7 @@ const Runway: React.FC<RunwayProps> = () => {
             discoveryItems={isDesignFocus ? runwayReelsItems : undefined} discoveryHasMore={isDesignFocus ? !feedQuery.isPlaceholderData && reelsHasMore : undefined} discoveryLoadingMore={isDesignFocus ? reelsFetchingMore : undefined} onLoadMoreDiscovery={isDesignFocus ? () => void handleReelsLoadMore() : undefined}
             onPickExternal={isDesignFocus ? pickFocusedRecommendation : undefined} />
         </div>
-        <DesignViewModal open={Boolean(viewItem)} item={viewItem} onClose={closeViewModal} onCommentCountChange={count => {if (viewItem) handleCommentCountChange(viewItem.id, count);}} />
+        <DesignViewModal showBrandHandle={false} open={Boolean(viewItem)} item={viewItem} onClose={closeViewModal} onCommentCountChange={count => {if (viewItem) handleCommentCountChange(viewItem.id, count);}} />
       </div>
     );
     return (
@@ -1021,7 +1021,7 @@ const Runway: React.FC<RunwayProps> = () => {
           ) : null}
         </div>
 
-        <DesignViewModal
+        <DesignViewModal showBrandHandle={false}
           open={Boolean(viewItem)}
           item={viewItem}
           onClose={closeViewModal}
@@ -1108,7 +1108,7 @@ const Runway: React.FC<RunwayProps> = () => {
             />
           )}
         </div>
-        <DesignViewModal
+        <DesignViewModal showBrandHandle={false}
           open={Boolean(viewItem)}
           item={viewItem}
           onClose={closeViewModal}
@@ -1138,7 +1138,7 @@ const Runway: React.FC<RunwayProps> = () => {
       <div className="min-h-0 flex-1">
         <DesktopRunwayFeed remoteDiscovery key={selectedCategory + ':' + (activeFeedTag ?? '')} items={desktopStageItems} initialDesignId={desktopDesign} onActiveDesignChange={feedQuery.isPlaceholderData ? undefined : rememberDesktopDesign} hasMore={!feedQuery.isPlaceholderData && reelsHasMore} loadingMore={reelsFetchingMore} onLoadMore={() => void handleReelsLoadMore()} onCommentCountChange={handleCommentCountChange}/>
       </div>
-        <DesignViewModal open={Boolean(viewItem)} item={viewItem} onClose={closeViewModal} onCommentCountChange={count => {if (viewItem) handleCommentCountChange(viewItem.id, count);}} />
+        <DesignViewModal showBrandHandle={false} open={Boolean(viewItem)} item={viewItem} onClose={closeViewModal} onCommentCountChange={count => {if (viewItem) handleCommentCountChange(viewItem.id, count);}} />
     </div>
   );
 
@@ -1207,7 +1207,7 @@ const Runway: React.FC<RunwayProps> = () => {
           paints when feedData is absent. */}
       </div>
       {/* View modal */}
-      <DesignViewModal
+      <DesignViewModal showBrandHandle={false}
         open={Boolean(viewItem)}
         item={viewItem}
         onClose={closeViewModal}

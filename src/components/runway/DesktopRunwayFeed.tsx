@@ -240,7 +240,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, initialMediaI
           <div key={runwayIdentity(active)} data-active-design={runwayIdentity(active)} data-slide-direction={direction} className="desktop-runway-slide">
             {target ? (
               <RunwayExposure designId={runwayIdentity(active)} className="h-full min-h-0 w-full">
-                <DesignViewModalContent open item={active} onClose={() => {}}
+                <DesignViewModalContent open item={active} onClose={() => {}} showBrandHandle={false}
                   preferredMediaId={runwayIdentity(active) === initialDesignId ? initialMediaId : undefined}
                   onActiveMediaChange={onActiveMediaChange ? mediaId => onActiveMediaChange(runwayIdentity(active), mediaId) : undefined}
                   onCommentCountChange={count => onCommentCountChange?.(active.id, count)}

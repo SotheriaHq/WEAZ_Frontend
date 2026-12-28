@@ -508,7 +508,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
               >
                 {item.brandName ?? item.username ?? 'Brand'}
               </p>
-              {item.username && item.brandName !== item.username && (
+              {!isRunwayCard && item.username && item.brandName !== item.username && (
                 <p 
                   className="leading-tight text-white/80 line-clamp-1"
                   style={{ fontSize: isRunwayCard ? '0.6875rem' : 'clamp(0.5rem, 1.6vw, 0.75rem)' }}
