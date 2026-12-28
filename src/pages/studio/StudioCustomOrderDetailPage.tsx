@@ -30,7 +30,6 @@ import {
   customOrderBrandActivityDetails,
   customOrderBrandActivityLabel,
   customOrderOverdueNote,
-  customOrderPlainLabel,
   formatCustomOrderCode,
   formatMeasurementLabel,
   formatMeasurementSnapshotValue,
