@@ -8,8 +8,8 @@
 .aru-guide-title a{color:var(--guide-accent);font-size:12px;font-weight:700;text-align:right;max-width:38%;flex-shrink:0}
 .aru-guide-category-list{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain;min-width:0;align-items:center;padding:0 2px}
 .aru-guide-category{position:relative;display:flex;align-items:center;gap:5px;flex:none;background:none;border:0;color:var(--guide-muted);min-height:40px;white-space:nowrap;padding:5px 2px;font-size:13px;font-weight:650}
-.aru-guide-category[aria-pressed=true]{font-weight:750;color:var(--guide-accent)}
-.aru-guide-category[aria-pressed=true]::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:4px;background:var(--guide-accent)}
+.aru-guide-category[aria-pressed=true]{font-weight:800;color:var(--guide-ink);transform:scale(1.04)}
+
 .aru-guide-category small{font-size:11px;color:inherit}
 .aru-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;height:clamp(calc(560px + 5.2rem),calc(100dvh - 5.8rem),calc(790px + 5.2rem));min-width:0;min-height:0}
 /* Reserve the exact body, caption and legend slots. Neither a longer note
@@ -25,8 +25,8 @@
 .aru-guide-view-row{display:flex;align-items:stretch;justify-content:center;min-width:0;gap:5px}
 .aru-guide-view-options{display:flex;align-items:stretch;min-width:0;gap:2px}
 .aru-guide-view-options button,.aru-guide-measuring-view{background:transparent;border:1px solid var(--guide-line);color:var(--guide-ink);border-radius:6px;font-size:11px;font-weight:650;padding:3px 5px;white-space:normal;overflow-wrap:anywhere;min-width:0;line-height:1.15}
-.aru-guide-view-options button[aria-pressed=true]{border-color:var(--guide-accent);color:var(--guide-accent);font-weight:750}
-.aru-guide-measuring-view:not(:disabled){color:var(--guide-accent);border-color:var(--guide-accent)}
+.aru-guide-view-options button[aria-pressed=true]{color:var(--guide-ink);font-weight:800;transform:scale(1.04)}
+.aru-guide-measuring-view:not(:disabled){color:var(--guide-ink)}
 .aru-guide-view-options button:disabled,.aru-guide-measuring-view:disabled{opacity:.65;cursor:default}
 .aru-guide-rotation{display:flex;align-items:center;flex:1;max-width:230px;min-width:0;gap:5px;color:var(--guide-muted);font-size:11px;font-weight:650}
 .aru-guide-rotation input{width:100%;min-width:0;accent-color:var(--guide-accent)}
@@ -36,14 +36,14 @@
 .aru-guide-details{display:grid;grid-template-rows:auto minmax(0,1fr);gap:7px;min-width:0;min-height:0}
 .aru-guide-side-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;min-width:0;align-items:stretch;border-bottom:1px solid var(--guide-line)}
 .aru-guide-side-tabs button{position:relative;border:0;background:transparent;color:var(--guide-muted);min-height:40px;min-width:0;padding:5px 3px;font-size:12px;font-weight:650;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:center}
-.aru-guide-side-tabs button[aria-selected=true]{color:var(--guide-accent);font-weight:750}
-.aru-guide-side-tabs button[aria-selected=true]::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:4px;background:var(--guide-accent)}
+.aru-guide-side-tabs button[aria-selected=true]{color:var(--guide-ink);font-weight:800;transform:scale(1.04)}
+/* The chosen tab shows by weight and a slight scale; no coloured underline. */
 .aru-guide-details>.aru-guide-rail,.aru-guide-details>.aru-guide-instructions{grid-row:2;grid-column:1;min-height:0;min-width:0}
 .aru-guide-details>.aru-guide-rail[hidden],.aru-guide-details>.aru-guide-instructions[hidden]{display:none}
 .aru-guide-rail{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;gap:4px}
-.aru-guide-search{height:36px;min-width:0;width:100%;background:transparent;border:0;padding:5px;color:var(--guide-ink);font-size:16px}
+.aru-guide-search{height:36px;min-width:0;width:100%;background:transparent;border:0;border-radius:12px;padding:5px 10px;color:var(--guide-ink);font-size:16px}
 .aru-desktop-guide input.aru-guide-search:focus{box-shadow:none!important;outline:none!important}
-.aru-desktop-guide input.aru-guide-search:focus-visible{outline:2px solid var(--guide-accent)!important;outline-offset:-2px}
+.aru-desktop-guide input.aru-guide-search:focus-visible{outline:none!important;transform:scale(1.01)}
 @media(forced-colors:active){.aru-desktop-guide input.aru-guide-search:focus-visible{outline-color:Highlight!important}}
 
 .aru-guide-section{display:flex;flex-direction:column;min-width:0;min-height:0}

@@ -879,7 +879,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         )}
         <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 ${isStudioStoreView ? '' : 'max-lg:relative max-lg:flex max-lg:flex-1 max-lg:min-h-0 max-lg:overflow-hidden max-lg:gap-0'}`}>
           <div className={`lg:col-span-8 flex flex-col gap-6 ${isStudioStoreView ? '' : 'max-lg:w-full max-lg:min-h-0 max-lg:gap-2 max-lg:pb-14'}`}>
-            <div className={`w-full overflow-hidden rounded-2xl ${isStudioStoreView ? '' : 'max-lg:flex-1 max-lg:min-h-0 max-lg:flex max-lg:items-center max-lg:justify-center max-lg:[&>div]:h-full max-lg:[&>div]:max-h-full max-lg:[&_img]:max-h-full max-lg:[&_video]:max-h-full'}`}>
+            <div className={`w-full overflow-hidden rounded-2xl ${isStudioStoreView ? '' : 'max-lg:flex-1 max-lg:min-h-0 max-lg:flex max-lg:items-end max-lg:justify-center max-lg:[&>div]:h-full max-lg:[&>div]:max-h-full max-lg:[&_img]:max-h-full max-lg:[&_video]:max-h-full max-lg:[&_img]:rounded-2xl max-lg:[&_video]:rounded-2xl'}`}>
               {activeMedia ? (
                 <SignedMediaItem
                   media={activeMedia}

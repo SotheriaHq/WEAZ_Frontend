@@ -1118,19 +1118,14 @@ function CatalogShopTabSession({
                       setSelectedCategory(cat.slug);
                     })}
                     aria-pressed={active}
-                    className={`relative shrink-0 pb-3 pt-2 text-sm font-semibold transition-colors ${
+                    className={`relative shrink-0 pb-3 pt-2 text-sm transition-transform ${
+                      // The chosen category is shown by weight and a slight scale, not a coloured underline.
                       active
-                        ? 'text-purple-700 dark:text-purple-300'
-                        : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                        ? 'scale-105 font-bold text-[color:var(--wiez-text-primary)]'
+                        : 'font-semibold text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                     }`}
                   >
                     {cat.label}
-                    <span
-                      aria-hidden="true"
-                      className={`absolute inset-x-0 bottom-0 mx-auto h-0.5 w-7 rounded-full transition-all ${
-                        active ? 'bg-purple-600 dark:bg-purple-300' : 'bg-transparent'
-                      }`}
-                    />
                   </button>
                 );
               })}
@@ -1207,7 +1202,7 @@ function CatalogShopTabSession({
                           name="category"
                           checked={selectedCategory === cat.slug}
                           onChange={() => setSelectedCategory(cat.slug)}
-                          className="h-4 w-4 border-gray-300 text-purple-600 focus:ring-0"
+                          className="h-4 w-4 border-gray-300 accent-[color:var(--wiez-text-primary)] focus:ring-0"
                         />
                         <span>{cat.label}</span>
                       </label>
@@ -1224,6 +1219,7 @@ function CatalogShopTabSession({
                       value={minPrice ?? ''}
                       onChange={(e) => setMinPrice(e.target.value ? Number(e.target.value) : undefined)}
                       placeholder="Min"
+                      aria-label="Minimum price"
                       className="wiez-search-input px-3 py-2 text-sm"
                     />
                     <input
@@ -1232,6 +1228,7 @@ function CatalogShopTabSession({
                       value={maxPrice ?? ''}
                       onChange={(e) => setMaxPrice(e.target.value ? Number(e.target.value) : undefined)}
                       placeholder="Max"
+                      aria-label="Maximum price"
                       className="wiez-search-input px-3 py-2 text-sm"
                     />
                   </div>
@@ -1351,7 +1348,7 @@ function CatalogShopTabSession({
                     {hasProductFilters ? (
                       <div role="status" className="py-6 text-center text-theme">
                         <p className="text-sm font-semibold">No pieces match your filters</p>
-                        <button type="button" className="mt-2 text-sm font-semibold text-[color:var(--brand-accent)]" onClick={() => { clearFilters(); setSearch(''); setSortBy('newest'); }}>Clear all filters</button>
+                        <button type="button" className="mt-2 text-sm font-semibold text-link" onClick={() => { clearFilters(); setSearch(''); setSortBy('newest'); }}>Clear all filters</button>
                       </div>
                     ) : <StoreEmptyState type="no-products" isOwner={isOwner} />}
                   </div>
@@ -1363,6 +1360,9 @@ function CatalogShopTabSession({
                       key={p.id}
                       product={p}
                       isOwnerView={isOwner}
+                      // Same fixed picture height as Market, so a row never has
+                      // three picture heights with gaps above the titles.
+                      alignMarketCard
                       onViewProduct={(product) => openStoreProduct(product, 'store')}
                     />
                   ))
