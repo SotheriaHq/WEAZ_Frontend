@@ -25,6 +25,7 @@ import { normalizeProductDto, type ProductDto } from '@/api/ProductApi';
 import useCachedResource from '@/hooks/useCachedResource';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import { formatPrice } from '@/utils/helpers';
+import { PriceEstimate } from '@/currency/PriceEstimate';
 import useSignedFileUrl from '@/hooks/useSignedFileUrl';
 import { SizeFitApi } from '@/api/SizeFitApi';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
@@ -1029,6 +1030,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                       <span className="aru-price-former">{formatPrice(compareAt)}</span>
                     ) : null}
                   </div>
+                  <PriceEstimate amount={currentPrice} />
                 </div>
 
                 {(colors.length > 0 || availableSizes.length > 0) ? (
