@@ -3973,10 +3973,8 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 
 /* Keep the product menu in the title/status group rather than stretching a title row. */
 [data-studio-product-body] { container-type: inline-size; }
-@container (max-width: 8.75rem) {
-  [data-studio-product-body] [data-studio-product-meta] { grid-column: 1 / -1; }
-  [data-studio-product-body] [data-studio-product-menu] { grid-row: 1; }
-}
+/* The second column keeps the two owner controls beside title and stock. */
+[data-studio-product-body] [data-studio-product-edit] { align-self: center; }
 
 /* Shared compact commerce footer. Equal-width cards use equal layout, independent of price text. */
 .aru-product-tile-footer-container { container-type: inline-size; }
@@ -4006,4 +4004,30 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   .aru-product-tile-footer { grid-template-columns: minmax(0, 1fr) max-content; }
   .aru-product-tile-footer-actions { flex-wrap: nowrap; }
   .aru-product-tile-footer-actions > .wiez-bag-it-button--compact { flex: 0 0 max-content; }
+}
+/* Studio owners always see price and Bag It beside one another. The price
+   keeps the flexible track; the control compacts to its glyph if necessary. */
+.aru-studio-product-footer .aru-product-tile-footer {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+.aru-studio-product-footer .aru-product-tile-footer-actions { flex-wrap: nowrap; }
+.aru-studio-product-footer .aru-studio-bag-it { flex: 0 0 max-content; min-height: 36px; }
+@container (max-width: 11rem) {
+  .aru-studio-product-footer .aru-studio-bag-it {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+    gap: 0;
+  }
+  .aru-studio-product-footer .aru-studio-bag-it [data-bag-it-label],
+  .aru-studio-product-footer .aru-studio-bag-it [data-bag-it-arrow] { display: none; }
+  .aru-studio-product-footer .aru-studio-bag-it .wiez-bag-it-chip svg { width: 18px; height: 18px; }
+}
+@container (max-width: 7rem) {
+  /* The narrow desktop grid can be tighter than a mobile card. Reuse the
+     normal readable text size rather than forcing ordinary prices to wrap. */
+  .aru-studio-product-footer .aru-price-current { font-size: 0.875rem; }
 }
