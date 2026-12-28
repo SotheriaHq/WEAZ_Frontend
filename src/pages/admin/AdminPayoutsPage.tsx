@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { isAdminRecordId, visibleAdminRecord, type AdminRecordSelection } from './adminExactRecord';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { getPayoutStatusMeta } from '@/components/payouts/payoutStatus';
 import { adminPayoutsApi } from '@/api/AdminApi';
@@ -89,15 +90,10 @@ const AdminPayoutsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Payouts' }]} />
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">💰 Payouts</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Only one admin can actively work a payout at a time.
-          </p>
-        </div>
-
-        <div className="w-full md:w-72">
+      <AdminPageHeader
+        title="Payouts"
+        description="Only one admin can actively work a payout at a time."
+        actions={<div className="w-full md:w-72">
           <UniversalSelect
             label="Status"
             value={statusFilter}
@@ -105,8 +101,8 @@ const AdminPayoutsPage: React.FC = () => {
             options={statusOptions}
             placeholder="Filter by status"
           />
-        </div>
-      </div>
+        </div>}
+      />
 
       {linkedError && <p role="alert" className="text-sm text-theme-secondary">{linkedError}</p>}
       {error && <div className="text-red-500 text-sm">{error}</div>}

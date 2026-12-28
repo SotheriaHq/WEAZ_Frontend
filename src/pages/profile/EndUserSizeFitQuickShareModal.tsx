@@ -8,6 +8,7 @@ import type { SizeFitShareDto, SizeFitSharePolicy, SizeFitSharesPayload } from '
 import SearchApi from '@/api/SearchApi';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import type { SearchItem } from '@/types/search';
+import { shareFittingsError } from './shareFittingsError';
 
 interface EndUserSizeFitQuickShareModalProps {
   open: boolean;
@@ -35,6 +36,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
   const dialogRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const descriptionId = useId();
+  const shareErrorId = useId();
   useOverlayBackClose(open, onClose);
   useFocusTrap({
     active: open,
@@ -50,6 +52,8 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
   const [canReshare, setCanReshare] = useState(false);
   const [activeTab, setActiveTab] = useState<'share' | 'incoming' | 'granted'>('share');
 
+  const [shareError, setShareError] = useState<string | null>(null);
+  const chosenTarget = useRef<string | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [revokeId, setRevokeId] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<SearchItem[]>([]);
@@ -77,7 +81,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
 
   useEffect(() => {
     const trimmed = shareTarget.trim();
-    if (trimmed.length < 2) {
+    if (trimmed.length < 2 || trimmed === chosenTarget.current) {
       setSuggestions([]);
       setShowSuggestionsDropdown(false);
       return;
@@ -89,8 +93,10 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
       SearchApi.search({ q: trimmed, type: 'profile', limit: 8 }, controller.signal)
         .then((res) => {
           if (res?.items) {
-            setSuggestions(res.items);
-            setShowSuggestionsDropdown(res.items.length > 0);
+            // Only a username can receive a share; a name alone can't be looked up.
+            const people = res.items.filter((item) => item.subtitle);
+            setSuggestions(people);
+            setShowSuggestionsDropdown(people.length > 0);
           }
         })
         .catch(() => {})
@@ -109,11 +115,17 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
 
   const handleShare = async () => {
     if (!shareTarget.trim()) return;
-    await onShare({
-      targetUserIdentifier: shareTarget.trim(),
-      canReshare,
-      note: shareNote.trim() || undefined,
-    });
+    setShareError(null);
+    try {
+      await onShare({
+        targetUserIdentifier: shareTarget.trim(),
+        canReshare,
+        note: shareNote.trim() || undefined,
+      });
+    } catch (error) {
+      setShareError(shareFittingsError(error));
+      return;
+    }
     setShareTarget('');
     setShareNote('');
     setCanReshare(false);
@@ -121,6 +133,8 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
   };
 
   const handleSelectSuggestion = (username: string) => {
+    chosenTarget.current = username;
+    setShareError(null);
     setShareTarget(username);
     setShowSuggestionsDropdown(false);
   };
@@ -255,19 +269,22 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                     <div ref={dropdownRef} className="relative">
                       <input
                         value={shareTarget}
-                        onChange={(event) => setShareTarget(event.target.value)}
+                        onChange={(event) => { setShareError(null); setShareTarget(event.target.value); }}
+                        aria-label="Username or email"
+                        aria-invalid={shareError ? true : undefined}
+                        aria-describedby={shareError ? shareErrorId : undefined}
                         className="w-full rounded-lg neu-modal-inset px-3 py-2 text-sm text-[color:var(--neu-text)] focus:outline-none focus:ring-1 focus:ring-focus/40"
                         placeholder="Username or email"
                       />
                       
                       {/* Real-time search suggestions dropdown */}
                       {showSuggestionsDropdown && suggestions.length > 0 ? (
-                        <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-48 overflow-y-auto rounded-xl border border-gray-100 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-zinc-950">
+                        <div className="mt-1 max-h-48 overflow-y-auto rounded-xl border border-gray-100 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-zinc-950">
                           {suggestions.map((item) => (
                             <button
                               type="button"
                               key={item.id}
-                              onClick={() => handleSelectSuggestion(item.subtitle || item.title)}
+                              onClick={() => handleSelectSuggestion(String(item.subtitle).replace(/^@+/, ''))}
                               className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-gray-50 dark:hover:bg-white/5"
                             >
                               <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-gray-200 dark:border-white/10 bg-gray-100 dark:bg-white/10">
@@ -283,11 +300,9 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                                 <p className="font-semibold text-gray-900 dark:text-white truncate">
                                   {item.title}
                                 </p>
-                                {item.subtitle ? (
-                                  <p className="text-[10px] text-gray-500 truncate">
-                                    @{item.subtitle}
-                                  </p>
-                                ) : null}
+                                <p className="text-[10px] text-gray-500 truncate">
+                                  @{String(item.subtitle).replace(/^@+/, '')}
+                                </p>
                               </div>
                             </button>
                           ))}
@@ -309,6 +324,8 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                     />
                   </div>
 
+                  {shareError ? <p id={shareErrorId} role="alert" className="text-sm text-rose-700 dark:text-rose-300">{shareError}</p> : null}
+
                   {/* Allow re-share toggle comes BEFORE the button */}
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
                     <label className="inline-flex items-center gap-2 text-sm text-[color:var(--neu-text)] cursor-pointer">
@@ -325,7 +342,7 @@ export const EndUserSizeFitQuickShareModal: React.FC<EndUserSizeFitQuickShareMod
                       type="button"
                       onClick={() => void handleShare()}
                       disabled={saving || !shareTarget.trim()}
-                      className="rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-sm font-semibold px-4.5 py-2 disabled:opacity-60 inline-flex items-center justify-center gap-2 transition"
+                      className="shrink-0 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold px-5 py-2 disabled:opacity-60 inline-flex items-center justify-center gap-2 transition"
                     >
                       {saving ? <MuseLoader size={16} /> : null}
                       Share fittings

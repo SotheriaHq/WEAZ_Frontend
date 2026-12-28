@@ -887,8 +887,9 @@ const Runway: React.FC<RunwayProps> = () => {
       <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full flex-col gap-0 overflow-hidden bg-[color:var(--surface-primary)] px-2 pb-2">
         <RunwayQueueNotices />
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <h2 className="truncate text-sm font-semibold">{isDesignFocus ? focusTitle : <>Pinned to “{pinnedQuery}”</>}</h2>
-          <div className="flex items-center gap-3 text-sm"><button type="button" onClick={exitPinnedToDefaultFeed}>{isDesignFocus ? '↩️ Back' : 'Exit pin'}</button>{!isDesignFocus && <button type="button" onClick={broadenPinnedSearch}>Broaden search</button>}</div>
+          {/* The design panel beside the stage already shows the design's name, so in design focus the heading is for screen readers only. */}
+          <h2 className={isDesignFocus ? 'sr-only' : 'truncate text-sm font-semibold'} data-testid="runway-focus-heading">{isDesignFocus ? focusTitle : <>Pinned to “{pinnedQuery}”</>}</h2>
+          <div className="ml-auto flex items-center gap-3 text-sm"><button type="button" onClick={exitPinnedToDefaultFeed}>{isDesignFocus ? '↩️ Back' : 'Exit pin'}</button>{!isDesignFocus && <button type="button" onClick={broadenPinnedSearch}>Broaden search</button>}</div>
         </div>
         <div className="min-h-0 flex-1">
           <DesktopRunwayFeed remoteDiscovery focusComments={focusCommentsRequested} key={isDesignFocus ? 'focus:'+pinnedAnchorId : 'search:'+pinnedQuery} items={presentationItems} initialDesignId={isDesignFocus ? pinnedAnchorId : desktopDesign} onActiveDesignChange={isDesignFocus ? undefined : rememberDesktopDesign} hasMore={hasMore} loadingMore={pinnedFeed.isFetching} onLoadMore={() => {if (pinnedFeed.data?.nextCursor) setPinnedCursor(pinnedFeed.data.nextCursor);}} onCommentCountChange={handleCommentCountChange}

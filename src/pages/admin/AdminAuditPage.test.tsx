@@ -29,6 +29,13 @@ describe('Audit Log free search',()=>{
     await screen.findByText('Dispute Resolved');
     expect(list.mock.calls.every(([query])=>!('action' in query))).toBe(true);
   });
+  it('names the staff member and the item when the server sends them, and says so when it does not',async()=>{
+    list.mockResolvedValue(result([{...row,id:'log-2',actor:{email:'a@example.test',firstName:'Fixture',lastName:'Person'},targetLabel:'Fixture Kaftan'},row]));
+    render(<MemoryRouter><AdminAuditPage/></MemoryRouter>);
+    expect(await screen.findByText('Fixture Person')).toBeInTheDocument();
+    expect(screen.getByText(/Fixture Kaftan/)).toBeInTheDocument();
+    expect(screen.getByText('Staff member fixture-')).toBeInTheDocument();
+  });
   it('shows a short local error and suppresses stale results or raw enum details',async()=>{
     render(<MemoryRouter><AdminAuditPage/></MemoryRouter>);
     await screen.findByText('Dispute Resolved');

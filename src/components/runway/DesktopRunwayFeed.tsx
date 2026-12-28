@@ -158,6 +158,27 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
     }
     else if (event.key === 'Home' || event.key === 'End') {event.preventDefault(); move(event.key === 'Home' ? 0 : source.length-1);}
   };
+  // Right after the page opens nothing has focus, so the keys land on the page
+  // itself. They still move the stage then; a focused field or window keeps its own.
+  useEffect(() => {
+    const onPageKey = (event: KeyboardEvent) => {
+      const stage = viewport.current;
+      const onPage = event.target === document.body || event.target === document.documentElement;
+      if (!stage || !onPage || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (document.querySelector('dialog[open],[aria-modal="true"],.desktop-runway-guide')) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        stepRef.current(event.key === 'ArrowDown' ? 1 : -1);
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        const gallery = stage.querySelector<HTMLElement>('[data-runway-gallery="true"]');
+        if (!gallery) return;
+        event.preventDefault();
+        gallery.dispatchEvent(new KeyboardEvent('keydown', {key:event.key,bubbles:true,cancelable:true}));
+      }
+    };
+    document.addEventListener('keydown', onPageKey);
+    return () => document.removeEventListener('keydown', onPageKey);
+  }, []);
   const swipeStart = useRef<{x:number;y:number}|null>(null);
   useEffect(() => {
     const root = viewport.current;

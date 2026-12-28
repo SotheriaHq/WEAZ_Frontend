@@ -77,6 +77,18 @@ describe('SeoHead', () => {
   });
 
   it.each([
+    ['/admin/disputes', 'Disputes'], ['/admin/finance', 'Finance'], ['/admin/orders', 'Orders'],
+    ['/admin/needs-attention', 'Needs Attention'], ['/admin/finance/settlement-policies', 'Settlement Policies'],
+    ['/admin/orders/ord-secret', 'Order'], ['/admin/finance/payments/ref-secret', 'Payment'],
+    ['/admin/brands/brand-secret/verification-review', 'Brand Verification'],
+  ])('names the admin page %s without its record', (path, label) => {
+    render(<MemoryRouter initialEntries={[path]}><SeoHead /></MemoryRouter>);
+    expect(document.title).toBe(`${label} | Admin | ARU`);
+    expect(robots()).toBe('noindex,nofollow');
+    expect(SeoApi.resolvePageMeta).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ['/profile?tab=orders&kind=standard&name=private','/profile','Orders'],
     ['/profile?tab=orders&kind=custom&reference=secret','/profile','Orders'],
     ['/settings?tab=account-security&email=private','/settings','Account Security'],

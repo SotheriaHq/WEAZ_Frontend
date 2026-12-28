@@ -617,6 +617,7 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
             onSend={handleSend}
             disabled={loading}
             placeholder="Type a message…"
+            quickReplySide={actorSurface === 'BUYER' ? 'buyer' : 'seller'}
           />
         )}
       </div>

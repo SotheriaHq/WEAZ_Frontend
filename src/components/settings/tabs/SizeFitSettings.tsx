@@ -212,10 +212,10 @@ const SizeFitSettings: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/profile')}
+            onClick={() => navigate('/profile?tab=fits')}
             className="rounded-lg border border-gray-300 dark:border-white/20 text-sm px-4 py-2 hover:bg-gray-50 dark:hover:bg-white/5"
           >
-            Open Full Size/Fits Modal
+            Edit my measurements
           </button>
         </div>
       </div>
