@@ -254,10 +254,11 @@ function CatalogShopTabSession({
   const [searchCollapsed, setSearchCollapsed] = useState(true); // Collapsed by default
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const { data: categories = [] } = useCachedResource<ProductCategory[]>({
-    queryKey: ['catalog-shop', 'product-categories'],
+    // Only the categories this store has products in, so no choice leads to an empty list.
+    queryKey: ['catalog-shop', 'product-categories', brandId],
     queryFn: async ({ signal }) => {
       try {
-        const response = await apiClient.get<ProductCategory[]>('/products/categories', { signal });
+        const response = await apiClient.get<ProductCategory[]>('/products/categories', { params: { brandId }, signal });
         // A response that is not a list (an error body, an empty object) must
         // not take the whole Store down when the tabs are built from it.
         const list = unwrapApiResponse(response.data);
