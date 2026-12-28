@@ -301,7 +301,18 @@ export type PaymentBreakdown = {
   evidence: 'VERIFIED' | 'REVIEW' | 'UNAVAILABLE';
 };
 
+export interface BuyerPaymentRefund {
+  orderType: 'STANDARD' | 'CUSTOM';
+  orderId: string;
+  status: string;
+  amount: number;
+  currency: string;
+  updatedAt: string;
+}
+
 export interface BuyerPaymentHistoryItem {
+  /** Orders from this payment whose money is going back. Older servers leave it out. */
+  refunds?: BuyerPaymentRefund[];
   reference: string;
   gateway: string;
   subjectType: 'STANDARD_ORDER' | 'CUSTOM_ORDER' | 'UNIFIED_CHECKOUT';
