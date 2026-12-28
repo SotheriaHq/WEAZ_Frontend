@@ -659,7 +659,7 @@ const SignUpPage = () => {
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
-                  <div id="signup-password-feedback" className="mb-2 min-h-4 break-words text-xs leading-4" aria-live="polite">
+                  <div id="signup-password-feedback" className="min-h-4 break-words text-xs leading-4" aria-live="polite">
                     {errors.password ? <p className="auth-error-text text-xs ml-1" role="alert">{errors.password.message}</p> : (
                       <PasswordPolicyFeedback id="signup-password-policy" password={watchPassword} compact />
                     )}
@@ -667,7 +667,7 @@ const SignUpPage = () => {
                 </div>
 
                 {/* Confirm Password */}
-                <div className="grid min-w-0 content-start gap-1">
+                <div className="grid min-w-0 content-start gap-1 pt-2">
                   <label htmlFor="signup-confirmPassword" className="text-xs font-bold auth-label uppercase tracking-widest ml-1">
                     Confirm Password
                   </label>
