@@ -20,19 +20,30 @@ export class IssueReportError extends Error {}
 const serverMessage = (error: unknown) =>
   String((error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message ?? '');
 
-/**
- * Uploads the photos, opens the report with them, then puts them in the order
- * conversation, where the maker and ARU can open them.
- */
-export async function sendIssueReport(orderId: string, report: IssueReport): Promise<{ photosShared: boolean }> {
+async function uploadIssuePhotos(photos: readonly File[]): Promise<string[]> {
   const photoIds: string[] = [];
   try {
-    for (const photo of report.photos) {
+    for (const photo of photos) {
       photoIds.push((await messagingApi.uploadMessageAttachment(photo)).id);
     }
   } catch (error) {
     throw new IssueReportError(getPictureUploadMessage(error, 'We couldn’t upload your photos, so the report wasn’t sent. Please try again.'));
   }
+  return photoIds;
+}
+
+const photoMessage = (photoIds: string[]) => ({
+  clientMessageId: crypto.randomUUID(),
+  bodyText: 'Photos for the problem I reported.',
+  attachmentFileIds: photoIds,
+});
+
+/**
+ * Uploads the photos, opens the report with them, then puts them in the order
+ * conversation, where the maker and ARU can open them.
+ */
+export async function sendIssueReport(orderId: string, report: IssueReport): Promise<{ photosShared: boolean }> {
+  const photoIds = await uploadIssuePhotos(report.photos);
 
   try {
     await customOrdersBuyerApi.reportIssue(orderId, {
@@ -47,11 +58,31 @@ export async function sendIssueReport(orderId: string, report: IssueReport): Pro
   }
 
   try {
-    await messagingApi.sendCustomOrderMessage(orderId, {
-      clientMessageId: crypto.randomUUID(),
-      bodyText: 'Photos for the problem I reported.',
-      attachmentFileIds: photoIds,
-    });
+    await messagingApi.sendCustomOrderMessage(orderId, photoMessage(photoIds));
+    return { photosShared: true };
+  } catch {
+    return { photosShared: false };
+  }
+}
+
+/** The same for a ready-made order, where photos are optional. */
+export async function sendOrderProblem(
+  orderId: string,
+  report: Pick<IssueReport, 'description' | 'photos'>,
+): Promise<{ photosShared: boolean }> {
+  const photoIds = await uploadIssuePhotos(report.photos);
+
+  try {
+    await messagingApi.openOrderDispute(orderId, { description: report.description });
+  } catch (error) {
+    throw new IssueReportError(/active dispute already exists/i.test(serverMessage(error))
+      ? 'ARU already has a report on this order and is looking into it.'
+      : 'We couldn’t send your report. Please try again.');
+  }
+
+  if (photoIds.length === 0) return { photosShared: true };
+  try {
+    await messagingApi.sendOrderMessage(orderId, photoMessage(photoIds));
     return { photosShared: true };
   } catch {
     return { photosShared: false };
