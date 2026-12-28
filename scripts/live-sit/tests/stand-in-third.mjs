@@ -3,7 +3,14 @@ const DESIGN = 'c3bbb7a8-c19c-4f56-b4a2-c5f3a9662aef';
 const ORDER = '00000000-0000-4000-8000-000000000040';
 const CODE = `#${ORDER.slice(0, 8)}`;
 
+/** Two finished custom orders of the shopper: one just delivered, one past its 72 hours. */
+const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+export const FINISHED = [[33, 1], [34, 9]].map(([n, days]) => ({ id: `00000000-0000-4000-8000-0000000000${n}`, orderNumber: `CO-DONE${n}`, status: 'COMPLETED', deliveredAt: daysAgo(days), completedAt: daysAgo(days), brand: { name: 'Stand-in' }, disputes: [], timelineEvents: [] }));
+
 export const thirdApi = (path, role, faults) => {
+  const done = role === 'shopper' && FINISHED.find((order) => path === `/custom-orders/${order.id}`);
+  if (done) return done;
+  if (path === `/designs/${DESIGN}/custom-order-configuration`) return { id: 'configuration' };
   if (path === `/designs/${DESIGN}`) return { id: DESIGN, title: 'Navy Agbada', status: 'PUBLISHED' };
   if (role === 'shopper' && path === '/store/cart') return { items: [] };
   if (role === 'shopper' && path === '/custom-orders/checkout-bag') return { items: [] };
@@ -29,6 +36,9 @@ export function thirdPages({ pathname, searchParams }, faults, role) {
     if (tab === 'fits') parts.push('<div role="dialog">My measurements</div>');
     parts.push(`<button onclick="share.hidden=false">Quick Share</button><div role="dialog" id="share" hidden><input aria-label="Username or email" oninput="hit.textContent='${faults.twoAts ? '@@' : '@'}the02liners'"><p id="hit"></p></div>`);
   }
+  const done = FINISHED.findIndex((order) => order.id === searchParams.get('orderId'));
+  if (pathname === '/profile' && done >= 0) parts.push(`<p>${FINISHED[done].orderNumber} Completed</p>${done === 0 || faults.lateReport ? `<details><summary>Report issue</summary><label>What went wrong<textarea></textarea></label>${faults.noPhoto ? '' : '<input type="file">'}</details>` : ''}`);
+  if (pathname === '/custom-orders/new') parts.push(`<label><input type="checkbox" ${faults.ticked ? 'checked' : ''}>I confirm these measurement values are the exact snapshot I want</label>`);
   if (pathname === '/orders') parts.push(`<main><button onclick="std.hidden=true;cus.hidden=false">Custom orders tab</button><p>${faults.twoNumbers ? '#ORD-0000' : CODE}</p><div id="std"><p>Total orders</p><p>1</p><p>In progress</p><p>0</p><p>Completed</p><p>${faults.uncounted ? 0 : 1}</p></div><div id="cus" hidden><p>Custom orders</p><p>1</p><p>In progress</p><p>0</p><p>Action needed</p><p>${faults.uncounted ? 0 : 1}</p></div></main>`);
   if (pathname === `/orders/${ORDER}`) parts.push(`<p>Order ID ${CODE}</p>`);
   if (pathname === '/checkout') parts.push(`<p>Your bag is empty</p><script>history.replaceState(null,'','${faults.bagToRunway ? '/runway' : '/bag'}')</script>`);

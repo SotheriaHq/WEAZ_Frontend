@@ -2,7 +2,7 @@
 // request handler. Nothing leaves the computer. `faults` plants defects so the
 // tests can show that a flow fails when the site is wrong.
 import { API_ORIGIN, SITE_ORIGIN } from '../guard.mjs';
-import { thirdApi, thirdPages } from './stand-in-third.mjs';
+import { FINISHED, thirdApi, thirdPages } from './stand-in-third.mjs';
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const BRAND = uuid(1); const OTHER = uuid(2); const OWNER = uuid(3);
@@ -183,7 +183,7 @@ export function standIn({ faults = {} } = {}) {
     if (path.startsWith('/brands/')) return no(403);
     if (path === '/store/status') return ok({ isStoreOpen: Boolean(faults.openUnapproved) });
     if (role === 'shopper' && path === '/store/orders') return ok({ items: [standardOrder()] });
-    if (role === 'shopper' && path === '/custom-orders') return ok([customOrder()]);
+    if (role === 'shopper' && path === '/custom-orders') return ok([customOrder(), ...FINISHED]);
     if (role === 'shopper' && path.startsWith('/custom-orders/')) return ok(customOrder());
     if (role === 'shopper' && path.startsWith('/store/orders/')) return path.endsWith(uuid(41)) && !faults.otherOrder ? no(404) : ok(standardOrder());
     return no(404);

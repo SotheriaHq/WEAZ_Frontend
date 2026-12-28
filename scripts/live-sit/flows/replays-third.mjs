@@ -16,6 +16,12 @@ export function sizesInOrder(sizes) {
   return places.every((place, i) => !i || place >= places[i - 1]);
 }
 
+/** The Terms give 72 hours after delivery to report a fault in a custom order. */
+export function reportWindowOver(order, now = Date.now()) {
+  const from = order.deliveredAt ?? order.completedAt;
+  return /^(COMPLETED|CLOSED)$/.test(order.status) && Boolean(from) && now - new Date(from).getTime() > 72 * 3_600_000;
+}
+
 /** Reads "In progress\n2" style boxes: {'In progress': 2, ...}. */
 export function countBoxes(text, labels) {
   return Object.fromEntries(labels.map((label) => [label, text.match(new RegExp(`(?:^|\\n)${label}\\s*\\n\\s*(\\d+)`, 'i'))]).filter(([, hit]) => hit).map(([label, hit]) => [label, Number(hit[1])]));
@@ -237,6 +243,39 @@ export default [
     if (!/order placed/i.test(now)) return ctx.blocked('The section did not open.');
     const wrong = ['Contributions', 'Brand patch requests', 'Verification reminders', 'Collection updates'].filter((name) => new RegExp(`(^|\\n)\\W*${name}`, 'i').test(now));
     ctx.check('No switch that only a brand can use', wrong.length === 0, wrong);
+  }),
+  replay('D2-140', 'shopper', 'A fault report can carry a photo', async (ctx) => {
+    const { visit } = await ctx.session('shopper');
+    const orders = (await buyerOrders(ctx)).filter((item) => item.kind === 'custom' && /DELIVERED|COMPLETED/.test(item.order.status));
+    let judged = false;
+    for (const { order } of orders.slice(0, 3)) await visit(`/profile?tab=orders&kind=custom&orderId=${order.id}`, async ({ page }) => {
+      const form = page.locator('details').filter({ has: page.locator('summary', { hasText: /^report issue$/i }) }).first();
+      if (judged || !await form.locator('summary').isVisible().catch(() => false)) return;
+      judged = true;
+      await form.locator('summary').click(); await page.waitForTimeout(500);
+      ctx.check('The form takes a photo', await form.locator('input[type=file]').count() > 0);
+      ctx.check('The text box says what to write', await form.locator('textarea').first().evaluate((box) => Boolean(box.labels?.length || box.getAttribute('aria-label') || box.getAttribute('aria-labelledby'))));
+    }, DESKTOP);
+    if (!judged) ctx.blocked('No order here can still be reported.');
+  }),
+  replay('D2-143', 'shopper', 'An issue can be reported only while there is still time', async (ctx) => {
+    const { visit } = await ctx.session('shopper');
+    const late = (await buyerOrders(ctx)).find((item) => item.kind === 'custom' && reportWindowOver(item.order))?.order;
+    if (!late) return ctx.blocked('No completed custom order is past its 72 hours.');
+    await visit(`/profile?tab=orders&kind=custom&orderId=${late.id}`, async (view) => {
+      if (view.crashed || ![late.orderNumber, late.id.slice(0, 8)].some((code) => code && view.text.toUpperCase().includes(code.toUpperCase()))) return ctx.blocked('The order did not open.');
+      ctx.check('Report issue is not offered any more', !await view.page.locator('summary', { hasText: /^report issue$/i }).first().isVisible().catch(() => false));
+    }, DESKTOP);
+  }),
+  replay('D2-154', 'shopper', 'The measurement confirmation starts unticked', async (ctx) => {
+    const { get, visit } = await ctx.session('shopper');
+    const id = unwrap((await get(`${DESIGN_LINK}/custom-order-configuration`)).body)?.id;
+    if (!id) return ctx.blocked('The design takes no custom orders right now.');
+    await visit(`/custom-orders/new?configurationId=${id}`, async ({ page }) => {
+      const box = page.getByRole('checkbox', { name: /exact snapshot|confirm these measurement/i }).first();
+      if (!await appears(box)) return ctx.blocked('The confirmation box was not found.');
+      ctx.check('A shopper has to tick it', !await box.isChecked());
+    }, DESKTOP);
   }),
 
   replay('PC-D13', 'brand', 'Leaving Orders closes the open order', async (ctx) => {
