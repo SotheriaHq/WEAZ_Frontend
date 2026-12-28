@@ -53,6 +53,9 @@ export const summarizeNotificationForToast = (
   if (payload.payload?.action === 'USER_PATCH_CONFIRMED') return null;
 
   const type = String(payload.type ?? '').toUpperCase();
+  // The page that bagged the piece has already said so. The notice stays in the list.
+  if (type === 'BAG_ITEM_ADDED') return null;
+
   const actor = resolveActorName(payload);
 
   if (COMMENT_TYPES.has(type)) return `${actor} commented on your design`;
