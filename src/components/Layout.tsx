@@ -46,6 +46,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, secondaryPageTitle }) 
     () => computeSidebarMode(location.pathname, isMobile || compactMessages),
     [location.pathname, isMobile, compactMessages]
   );
+  const isSettingsPage = location.pathname === "/settings" || location.pathname.startsWith("/settings/");
   const isRouteSidebarHidden = location.pathname.startsWith('/studio') || isEmbeddedMobile;
 
   const isImmersiveNav = false;
@@ -75,7 +76,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, secondaryPageTitle }) 
       ) : null}
 
       {/* Sidebar */}
-      {!isRouteSidebarHidden && (computedSidebarMode !== 'HIDDEN' || isSidebarOpen || isMobile || compactMessages) && <Sidebar />}
+      {!isRouteSidebarHidden && (computedSidebarMode !== 'HIDDEN' || isSidebarOpen || isMobile || compactMessages) && <Sidebar overlayOnly={isSettingsPage && !isMobile} settingsOverlay={isSettingsPage} />}
        
       {/* Main Content Area */}
       <main
