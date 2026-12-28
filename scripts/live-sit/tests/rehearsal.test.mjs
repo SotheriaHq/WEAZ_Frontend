@@ -1,0 +1,68 @@
+// Runs every flow in a real browser against the stand-in. Needs a browser but no
+// network; skipped where no browser is installed.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { FLOWS, runFlows, selectFlows } from '../run.mjs';
+import { createPacer, createSessions } from '../session.mjs';
+import { standIn } from './stand-in.mjs';
+
+async function rehearse({ faults = {}, flows = FLOWS, writes = true, brands = ['standin-brand'] } = {}) {
+  const home = mkdtempSync(join(tmpdir(), 'live-sit-'));
+  const site = standIn({ faults });
+  for (const role of ['shopper', 'brand', 'admin']) mkdirSync(join(home, 'profiles', role), { recursive: true });
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ syntheticBrands: brands }));
+  const sessions = await createSessions({ home, pace: createPacer({ atOnce: 6, gapMs: 0 }), transport: site.transport });
+  try {
+    const report = await runFlows({ flows, sessions, home, writes, say: () => {} });
+    const files = readFileSync(join(home, 'results', 'latest.md'), 'utf8') + readFileSync(join(home, 'results', `${report.runId}.json`), 'utf8');
+    return { report, site, files, line: (name) => report.lines.find((entry) => entry.line === name), flow: (id) => report.flows.find((item) => item.id === id) };
+  } finally { await sessions.closeAll(); rmSync(home, { recursive: true, force: true }); }
+}
+
+const browser = await createSessions({ home: mkdtempSync(join(tmpdir(), 'live-sit-')), transport: standIn().transport })
+  .then(async (sessions) => { try { await sessions.get('guest'); return true; } finally { await sessions.closeAll(); } }).catch((error) => { console.log(`No browser: ${error.message}`); return false; });
+if (process.env.CI && !browser) throw new Error('The build server must have a browser for this test.');
+
+test('a healthy site passes every flow and leaves nothing behind', { skip: !browser }, async () => {
+  const { report, site, files } = await rehearse();
+  const problems = report.flows.flatMap((flow) => [...(flow.state === 'DONE' ? [] : [`${flow.id}: ${flow.state} ${flow.reason}`]), ...flow.checks.filter((check) => !check.ok).map((check) => `${flow.id}: ${check.name} ${check.detail ?? ''}`)]);
+  assert.deepEqual(problems, []);
+  assert.equal(report.leftBehind.length, 0);
+  assert.equal(site.records.size, 0);
+  assert.ok(site.writes.every((write) => /^(POST|PATCH|DELETE) \/(products|designs|store-collections)/.test(write)), site.writes.join('\n'));
+  assert.ok(!files.includes('@fixture.invalid') && !files.includes('2348000000000'));
+});
+
+const PLANTED = [
+  ['publicEmail', 'guest-public-data'], ['openAdmin', 'guest-api-refused'], ['robots', 'guest-indexing'], ['confirmsOnLoad', 'guest-email-links'], ['wrongCountry', 'guest-brand-location'], ['plainBrandTitle', 'guest-brand-location'],
+  ['sameTitles', 'shopper-titles'], ['wideProfile', 'shopper-profile-layout'], ['nairaCode', 'shopper-profile-layout'], ['brandEmail', 'shopper-order-privacy'], ['staffIds', 'shopper-order-privacy'], ['staffIds', 'brand-order-staff-ids'],
+  ['reviewClash', 'shopper-order-reviews'], ['liveClock', 'shopper-ended-orders'], ['activeChip', 'shopper-ended-orders'], ['outageSignsOut', 'shopper-survives-outage'], ['rawWords', 'brand-order-display'], ['disagree', 'everyone-agrees'], ['focusLost', 'shopper-dialogs'], ['unmasked', 'brand-contact-mask'], ['wrongBalance', 'brand-finance-figures'],
+  ['deadLink', 'brand-store-settings'], ['openUnapproved', 'brand-store-open-truth'], ['riskHidden', 'admin-risk-card'], ['draftLeaks', 'brand-design-lifecycle'], ['restorePublishes', 'brand-product-lifecycle'],
+];
+test('each planted fault is caught by its flow', { skip: !browser, concurrency: 4 }, async (group) => {
+  await Promise.all(PLANTED.map(([fault, id]) => group.test(`${id} fails on "${fault}"`, async () => {
+    const { flow } = await rehearse({ faults: { [fault]: true }, flows: FLOWS.filter((item) => item.id === id) });
+    assert.ok(flow(id).checks.some((check) => !check.ok), JSON.stringify(flow(id)));
+  })));
+});
+
+test('a write with a lost answer is read back, never sent twice', { skip: !browser }, async () => {
+  const flows = FLOWS.filter((item) => item.id === 'brand-product-lifecycle');
+  const create = await rehearse({ faults: { lostCreate: true }, flows });
+  assert.equal(create.site.writes.filter((write) => write === 'POST /products').length, 1);
+  assert.equal(create.site.records.size, 0);
+  const edit = await rehearse({ faults: { lostEdit: true }, flows });
+  assert.equal(edit.site.writes.filter((write) => write.startsWith('PATCH')).length, 1);
+  assert.ok(edit.flow('brand-product-lifecycle').checks.every((check) => check.ok), JSON.stringify(edit.flow('brand-product-lifecycle')));
+});
+
+test('without --writes, or on a brand not on the list, nothing is written', { skip: !browser }, async () => {
+  const readOnly = await rehearse({ flows: selectFlows({ role: 'brand' }), writes: false });
+  assert.deepEqual(readOnly.site.writes, []);
+  const stranger = await rehearse({ flows: FLOWS.filter((item) => item.writes), brands: ['someone-else'] });
+  assert.deepEqual(stranger.site.writes, []);
+  assert.ok(stranger.report.flows.every((flow) => flow.state === 'BLOCKED'));
+});
