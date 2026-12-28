@@ -22,8 +22,9 @@ type FixtureWindow = Window & {
   fixtureAuth12Events?: { removedSessionKeys: number; expiredEvents: number };
 };
 type ProfileFault = { page: Page; enabled: boolean; failures: number; recoveries: number };
+type EmailChangeRevocation = { revoked: boolean; rejectedReads: number };
 
-async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault, uniformPublicPreflight = false) {
+async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault, uniformPublicPreflight = false, emailChangeRevocation?: EmailChangeRevocation) {
   const requests: TraceEntry[] = [];
   const deniedWrites: string[] = [];
   const deniedExternalDocuments: string[] = [];
@@ -71,6 +72,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
     const ok=(data:unknown)=>reply(200,{success:true,statusCode:200,message:'OK',data});
     if (method === 'OPTIONS') return route.fulfill({status:204,headers});
     if (['GET','POST'].includes(method) && /\/auth\/(profile|refresh|me)$/.test(path)) {
+      if (emailChangeRevocation?.revoked) { emailChangeRevocation.rejectedReads++; return reply(401,{message:'Session expired'}); }
       if (method === 'GET' && path.endsWith('/auth/profile') && profileFault && req.frame().page() === profileFault.page) {
         if (profileFault.enabled) {
           profileFault.failures++;
@@ -84,7 +86,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
       if (path.includes('/notifications')) return ok({items:[],total:0,count:0,unreadCount:0});
       if (path.endsWith('/bag/count')) return ok({standardQuantity:0,customLineCount:0,combinedCount:0});
       if (path.endsWith('/store/status')) return ok({hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
-      if (path.endsWith('/users/me')) return signedIn ? ok(signedInProfile) : reply(401,{message:'Unauthorized'});
+      if (path.endsWith('/users/me')) return signedIn && !emailChangeRevocation?.revoked ? ok(signedInProfile) : reply(401,{message:'Unauthorized'});
       return ok({});
     }
     if (method === 'POST' && /\/auth\/(login-options|email-login-code\/request|password-reset\/(request|check|confirm)|verify-email\/confirm|change-email\/confirm)$/.test(path)) {
@@ -97,7 +99,13 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
       if (path.endsWith('/password-reset/check')) return ok({usable: true});
       if (path.endsWith('/password-reset/confirm')) return reply(400,{message:'Invalid or expired reset link'});
       if (path.endsWith('/verify-email/confirm')) return reply(200,{verified:true});
-      if (path.endsWith('/change-email/confirm')) return reply(200,{message:'Synthetic email update accepted'});
+      if (path.endsWith('/change-email/confirm')) {
+        if(emailChangeRevocation){
+          if(body.token!=='synthetic-authority-revocation')return reply(400,{message:'Invalid or expired email change link'});
+          emailChangeRevocation.revoked=true;
+        }
+        return reply(200,{message:'Synthetic email update accepted'});
+      }
     }
     if (method === 'POST' && /\/(telemetry|market-signals)(\/|$)/.test(path)) return ok({});
     deniedWrites.push(method+' '+path);
@@ -373,4 +381,39 @@ test('AUTH14 actual neutral public preflight gives the same choices for every sy
   expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
   expect(fixture.requests.every(request=>!request.credentialsPresent)).toBe(true);
   fixture.assertIsolated();
+});
+
+
+test('AUTH05 old synthetic account tabs require sign-in after confirmed email change',async({page,context})=>{
+  // All traffic stays inside the existing loopback fixture. Model the server
+  // authority revocation verified separately in disposable PostgreSQL.
+  const revocation:EmailChangeRevocation={revoked:false,rejectedReads:0};
+  const fixture=await installFixture(context,true,undefined,false,revocation);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/size-charts');
+  await expect(page.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  const otherTab=await context.newPage();
+  await otherTab.setViewportSize({width:1440,height:900});
+  await otherTab.goto('/settings?tab=account-security');
+  await expect(otherTab.getByRole('button',{name:/Profile menu/})).toBeVisible();
+  await page.goto('/change-email/confirm#token=synthetic-authority-revocation');
+  const confirm=page.getByRole('button',{name:'Confirm email change',exact:true});
+  await expect(confirm).toBeVisible();
+  expect(revocation.revoked).toBe(false);
+  expect(authRequests(fixture,'/change-email/confirm')).toHaveLength(0);
+  await confirm.click();
+  await expect(page.getByRole('heading',{name:'Email updated',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Sign In',exact:true})).toHaveAttribute('href','/login');
+  expect(revocation.revoked).toBe(true);
+  await otherTab.reload();
+  await expect(otherTab).toHaveURL(/\/login(?:\?|$)/,{timeout:20000});
+  await expect(otherTab.getByRole('button',{name:/Profile menu/})).toHaveCount(0);
+  await expect(otherTab.getByLabel('Email Address',{exact:true})).toBeVisible();
+  await page.goto('/settings?tab=account-security');
+  await expect(page).toHaveURL(/\/login(?:\?|$)/,{timeout:20000});
+  await expect(page.getByLabel('Email Address',{exact:true})).toBeVisible();
+  expect(revocation.rejectedReads).toBeGreaterThan(0);
+  expect(authRequests(fixture,'/change-email/confirm')).toHaveLength(1);
+  fixture.assertIsolated();
+  await otherTab.close();
 });
