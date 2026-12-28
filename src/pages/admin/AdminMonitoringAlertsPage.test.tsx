@@ -159,7 +159,7 @@ describe('AdminMonitoringPage', () => {
 
     expect(await screen.findByText('Operational Alerts')).toBeTruthy();
     expect(screen.getAllByText('Redacted metadata').length).toBeGreaterThan(0);
-    expect(screen.getByText(/Data loads from \/admin\/alerts\/summary/)).toBeTruthy();
+    expect(screen.queryByText(/Data loads from/)).toBeNull();
     expect(await screen.findByText('Payment mismatch')).toBeTruthy();
 
     fireEvent.click(screen.getByText('Payment mismatch'));
@@ -169,6 +169,16 @@ describe('AdminMonitoringPage', () => {
     expect(screen.queryByText('sk_live_sensitive')).toBeNull();
     expect(screen.queryByText('raw-signature')).toBeNull();
     expect(screen.getAllByText('[REDACTED]').length).toBeGreaterThan(0);
+  });
+
+  it('words an alert that arrives with only a code', async () => {
+    const coded = { ...alert, title: 'QUEUE_REFUND_NEEDS_ATTENTION', event: 'QUEUE_REFUND_NEEDS_ATTENTION' };
+    list.mockResolvedValue({ data: { data: { items: [coded], nextCursor: null } } });
+    render(<MemoryRouter><AdminMonitoringPage /></MemoryRouter>);
+
+    expect(await screen.findByText('A waiting-order refund needs attention')).toBeTruthy();
+    expect(screen.queryByText('QUEUE_REFUND_NEEDS_ATTENTION')).toBeNull();
+    expect(screen.queryByText('CRITICAL')).toBeNull();
   });
 
   it('allows permitted admins to acknowledge alerts', async () => {

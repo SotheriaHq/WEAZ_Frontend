@@ -4,6 +4,7 @@ import { QueueFacts } from '@/components/custom-orders/CustomOrderQueue';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import { toast } from 'sonner';
 import {
   customOrdersAdminApi,
@@ -337,11 +338,7 @@ const AdminCustomOrdersPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Custom Orders' }]} />
-      <div>
-        <div className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-600 dark:text-emerald-300">Admin</div>
-        <h1 className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">Custom orders</h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Monitor risk, intervene on stale orders, and review disputes.</p>
-      </div>
+      <AdminPageHeader title="Custom orders" description="Monitor risk, intervene on stale orders, and review disputes." />
 
       <div className="grid gap-4 md:grid-cols-5">
         <CustomOrderMetricCard label="Placed" value={risk?.overview.ordersPlaced ?? '—'} />

@@ -985,6 +985,8 @@ export interface AdminAuditLog {
   userAgent: string | null;
   createdAt: string;
   actor?: { email: string; firstName: string; lastName: string };
+  /** The item's own name, when the server can still find it. */
+  targetLabel?: string | null;
 }
 
 export type AdminMarketSectionKey =

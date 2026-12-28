@@ -79,7 +79,7 @@ const AdminUsersPage: React.FC = () => {
       </div>
 
       {/* Tab bar */}
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-gray-200/80 pb-px dark:border-white/10">
+      <div className="flex items-center gap-1 overflow-x-auto overflow-y-hidden scrollbar-hide border-b border-gray-200/80 pb-px dark:border-white/10">
         {visibleTabs.map((tab) => {
           const active = tab.key === activeTab;
           return (

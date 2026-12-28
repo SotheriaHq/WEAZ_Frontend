@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  customOrderDetailLabel,
   customOrderOverdueNote,
   customOrderPlainLabel,
   formatMeasurementSnapshotValue,
@@ -46,6 +47,19 @@ describe('plainCustomOrderValue', () => {
       currency: 'NGN',
       days: 3,
     });
+  });
+});
+
+describe('customOrderDetailLabel', () => {
+  it('words the extra time request details plainly', () => {
+    expect(customOrderDetailLabel('targetType')).toBe('Extra time for');
+    expect(customOrderDetailLabel('respondByAt')).toBe('Reply by');
+    expect(customOrderDetailLabel('requestedExtraDays')).toBe('Extra days asked');
+    expect(plainCustomOrderValue({ targetType: 'PRODUCTION' })).toEqual({ targetType: 'Production' });
+  });
+
+  it('leaves unknown details to the usual wording', () => {
+    expect(customOrderDetailLabel('note')).toBeNull();
   });
 });
 

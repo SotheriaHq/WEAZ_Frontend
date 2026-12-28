@@ -3903,11 +3903,20 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
 .wiez-admin-glass :is(button, [role="tab"], a[role="button"])[class*="bg-"]:active:not(:disabled) {
   transform: scale(0.975);
 }
-.wiez-admin-glass span[class~="rounded-full"][class*="px-"][class*="bg-"] {
+/* A pill with white words keeps its own solid colour, or the words can't be read. */
+.wiez-admin-glass span[class~="rounded-full"][class*="px-"][class*="bg-"]:not([class~="text-white"]) {
   background-color: color-mix(in srgb, currentColor 14%, transparent);
   background-image: var(--wiez-lg-sheen);
   border-color: transparent;
 }
+/* Row actions stay in view while the rest of a wide admin table slides under them. */
+.admin-sticky-actions {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background-color: var(--wiez-surface-elevated);
+}
+.admin-sticky-actions:has(details[open]) { z-index: 3; }
 @media (prefers-reduced-transparency: reduce) {
   .wiez-admin-glass :is(button, [role="tab"], a[role="button"])[class*="bg-"],
   .wiez-admin-glass :is(button, [role="tab"], a[role="button"])[class~="border"] {
