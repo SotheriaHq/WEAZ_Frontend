@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+const AuthRequiredPrompt = React.lazy(() => import('@/components/auth/AuthRequiredPrompt'));
 import type { RootState } from '@/store';
 import type { MarketItem } from '@/types/market';
 import { CommentsApi } from '@/api/CommentsApi';
@@ -131,6 +132,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const mobileClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const desktopClipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
   const [messageOpen, setMessageOpen] = React.useState(false);
+  // A guest who taps Message Brand gets the same sign-in box as on products.
+  const [messageAuthOpen, setMessageAuthOpen] = React.useState(false);
   const [messageText, setMessageText] = React.useState('');
   const [messageBusy, setMessageBusy] = React.useState(false);
   const [messageRouteBusy, setMessageRouteBusy] = React.useState(false);
@@ -203,7 +206,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const handleOpenBrandMessage = async () => {
     if (!brandId || !canMessageBrand || messageRouteInFlight.current) return;
     if (!isAuth || !currentUserId) {
-      toast.info('Please sign in to message this brand.');
+      setMessageAuthOpen(true);
       return;
     }
     if (messageOpen) { setMessageOpen(false); return; }
@@ -228,7 +231,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
   const handleSendBrandMessage = React.useCallback(async () => {
     if (!isAuth) {
-      toast.info('Please sign in to message this brand.');
+      setMessageAuthOpen(true);
       return;
     }
     const content = messageText.trim();
@@ -632,6 +635,16 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   </button>
   );
 
+  const messageAuthOverlay = messageAuthOpen ? (
+    <React.Suspense fallback={null}>
+      <AuthRequiredPrompt
+        isOpen
+        onClose={() => setMessageAuthOpen(false)}
+        title="Sign in to message this brand"
+        description="Sign in or create an account to send this brand a message."
+      />
+    </React.Suspense>
+  ) : null;
   const customComposerOverlay =
     customComposerOpen && customConfigurationId ? (
       <OverlayPortal>
@@ -1062,6 +1075,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
           </div>
         </div>
         {customComposerOverlay}
+        {messageAuthOverlay}
       </OverlayPortal>
     );
   }
@@ -1474,7 +1488,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
             </div>
   );
   if (embeddedPanel) {
-    return <>{desktopMedia}{createPortal(desktopMetadata, embeddedPanel.target)}{customComposerOverlay}</>;
+    return <>{desktopMedia}{createPortal(desktopMetadata, embeddedPanel.target)}{customComposerOverlay}{messageAuthOverlay}</>;
   }
 
   return (
@@ -1525,6 +1539,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       </div>
 
       {customComposerOverlay}
+      {messageAuthOverlay}
     </OverlayPortal>
   );
 };

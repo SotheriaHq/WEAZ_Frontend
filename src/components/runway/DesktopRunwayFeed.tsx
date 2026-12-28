@@ -227,7 +227,7 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
           if (nextAnchor !== anchorDesignId) setAnchorDesignId(nextAnchor);
           else void discovery.refetch();
         }}>↻</button> : null}</div>
-        {remoteDiscovery ? <form className="desktop-runway-filter" onSubmit={event => {event.preventDefault();setFilter({query:form.query.trim(),tag:form.tag.trim()});}}>
+        {remoteDiscovery ? <form className="desktop-runway-filter" onSubmit={event => {event.preventDefault();/* A new search re-anchors on the design now on stage, so the design the page first opened on can come back as a result. */if (active && runwayIdentity(active) !== anchorDesignId) setAnchorDesignId(runwayIdentity(active));setFilter({query:form.query.trim(),tag:form.tag.trim()});}}>
           {/* Icons first; a field opens only when tapped, so the rail keeps its space for looks. */}
           <div className="desktop-runway-filter-tools" role="group" aria-label="Discovery tools">
             {DISCOVERY_TOOLS.map(tool => <button key={tool.key} type="button" aria-label={tool.label} title={tool.label}

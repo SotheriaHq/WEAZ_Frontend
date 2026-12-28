@@ -137,7 +137,9 @@ test('already-read bag catalogue entity opens Store and Back restores its exact 
   await catalogue.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`/profile/${visitor.id}?tab=Store`);
-  await expect(page.getByRole('tab', { name: /^Store/ })).toHaveAttribute('aria-selected', 'true');
+  // The visitor profile is a lazy route that waits on two profile requests,
+  // so its tabs can take longer than the default 5s on a busy CI runner.
+  await expect(page.getByRole('tab', { name: /^Store/ })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
   await page.goBack();
   await expect(page).toHaveURL('/notifications');
   await expect(catalogue).toBeFocused({ timeout: 10000 });

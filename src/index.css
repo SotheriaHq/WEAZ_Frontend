@@ -286,6 +286,9 @@ button.runway-reel-slide:not(:disabled):active {
     --profile-photo-ring-viewed: color-mix(in srgb, var(--text-secondary) 55%, var(--surface-muted));
 
     --surface-primary: var(--wiez-surface-page);
+    /* Opaque panel surface. Ten components and the Runway tour used this
+       name before it was defined, so their panels were see-through. */
+    --surface-base: var(--surface-primary);
     --surface-secondary: var(--wiez-surface-card);
     --surface-muted: var(--wiez-surface-subtle);
     --ink-gray-300: 154 161 172;
@@ -497,6 +500,7 @@ button.runway-reel-slide:not(:disabled):active {
     --wiez-ring-soft: rgb(var(--aru-focus) / 0.12);
 
     --surface-primary: #000000;
+    --surface-base: var(--surface-primary);
     --surface-secondary: #161226;
     --surface-muted: #211a38;
     --ink-gray-300: 223 227 233;

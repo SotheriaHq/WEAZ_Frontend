@@ -182,7 +182,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   }, []);
 
   const handleHelpComingSoon = () => {
-    toast.info('Help center coming soon.');
+    navigate('/help');
   };
   const profileHomeRoute = user ? getProfileOrHomeUrl(user) : '/profile';
   const savedRoute = hasBrandAccess ? '/profile?tab=Content' : profileHomeRoute;
