@@ -11,6 +11,7 @@ import {
 import { customOrdersBuyerApi, customOrdersBrandApi, type CustomOrderDetail } from '@/api/CustomOrderApi';
 import { useRealtime } from '@/realtime/RealtimeProvider';
 import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import type { RootState } from '@/store';
 import MessageBubble, { formatDate } from './MessageBubble';
 import ComposeArea from './ComposeArea';
@@ -51,6 +52,7 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
   const profile = useSelector((s: RootState) => s.user.profile);
   const myId = profile?.id;
   const { onNotification, onMessageEvent } = useRealtime();
+  const navigate = useNavigate();
 
   const [messages, setMessages] = useState<ThreadMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -297,6 +299,13 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
   const handleOpenDispute = useCallback(async () => {
     if (actorSurface !== 'BUYER' && actorSurface !== 'BRAND') return;
 
+    // A shopper's report on a custom order needs photos, so it's made on the order page.
+    if (contextType === 'CUSTOM_ORDER' && actorSurface === 'BUYER') {
+      onClose();
+      navigate(`/custom-orders/${encodeURIComponent(orderId)}`);
+      return;
+    }
+
     const description = window.prompt('Describe the issue for this dispute', 'Order quality issue and delayed delivery');
     if (!description || !description.trim()) {
       toast.error('Issue description is required.');
@@ -333,7 +342,7 @@ const OrderChatDrawer: React.FC<OrderChatDrawerProps> = memo(({
     } finally {
       setActionLoading(false);
     }
-  }, [actorSurface, brandId, contextType, fetchCustomOrderDetail, fetchMessages, orderId]);
+  }, [actorSurface, brandId, contextType, fetchCustomOrderDetail, fetchMessages, navigate, onClose, orderId]);
 
   useEffect(() => {
     if (!highlightMessageId) return;

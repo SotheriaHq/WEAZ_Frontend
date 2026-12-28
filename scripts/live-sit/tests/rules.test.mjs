@@ -8,6 +8,8 @@ import { NAME_PREFIX, UnknownOutcomeError, createLedger, outcomeOf } from '../le
 import { redact } from '../redact.mjs';
 import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
 import { pastQuarters } from '../flows/replays.mjs';
+import { noticeTarget, paymentProblems, releaseProblem, releasedTotal } from '../flows/cycles.mjs';
+import { takeTurn } from '../turn.mjs';
 import { codeNames, sizeGaps } from '../flows/replays-later.mjs';
 import { followSit, replayNewBuild } from '../new-build.mjs';
 import { createAllowance, createPacer, createRenewals, pageGapMs, tokenEnds } from '../session.mjs';
@@ -237,4 +239,38 @@ test('the words the flows look for are still in the app', () => {
   for (const [file, text] of Object.entries(words)) assert.ok(readFileSync(new URL(`../../../src/${file}`, import.meta.url), 'utf8').includes(text), `${file}: ${text}`);
   const app = readFileSync(new URL('../../../src/App.tsx', import.meta.url), 'utf8');
   for (const path of ['/change-email/confirm', '/reset-password', '/bag/payment-history', '/account/reviews', '/studio/custom-orders/:orderId', '/p/:slug']) assert.ok(app.includes(`'${path}'`), path);
+});
+
+test('one replay per role at a time, and a run that was stopped does not block the next', () => {
+  const home = mkdtempSync(join(tmpdir(), 'live-sit-'));
+  try {
+    const first = takeTurn(home, ['brand', 'shopper'], { pid: 1, isAlive: () => true });
+    assert.equal(takeTurn(home, ['shopper'], { pid: 2, isAlive: () => true }).busy, 'shopper');
+    assert.equal(takeTurn(home, ['admin', 'shopper'], { pid: 2, isAlive: () => true }).busy, 'shopper');
+    takeTurn(home, ['admin'], { pid: 3, isAlive: () => true }).release(); // A refused run holds nothing.
+    first.release();
+    const stopped = takeTurn(home, ['shopper'], { pid: 2, isAlive: () => true });
+    assert.ok(stopped.release);
+    assert.ok(takeTurn(home, ['shopper'], { pid: 4, isAlive: () => false }).release);
+    stopped.release(); // Its turn went to another run, so it must not end that one.
+    assert.equal(takeTurn(home, ['shopper'], { pid: 5, isAlive: () => true }).busy, 'shopper');
+    assert.ok(takeTurn(home, ['shopper'], { pid: 5, isAlive: () => true, now: () => Date.now() + 31 * 60_000 }).release);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test('money checks see a wrong total, a double payment, a missing reversal and a late release', () => {
+  const paid = { reference: 'A', state: 'ORDER_READY', amount: 97500, processingFee: 1586.3, totalCharged: 99086.3, orderCount: 1 };
+  assert.deepEqual(paymentProblems([paid, { reference: 'B', state: 'FAILED', amount: 5, orderCount: 0 }]), []);
+  assert.equal(paymentProblems([paid, paid, { ...paid, reference: 'C', totalCharged: 99086 }, { ...paid, reference: 'D', orderCount: 0 }, { reference: 'E', state: 'EXPIRED', orderCount: 1 }]).length, 4);
+  assert.equal(releasedTotal([{ netAmount: 100.1 }, { netAmount: 50, transactionType: 'REVERSAL' }, { netAmount: -20, stage: 'REFUND' }]), 3010);
+  const stage = (eligibleAt, releasedAt = null, escrowStatus = 'HELD') => releaseProblem({ escrowStatus, releaseSchedule: [{ stage: 'DELIVERED_RELEASE', eligibleAt, releasedAt }] }, Date.parse('2026-12-10T12:00:00Z'));
+  assert.equal(stage('2026-12-10T11:30:00Z'), null);
+  assert.match(stage('2026-12-10T10:00:00Z'), /still held/);
+  assert.equal(stage('2026-12-10T10:00:00Z', null, 'FROZEN'), null);
+  assert.match(stage('2026-12-10T10:00:00Z', '2026-12-10T09:00:00Z'), /before/);
+});
+
+test('a notice only leads to a page of the site, and never to one that asks the payment company', () => {
+  assert.equal(noticeTarget({ payload: { targetUrl: 'https://weaz.me/orders/1?x=2' } }), '/orders/1?x=2');
+  for (const targetUrl of ['https://example.com/a', '/bag/payment-return?reference=1', '/verify-email?token=1', '', null]) assert.equal(noticeTarget({ targetUrl }), null);
 });

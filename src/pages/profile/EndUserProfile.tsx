@@ -62,10 +62,10 @@ import {
 import { queryKeys } from '@/query/queryKeys';
 import {
   WEB_UPLOAD_POLICIES,
-  UploadValidationError,
   assertSupportedUploadType,
   assertValidUploadFile,
   getUploadValidationMessage,
+  getPictureUploadMessage,
 } from '@/utils/uploadValidation';
 
 interface UserProfile {
@@ -936,9 +936,7 @@ export const EndUserProfile: React.FC = () => {
         setAvatarSettlingUrl(null);
         releaseAvatarBlob();
         toast.error(
-          err instanceof UploadValidationError
-            ? getUploadValidationMessage(err)
-            : 'Unable to upload profile image right now.',
+          getPictureUploadMessage(err, "We couldn't upload your photo. Please try again."),
         );
       } finally {
         setAvatarUploading(false);
