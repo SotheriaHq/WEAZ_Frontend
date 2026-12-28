@@ -10,7 +10,7 @@ import StoreProductCard, { type StoreProduct } from '@/components/designs/StoreP
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
 import StoreEmptyState from '@/components/designs/StoreEmptyState';
 import { FilterDrawer } from './FilterDrawer';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { unwrapApiResponse } from '@/types/auth';
 import { brandApi } from '@/api/BrandApi';
 import type { CollectionDto } from '@/types/profile';
@@ -195,6 +195,7 @@ function CatalogShopTabSession({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const catalogAudience = isOwner ? 'owner' : 'public';
   const initialProductsPage = useMemo(() => {
     const cachedPages = queryClient.getQueriesData<CatalogProductsPage>({
@@ -320,30 +321,63 @@ function CatalogShopTabSession({
     }
   }, [selectedProduct, selectedCollectionId]);
 
+  // The open product or collection lives in the address (?productId= and
+  // ?collectionId=), so browser Back closes it and returns to the store list
+  // with its filters, and the detail can be refreshed or shared. Products
+  // opened from a collection may not be in the store list, so remember them.
+  const openedProductsRef = useRef(new Map<string, StoreProduct>());
+
   useEffect(() => {
-    if (!requestedProductId || selectedProduct || loading) return;
+    if (!requestedProductId) {
+      if (selectedProduct) setSelectedProduct(null);
+      return;
+    }
+    if (selectedProduct?.id === requestedProductId) return;
+    const opened = openedProductsRef.current.get(requestedProductId);
+    if (opened) {
+      setSelectedProduct(opened);
+      return;
+    }
+    if (loading) return;
     const match = products.find((product) => product.id === requestedProductId && isPublishedCatalogProduct(product));
     if (!match) {
       navigate(`/products/${encodeURIComponent(requestedProductId)}`, { replace: true });
       return;
     }
-
+    openedProductsRef.current.set(match.id, match);
     setSelectedProduct(match);
-    setViewContext('store');
+    setViewContext(requestedCollectionId ? 'collection' : 'store');
+  }, [loading, navigate, products, requestedCollectionId, requestedProductId, selectedProduct]);
 
+  const pushStoreDetail = useCallback((update: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(searchParams);
-    next.delete('productId');
-    setSearchParams(next, { replace: true });
-  }, [loading, navigate, products, requestedProductId, searchParams, selectedProduct, setSearchParams]);
+    update(next);
+    setSearchParams(next, { state: { storeDetail: true } });
+  }, [searchParams, setSearchParams]);
 
-  useEffect(() => {
-    if (!requestedCollectionId || selectedCollectionId) return;
-    setSelectedCollectionId(requestedCollectionId);
-    setViewContext('store');
+  // In-page Back mirrors browser Back where this page pushed the entry;
+  // a detail reached by a direct link is closed in place instead.
+  const closeStoreDetail = useCallback((param: 'productId' | 'collectionId') => {
+    if ((location.state as { storeDetail?: boolean } | null)?.storeDetail) {
+      navigate(-1);
+      return;
+    }
     const next = new URLSearchParams(searchParams);
-    next.delete('collectionId');
+    next.delete(param);
+    if (param === 'collectionId') next.delete('productId');
     setSearchParams(next, { replace: true });
-  }, [requestedCollectionId, searchParams, selectedCollectionId, setSearchParams]);
+  }, [location.state, navigate, searchParams, setSearchParams]);
+
+  const openStoreProduct = useCallback((product: StoreProduct, context: 'store' | 'collection') => {
+    // The address change opens it, through the effect above, so the list and
+    // the address can never disagree.
+    openedProductsRef.current.set(product.id, product);
+    setViewContext(context);
+    pushStoreDetail((next) => {
+      next.set('productId', product.id);
+      if (context === 'store') next.delete('collectionId');
+    });
+  }, [pushStoreDetail]);
 
   const savedStatusQuery = useSavedBatchStatusQuery('COLLECTION', collectionTargetIds, {
     enabled: isAuth && collectionTargetIds.length > 0,
@@ -613,7 +647,7 @@ function CatalogShopTabSession({
 
   const suggestionStatus=search.trim()!==debouncedSearch||suggestionResponse?.key!==requestKey?'loading':suggestionResponse.error?'error':'ready';
   const matchingSuggestions=useMemo(()=>suggestionStatus==='ready'&&canonicalBrandId?filteredProducts.filter(p=>p.brandId===canonicalBrandId&&isPublishedCatalogProduct(p)&&typeof p.name==='string'&&p.name.toLowerCase().includes(search.trim().toLowerCase())):[],[suggestionStatus,filteredProducts,canonicalBrandId,search]);
-  const selectSuggestion=(product:StoreProduct)=>{if(!matchingSuggestions.includes(product)||getApiSessionScope()!==sessionScope||getApiSecurityIdentity()!==identity)return;setViewContext('store');setSelectedProduct(product);};
+  const selectSuggestion=(product:StoreProduct)=>{if(!matchingSuggestions.includes(product)||getApiSessionScope()!==sessionScope||getApiSecurityIdentity()!==identity)return;openStoreProduct(product,'store');};
 
   const isSystemStoreCollection = useCallback((collection: CollectionDto) => {
     if (collection.isSystemGenerated) return true;
@@ -682,11 +716,13 @@ function CatalogShopTabSession({
   const handleOpenCollection = useCallback(
     (collectionId: string) => {
       if (featuredReturnRef.current?.id !== collectionId) featuredReturnRef.current = null;
-      setSelectedProduct(null);
-      setSelectedCollectionId(collectionId);
       setViewContext('store');
+      pushStoreDetail((next) => {
+        next.set('collectionId', collectionId);
+        next.delete('productId');
+      });
     },
-    [],
+    [pushStoreDetail],
   );
 
   useEffect(() => { featuredReturnRef.current = null; }, [brandId]);
@@ -715,7 +751,9 @@ function CatalogShopTabSession({
     return () => cancelAnimationFrame(frame);
   }, [selectedCollectionId, selectedProduct]);
 
-  const handleBackFromCollection = () => {
+  const handleBackFromCollection = () => closeStoreDetail('collectionId');
+
+  const finishCollectionClose = () => {
     const entry = featuredReturnRef.current;
     featuredReturnRef.current = null;
     setSelectedCollectionId(null);
@@ -728,6 +766,19 @@ function CatalogShopTabSession({
       if (entry.trigger?.isConnected) entry.trigger.focus({ preventScroll: true });
     });
   };
+
+  useEffect(() => {
+    if (requestedCollectionId) {
+      if (selectedCollectionId !== requestedCollectionId) {
+        setSelectedCollectionId(requestedCollectionId);
+        setViewContext('store');
+      }
+      return;
+    }
+    if (selectedCollectionId) finishCollectionClose();
+    // finishCollectionClose reads refs only; the address drives this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedCollectionId, selectedCollectionId]);
 
   const handleToggleSave = useCallback(
     async (event: React.MouseEvent, collectionId: string, currentlySaved: boolean) => {
@@ -792,10 +843,10 @@ function CatalogShopTabSession({
       <InlineProductDetail
         product={selectedProduct}
         onBack={() => {
-          setSelectedProduct(null);
           if (viewContext !== 'collection') {
             setViewContext('store');
           }
+          closeStoreDetail('productId');
         }}
         brandName={selectedProduct.brand?.name}
       />
@@ -805,10 +856,7 @@ function CatalogShopTabSession({
       <InlineStoreCollectionView
         collectionId={selectedCollectionId}
         onBack={handleBackFromCollection}
-        onViewProduct={(product) => {
-          setViewContext('collection');
-          setSelectedProduct(product);
-        }}
+        onViewProduct={(product) => openStoreProduct(product, 'collection')}
         brandName={undefined}
         brandId={brandId}
         isOwner={isOwner}
@@ -1305,10 +1353,7 @@ function CatalogShopTabSession({
                       key={p.id}
                       product={p}
                       isOwnerView={isOwner}
-                      onViewProduct={(product) => {
-                        setViewContext('store');
-                        setSelectedProduct(product);
-                      }}
+                      onViewProduct={(product) => openStoreProduct(product, 'store')}
                     />
                   ))
                 )}
