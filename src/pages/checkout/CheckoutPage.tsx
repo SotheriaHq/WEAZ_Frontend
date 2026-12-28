@@ -1594,10 +1594,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
             >
               <div className="space-y-4 rounded-[28px] border border-dashed border-slate-200/80 bg-white/55 p-4 dark:border-white/10 dark:bg-white/[0.02]">
                 <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">Saved shipping addresses</p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Checkout now uses the same saved delivery address book as custom orders. Your most recent address is selected first.</p>
-                  </div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Saved shipping addresses</p>
                   {/*
                     One pair, one geometry. These were a grey outline chip next
                     to a solid EMERALD pill — a colour that appears nowhere else

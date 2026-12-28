@@ -48,14 +48,16 @@ function RecoveryContent({ reference }: { reference: string }) {
     void read();
     return () => { active.current = false; readRequest.current?.abort(); };
   }, [reference]);
-  async function verify() {
+  async function verify(manual = false) {
     if (!item || busy.current || item.standardDeliveryRecoveryDecisionState === 'REFUND_REVIEW_REQUESTED' || (item.state === 'REVIEW' && !(item.standardDeliveryRecoveryCanonical === true && item.standardDeliveryRecoveryDecisionAvailable === true)) || item.state === 'REFUNDED' || item.state === 'ORDER_READY') return;
-    busy.current = true; setLoading(true); setError(false);
+    busy.current = true; setLoading(true); setError(false); setRefreshFeedback(null);
+    let checked = false;
     try {
       if (item.subjectType === 'CUSTOM_ORDER') await customOrdersBuyerApi.verifyPaymentByReference({ reference, gateway: item.gateway });
       else await paymentApi.verifyWithStatus(reference, item.gateway);
+      checked = true;
     } catch { /* A failed verification request is not a failed payment. Read durable state. */ }
-    finally { busy.current = false; if (active.current) await read(); }
+    finally { busy.current = false; if (active.current) await read(manual && checked); }
   }
   const canCheckCapturedPayment = !error && item?.reference === reference && item.gateway === 'PAYSTACK'
     && item.subjectType === 'UNIFIED_CHECKOUT' && item.orderCount === 0
@@ -63,6 +65,9 @@ function RecoveryContent({ reference }: { reference: string }) {
   const canonical = item?.standardDeliveryRecoveryCanonical === true;
   const refundReviewRequested=canonical&&item?.standardDeliveryRecoveryDecisionState==='REFUND_REVIEW_REQUESTED';
   const canonicalAvailable = canCheckCapturedPayment && canonical && !refundReviewRequested && item?.standardDeliveryRecoveryDecisionAvailable === true;
+  // One action for the shopper: ask the provider where that is allowed, otherwise only reread the saved status.
+  const canVerify = Boolean(item) && !refundReviewRequested && !canonicalAvailable
+    && !['REVIEW','REFUNDED','ORDER_READY'].includes(item?.state ?? '');
   return <main className="mx-auto max-w-xl space-y-4 p-6">
     <h1 className="text-2xl font-bold">{item ? PAYMENT_HISTORY_LABELS[item.state] ?? 'Payment status unavailable' : 'Payment status'}</h1>
     {loading && <p role="status">Checking latest payment status…</p>}
@@ -87,8 +92,8 @@ function RecoveryContent({ reference }: { reference: string }) {
     {refreshFeedback && !loading && <p role="status" className="text-sm font-semibold text-on-surface-variant">{refreshFeedback}</p>}
     <div className="flex flex-wrap gap-2">
       <Link className="inline-flex items-center rounded-xl bg-primary px-4 py-2 font-semibold text-on-primary" to="/bag/payment-history">Back to payment history</Link>
-      <Button disabled={loading} variant="secondary" onClick={() => void read(true)}>Refresh status</Button>
-      {item && !refundReviewRequested && (canonicalAvailable || !['REVIEW','REFUNDED','ORDER_READY'].includes(item.state)) && <Button disabled={loading} onClick={() => void verify()}>{canonicalAvailable ? 'Recheck original payment' : 'Verify again'}</Button>}
+      <Button disabled={loading} variant={canVerify ? 'primary' : 'secondary'} onClick={() => void (canVerify ? verify(true) : read(true))}>Check payment status</Button>
+      {canonicalAvailable && <Button disabled={loading} onClick={() => void verify()}>Recheck original payment</Button>}
       {item && item.orderCount > 0 && <Link className="py-2 px-3 font-semibold text-primary" to="/profile?tab=orders">Open my orders</Link>}
     </div>
   </main>;
