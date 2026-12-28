@@ -2,7 +2,6 @@ import React, { lazy, Suspense } from 'react';
 import { isAxiosError } from 'axios';
 import { Sidebar } from '../SideBar';
 import { Navbar } from '../Navbar';
-import { brandLoadProblem } from './brandLoadProblem';
 import ProfileHeaderSkeleton from '../profile/ProfileHeaderSkeleton';
 import CollectionsSkeleton from '../profile/CollectionsSkeleton';
 import { EndUserProfile } from '../../pages/profile/EndUserProfile';
@@ -407,7 +406,6 @@ export const ProfileLayout: React.FC = () => {
       visitorProfileQuery.isFetched ||
       visitorBrandProfileQuery.isFetched)
   ) {
-    const problem = brandLoadProblem([visitorProfileQuery.error, visitorBrandProfileQuery.error], visitorLoadTimedOut);
     return (
       <div className="min-h-screen bg-[color:var(--surface-primary)] text-gray-900 dark:text-white">
         {!isRouteSidebarHidden && (computedSidebarMode !== 'HIDDEN' || isSidebarOpen || isMobile) && <Sidebar />}
@@ -415,9 +413,9 @@ export const ProfileLayout: React.FC = () => {
         <main className={PROFILE_MAIN_CLASS} style={{ marginLeft: mainMarginLeft }}>
           <div className="mx-auto max-w-lg p-8 text-center">
             <p className="text-4xl" aria-hidden="true">🧭</p>
-            <h1 className="mt-4 text-xl font-bold">{problem.title}</h1>
+            <h1 className="mt-4 text-xl font-bold">Brand profile unavailable</h1>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-              {problem.reason}
+              We could not load this catalog. The link may be outdated, or the network request timed out.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
