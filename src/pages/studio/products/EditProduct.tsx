@@ -2,6 +2,7 @@ import { MoneyField } from '@/components/ui/MoneyInput';
 import React, {
   useState,
   useEffect,
+  useLayoutEffect,
   useCallback,
   useMemo,
   useRef,
@@ -612,6 +613,15 @@ const EditProduct: React.FC = () => {
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
 
   const [mediaUrls, setMediaUrls] = useState<ProductMediaPreview[]>([]);
+  const mediaRevisionRef = useRef(0);
+  const renderedMediaRevisionRef = useRef(0);
+  const renderedMediaSnapshotRef = useRef(mediaUrls);
+  useLayoutEffect(() => {
+    renderedMediaSnapshotRef.current = mediaUrls;
+    renderedMediaRevisionRef.current = mediaRevisionRef.current;
+  }, [mediaUrls]);
+  const mediaHydrationCountRef = useRef(0);
+  const mediaWriteCountRef = useRef(0);
 
   const mediaFileInputRef = useRef<HTMLInputElement | null>(null);
   const quickAddSizeInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -991,6 +1001,7 @@ const EditProduct: React.FC = () => {
 
     let mounted = true;
     const loadProduct = async () => {
+      mediaHydrationCountRef.current++;
       try {
         const cached = queryClient.getQueryData<ProductDto | null>(productDetailQueryKey);
         setLoading(cached === undefined || stockReloadRequest > 0);
@@ -1121,6 +1132,8 @@ const EditProduct: React.FC = () => {
               };
             }),
           );
+          if (!mounted) return;
+          mediaRevisionRef.current++;
           setMediaUrls(normalizePrimary(mediaWithSignedUrls));
         } else if (product.images?.length) {
           const mapped = product.images.map((url, i) => ({
@@ -1129,6 +1142,7 @@ const EditProduct: React.FC = () => {
             isPrimary: product.thumbnail ? url === product.thumbnail : i === 0,
             viewSlot: normalizeMediaViewSlot(null, i),
           }));
+          mediaRevisionRef.current++;
           setMediaUrls(normalizePrimary(mapped));
         }
       } catch (error) {
@@ -1136,6 +1150,7 @@ const EditProduct: React.FC = () => {
         toast.error("Failed to load product");
         smartBack();
       } finally {
+        mediaHydrationCountRef.current--;
         if (mounted) setLoading(false);
       }
     };
@@ -2557,6 +2572,8 @@ const EditProduct: React.FC = () => {
         return normalizePending(merged);
       });
 
+      mediaRevisionRef.current++;
+
       setMediaUrls((prev) => {
         const mapped = nextPending.map((m) => ({
           id: m.tempId,
@@ -2654,6 +2671,12 @@ const EditProduct: React.FC = () => {
   ) => {
     if (preparingMediaRef.current || submitLockRef.current || saving || replacementRecoveryRequiredRef.current) return;
     const replacingSlot = Boolean(replaceExisting || persistedReplacement);
+    if (persistedReplacement && (mediaHydrationCountRef.current > 0 || mediaWriteCountRef.current > 0 ||
+        renderedMediaRevisionRef.current !== mediaRevisionRef.current || renderedMediaSnapshotRef.current !== mediaUrls)) {
+      toast.info("Wait for the existing image changes to finish before replacing an image.");
+      return;
+    }
+    const replacementRevision = mediaRevisionRef.current;
 
     if (!canAddMoreMedia && !replacingSlot) {
       toast.error(`You can upload up to ${maxMediaCount} images`);
@@ -2690,7 +2713,39 @@ const EditProduct: React.FC = () => {
           return;
         }
         const oldId = persistedReplacement.fileUploadId;
+        if (mediaRevisionRef.current !== replacementRevision ||
+            mediaHydrationCountRef.current > 0 || mediaWriteCountRef.current > 0) {
+          toast.error("The images changed. Reopen the product before replacing this image.");
+          return;
+        }
+        const expectedBefore = mediaUrls
+          .filter((item) => item.fileUploadId && !item.id.startsWith("pending-"))
+          .map((item, index) => ({
+            id: item.fileUploadId,
+            slot: normalizeMediaViewSlot(item.viewSlot, index),
+            primary: Boolean(item.isPrimary),
+          }));
+        const matches = (fresh: ProductDto | null, expected: typeof expectedBefore) =>
+          Boolean(fresh?.media && fresh.media.length === expected.length &&
+            fresh.media.every((item, index) => {
+              const same = expected[index];
+              return (item.fileUploadId || item.id) === same.id &&
+                normalizeMediaViewSlot(item.viewSlot, index) === same.slot &&
+                Boolean(item.isPrimary) === same.primary;
+            }));
+        const localSnapshotUnchanged = () =>
+          mediaRevisionRef.current === replacementRevision &&
+          renderedMediaRevisionRef.current === replacementRevision && renderedMediaSnapshotRef.current === mediaUrls &&
+          mediaHydrationCountRef.current === 0 && mediaWriteCountRef.current === 0;
         try {
+          // Prior optimistic or concurrent media actions must be reconciled
+          // before staging any new file.
+          const before = await productApi.getProduct(productId, { freshInventory: true });
+          if (preparingMediaRef.current !== batch) return;
+          if (!localSnapshotUnchanged() || expectedBefore.length !== mediaUrls.length ||
+              !matches(before, expectedBefore)) {
+            throw new Error("Saved image order or cover changed");
+          }
           const uploaded = await productApi.uploadProductMedia(
             productId, files[0], Boolean(persistedReplacement.isPrimary), targetSlot, oldId,
           );
@@ -2700,22 +2755,11 @@ const EditProduct: React.FC = () => {
           // A concurrent edit to another slot/order must not be overwritten.
           const fresh = await productApi.getProduct(productId, { freshInventory: true });
           if (preparingMediaRef.current !== batch) return;
-          const expected = mediaUrls
-            .filter((item) => item.fileUploadId && !item.id.startsWith("pending-"))
-            .map((item, index) => ({
-              id: item.id === persistedReplacement.id ? uploaded.id : item.fileUploadId,
-              slot: normalizeMediaViewSlot(item.viewSlot, index),
-              primary: Boolean(item.isPrimary),
-            }));
-          if (!fresh?.media || fresh.media.length !== expected.length ||
-              !fresh.media.every((item, index) => {
-                const same = expected[index];
-                return (item.fileUploadId || item.id) === same.id &&
-                  normalizeMediaViewSlot(item.viewSlot, index) === same.slot &&
-                  Boolean(item.isPrimary) === same.primary;
-              })) {
+          const expected = expectedBefore.map((item) => item.id === oldId ? { ...item, id: uploaded.id } : item);
+          if (!localSnapshotUnchanged() || !matches(fresh, expected)) {
             throw new Error("Saved image order or cover changed");
           }
+          mediaRevisionRef.current++;
           setMediaUrls((prev) => {
             const next = normalizePrimary(prev.map((item) =>
               item.id === persistedReplacement.id
@@ -2776,6 +2820,8 @@ const EditProduct: React.FC = () => {
 
             if (preparingMediaRef.current !== batch) return { ok: true as const, reason: null };
 
+            mediaRevisionRef.current++;
+
             setMediaUrls((prev) => {
               const next = prev.map((item) =>
                 item.id === pending.tempId
@@ -2809,6 +2855,7 @@ const EditProduct: React.FC = () => {
               (err as any)?.response?.data?.message ??
               (err as any)?.response?.data?.error ??
               null;
+            mediaRevisionRef.current++;
             setMediaUrls((prev) => {
               const next = normalizePrimary(
                 prev.filter((item) => item.id !== pending.tempId),
@@ -2904,6 +2951,8 @@ const EditProduct: React.FC = () => {
       if (sourceItem) slotUpdates.set(sourceItem.id, targetSlotNormalized);
       if (targetItem) slotUpdates.set(targetItem.id, sourceSlotNormalized);
 
+      mediaRevisionRef.current++;
+
       setMediaUrls((prev) => {
         const next = prev.map((item) =>
           slotUpdates.has(item.id)
@@ -2964,6 +3013,7 @@ const EditProduct: React.FC = () => {
   const handleSetCover = useCallback(
     async (mediaId: string) => {
       if (!mediaId || persistedReplacementActiveRef.current || replacementRecoveryRequiredRef.current) return;
+      mediaRevisionRef.current++;
       setMediaUrls((prev) => normalizePrimary(setPrimary(prev, mediaId)));
       setPendingMediaFiles((prev) =>
         normalizePending(
@@ -2972,12 +3022,15 @@ const EditProduct: React.FC = () => {
       );
 
       if (isEditMode && productId && !mediaId.startsWith("pending-")) {
+        mediaWriteCountRef.current++;
         try {
           await productApi.setPrimaryMedia(productId, mediaId);
           notifyProductStudioSync("product-media-primary", productId);
           toast.success("Cover image updated");
         } catch {
           toast.error("Failed to update cover image");
+        } finally {
+          mediaWriteCountRef.current--;
         }
       }
     },
@@ -2999,10 +3052,12 @@ const EditProduct: React.FC = () => {
       const nextMedia = normalizePrimary(
         mediaUrls.filter((m) => m.id !== mediaId),
       );
+      mediaRevisionRef.current++;
       setMediaUrls(nextMedia);
       setPendingMediaFiles((prev) => prev.filter((p) => p.tempId !== mediaId));
 
       if (isEditMode && productId && !mediaId.startsWith("pending-")) {
+        mediaWriteCountRef.current++;
         try {
           await productApi.deleteProductMedia(productId, mediaId);
           const orderedIds = nextMedia
@@ -3016,8 +3071,11 @@ const EditProduct: React.FC = () => {
           toast.success("Image deleted");
         } catch {
           toast.error("Failed to delete image");
+          mediaRevisionRef.current++;
           setMediaUrls((prev) => normalizePrimary([...prev, target]));
           return false;
+        } finally {
+          mediaWriteCountRef.current--;
         }
       }
       return true;
@@ -3054,6 +3112,7 @@ const EditProduct: React.FC = () => {
     async (fromIndex: number, toIndex: number) => {
       if (persistedReplacementActiveRef.current || replacementRecoveryRequiredRef.current || fromIndex === toIndex) return;
       const nextMedia = reorderItems(mediaUrls, fromIndex, toIndex);
+      mediaRevisionRef.current++;
       setMediaUrls(nextMedia);
 
       setPendingMediaFiles((prev) => {
@@ -3068,12 +3127,15 @@ const EditProduct: React.FC = () => {
         .map((m) => m.id)
         .filter((id) => !id.startsWith("pending-"));
       if (isEditMode && productId && orderedIds.length > 0) {
+        mediaWriteCountRef.current++;
         try {
           await productApi.reorderProductMedia(productId, orderedIds);
           updateForm("mediaIds", orderedIds);
           notifyProductStudioSync("product-media-reordered", productId);
         } catch {
           toast.error("Failed to reorder images");
+        } finally {
+          mediaWriteCountRef.current--;
         }
       }
     },
