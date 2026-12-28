@@ -195,7 +195,7 @@ ARU integrates with PCI-DSS compliant third-party payment processors (including 
 
 ### 8.2. Settlement Escrow Ledger
 To safeguard marketplace integrity:
-* All Shopper funds collected at checkout are deposited into a segregated settlement ledger (`CustomOrderFinanceSyncService`).
+* All Shopper funds collected at checkout are deposited into a segregated settlement ledger.
 * New subscription-queue custom funds remain held throughout Pending/Up Next; only the eligible production allocation may release from Active, with the remaining allocation subject to completion and dispute controls.
 * **Payout Release Trigger**: Standard-order settlement and the final custom-order allocation follow delivery/inspection and dispute controls. Custom production allocation follows the 60%/40% terms below and cannot release before Active; Pending/Up Next are fully held.
 

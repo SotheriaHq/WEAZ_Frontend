@@ -322,6 +322,16 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
     setShowAddressForm(false);
   }, []);
 
+  // A locked price includes delivery to one city and state. When those change, the old lock no longer applies.
+  const deliveryAddressKey = JSON.stringify([String(city).trim(), String(stateRegion).trim(), String(country).trim()]);
+  const lockedAddressKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (lockedAddressKey.current !== null && lockedAddressKey.current !== deliveryAddressKey) {
+      lockedAddressKey.current = null;
+      setPreview(null);
+    }
+  }, [deliveryAddressKey, preview]);
+
   useEffect(() => {
     const stored = loadCustomOrderAddressBook(profile?.id);
     setSavedAddresses(stored);
@@ -638,6 +648,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
         resolverPolicy: 'MAX_OF_BOTH',
       });
       setPreview(data);
+      lockedAddressKey.current = deliveryAddressKey;
       if (data.quoteStatus === 'MANUAL_QUOTE_REQUIRED') {
         toast.error('This measurement profile requires manual quote review before payment.');
       } else {
