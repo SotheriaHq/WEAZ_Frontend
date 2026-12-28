@@ -253,6 +253,67 @@ export default [
     const { visit } = await ctx.session('shopper');
     await ctx.each(['/market', '/size-charts'], (path) => visit(path, async (view) => ctx.check(`${path} never shows Sign In`, !view.crashed && view.saw === false, view.crashed), { ...DESKTOP, watchFor: 'Sign In', slowRenewalMs: 2500 }));
   }),
+  replay('D2-52', 'admin', 'Staff can open a public brand page', async (ctx) => {
+    const { visit } = await ctx.session('admin');
+    await visit(STORE.split('?')[0], async (view) => ctx.check('The brand page opens', !view.crashed && !view.path.startsWith('/admin'), view.crashed ?? `ended on ${view.path}`), DESKTOP);
+  }),
+  replay('D2-53', 'admin', 'Every word on the admin home can be read', async (ctx) => {
+    const { visit } = await ctx.session('admin');
+    await visit('/admin', async (view) => {
+      if (view.crashed || view.text.length < 200) return ctx.blocked('The admin home did not load.');
+      const faint = await view.page.evaluate(unreadableText, 'main');
+      ctx.check('No word blends into its background', faint.length === 0, faint.slice(0, 5));
+    }, DESKTOP);
+  }),
+  replay('D2-55', 'guest', 'An unknown Market list does not put its address in the tab title', async (ctx) => {
+    const { visit } = await ctx.session('guest');
+    await visit('/market/sections/live-check-no-such-list', async (view) => ctx.check('The title does not repeat the address', !view.crashed && !/live.check.no.such/i.test(view.title), view.title), DESKTOP);
+  }),
+  replay('D2-58', 'admin', 'The row buttons of admin tables are in view', async (ctx) => {
+    const { visit } = await ctx.session('admin');
+    await ctx.each([['/admin/disputes', 1280, /^open/i], ['/admin/reviews', 760, /view detail|approve/i]], ([path, width, name]) => visit(path, async ({ page }) => {
+      const button = page.locator('main table').getByRole('button', { name }).or(page.locator('main table').getByRole('link', { name })).first();
+      if (!await button.count()) return ctx.note(`${path} at ${width}px has no table row to act on.`);
+      const box = await button.boundingBox();
+      const cut = await button.evaluate((item) => { const own = item.getBoundingClientRect(); for (let node = item.parentElement; node; node = node.parentElement) { if (/(auto|scroll|hidden)/.test(getComputedStyle(node).overflowX) && own.right > node.getBoundingClientRect().right + 1) return true; } return false; });
+      ctx.check(`${path} at ${width}px shows its row button`, Boolean(box) && !cut && box.x + box.width <= width + 1, box ? `ends at ${Math.round(box.x + box.width)}px` : 'not drawn');
+    }, { width, height: 900 }));
+  }),
+  replay('D2-59', 'admin', 'The audit log names people, not codes', async (ctx) => {
+    const { visit } = await ctx.session('admin');
+    await visit('/admin/audit', async (view) => {
+      const codes = [...new Set(view.text.match(/\b[0-9a-f]{8}\.{3}|\([0-9a-f]{8}\)/g) ?? [])];
+      if (view.crashed || !/audit/i.test(view.text)) return ctx.blocked('The audit page did not open.');
+      ctx.check('No row shows a code for a person or item', codes.length === 0, codes.slice(0, 4));
+    }, DESKTOP);
+  }),
+  replay('D2-65', 'guest', 'Size Charts talks about sizes, not prices', async (ctx) => {
+    const { visit } = await ctx.session('guest');
+    await visit('/size-charts', async (view) => ctx.check('No "Hybrid pricing"', !view.crashed && /size chart/i.test(view.text) && !/hybrid pricing/i.test(view.text), view.crashed), DESKTOP);
+  }),
+  replay('D2-71', 'guest', 'A brand page has one main heading', async (ctx) => {
+    const { visit } = await ctx.session('guest');
+    await visit(STORE.replace('Store', 'Us'), async ({ page, crashed }) => {
+      const headings = await page.getByRole('heading', { level: 1 }).filter({ visible: true }).count();
+      if (crashed || !headings) return ctx.blocked('The Us tab did not open.');
+      ctx.check('Only one level 1 heading', headings === 1, `${headings} found`);
+    }, DESKTOP);
+  }),
+  replay('D2-75', 'guest', 'Links on the sign-in pages are easy to read', async (ctx) => {
+    const { visit } = await ctx.session('guest');
+    await ctx.each(['/login', '/signup'], (path) => visit(path, async (view) => {
+      const faint = (await view.page.evaluate(unreadableText, ['body', 4.5])).filter((words) => /sign (up|in)|terms|privacy|forgot/i.test(words));
+      ctx.check(`${path}: every link stands out`, !view.crashed && faint.length === 0, view.crashed ?? faint.slice(0, 4));
+    }, DESKTOP));
+  }),
+  replay('LC-20', 'admin', 'Admin orders shows no broken icons', async (ctx) => {
+    const { visit } = await ctx.session('admin');
+    await visit('/admin/orders', async (view) => {
+      if (view.crashed || !/order/i.test(view.text)) return ctx.blocked('The orders page did not open.');
+      const broken = view.text.match(/\?\? ?\w+|\bchevron_\w+/g) ?? [];
+      ctx.check('No "??" and no icon name in the text', broken.length === 0, broken.slice(0, 4));
+    }, DESKTOP);
+  }),
   replay('LC-05', 'shopper', 'Refund lines read as words, not columns', async (ctx) => {
     const { visit } = await ctx.session('shopper');
     const refunding = (await buyerOrders(ctx)).filter(({ kind, order }) => kind === 'custom' && order.queue?.refundSummary);
