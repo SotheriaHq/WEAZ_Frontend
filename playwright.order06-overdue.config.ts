@@ -14,7 +14,6 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4181',
     headless: true,
-    channel: process.env.CHROMIUM_PATH ? undefined : 'chrome',
     launchOptions: process.env.CHROMIUM_PATH
       ? { executablePath: process.env.CHROMIUM_PATH }
       : undefined,
