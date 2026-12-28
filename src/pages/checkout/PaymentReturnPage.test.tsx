@@ -238,19 +238,72 @@ describe('PaymentReturnPage', () => {
     expect(screen.getByText(/Last checked:/)).toBeInTheDocument();
     expect(screen.getByRole('link',{name:'Back to payment history'})).toHaveAttribute('href','/bag/payment-history');
     expect(screen.queryByRole('link',{name:'Open my orders'})).not.toBeInTheDocument();
-    expect(screen.queryByText('Verify again')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Refresh status'}));
+    expect(screen.queryByRole('button',{name:'Refresh status'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Check payment status'}));
     expect(await screen.findByText(/Still under review/)).toBeInTheDocument();
     expect(screen.getByText(/Last updated:/)).toHaveTextContent(new Date(review.updatedAt).toLocaleString());
     expect(mockFns.getBuyerPaymentStatus).toHaveBeenCalledTimes(2);
     expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
     expect(mockFns.verifyCustomOrderPayment).not.toHaveBeenCalled();
     expect(screen.queryByText(/discrepancy/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Refresh status'}));
+    fireEvent.click(screen.getByRole('button',{name:'Check payment status'}));
     expect(await screen.findByText('Payment confirmed; order ready')).toBeInTheDocument();
     expect(screen.getByRole('link',{name:'Open my orders'})).toHaveAttribute('href','/profile?tab=orders');
     expect(screen.queryByText(/Still under review/)).not.toBeInTheDocument();
   });
+  describe('single payment status action', () => {
+    const waiting = {reference:'TH-UC-waiting',gateway:'PAYSTACK',subjectType:'UNIFIED_CHECKOUT',state:'ACTION_REQUIRED',status:'REQUIRES_ACTION',amount:125,currency:'NGN',orderCount:0,updatedAt:'2026-01-01'};
+    const statusRoute = '/bag/payment-return?reference=TH-UC-waiting&gateway=PAYSTACK&statusOnly=1';
+
+    it('checks with the provider once and then rereads the saved status', async () => {
+      mockFns.getBuyerPaymentStatus.mockResolvedValueOnce(waiting).mockResolvedValueOnce({...waiting,state:'CHECKING',status:'PROCESSING'});
+      mockFns.verifyWithStatus.mockResolvedValue({ success:false, status:'PROCESSING' });
+      renderPage(statusRoute);
+      expect(await screen.findByRole('heading',{name:'Awaiting payment confirmation'})).toBeInTheDocument();
+      expect(screen.queryByRole('button',{name:'Refresh status'})).not.toBeInTheDocument();
+      expect(screen.queryByRole('button',{name:'Verify again'})).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button',{name:'Check payment status'}));
+      expect(await screen.findByRole('heading',{name:'Payment processing'})).toBeInTheDocument();
+      expect(await screen.findByText('Latest payment status checked.')).toBeInTheDocument();
+      expect(mockFns.verifyWithStatus).toHaveBeenCalledTimes(1);
+      expect(mockFns.verifyWithStatus).toHaveBeenCalledWith('TH-UC-waiting','PAYSTACK');
+      expect(mockFns.getBuyerPaymentStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it('still rereads the saved status when the provider check fails, without claiming a fresh check', async () => {
+      mockFns.getBuyerPaymentStatus.mockResolvedValue(waiting);
+      mockFns.verifyWithStatus.mockRejectedValue(new Error('provider unavailable'));
+      renderPage(statusRoute);
+      fireEvent.click(await screen.findByRole('button',{name:'Check payment status'}));
+      await waitFor(() => expect(mockFns.getBuyerPaymentStatus).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.getByRole('button',{name:'Check payment status'})).toBeEnabled());
+      expect(screen.queryByText('Latest payment status checked.')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it.each(['REVIEW','REFUNDED','ORDER_READY'])('only rereads the saved status for %s', async (state) => {
+      mockFns.getBuyerPaymentStatus.mockResolvedValue({...waiting,state});
+      renderPage(statusRoute);
+      fireEvent.click(await screen.findByRole('button',{name:'Check payment status'}));
+      await waitFor(() => expect(mockFns.getBuyerPaymentStatus).toHaveBeenCalledTimes(2));
+      expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
+      expect(mockFns.verifyCustomOrderPayment).not.toHaveBeenCalled();
+    });
+
+    it('keeps the original payment recheck separate from the read-only status check', async () => {
+      mockFns.getBuyerPaymentStatus.mockResolvedValue({...waiting,state:'REVIEW',standardDeliveryRecoveryCanonical:true,standardDeliveryRecoveryDecisionAvailable:true});
+      mockFns.verifyWithStatus.mockResolvedValue({ success:false, status:'PROCESSING' });
+      renderPage(statusRoute);
+      fireEvent.click(await screen.findByRole('button',{name:'Check payment status'}));
+      await waitFor(() => expect(mockFns.getBuyerPaymentStatus).toHaveBeenCalledTimes(2));
+      expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.getByRole('button',{name:'Recheck original payment'})).toBeEnabled());
+      fireEvent.click(screen.getByRole('button',{name:'Recheck original payment'}));
+      await waitFor(() => expect(mockFns.verifyWithStatus).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(mockFns.getBuyerPaymentStatus).toHaveBeenCalledTimes(3));
+    });
+  });
+
   it('does not show confirmation for captured unified payment without a committed order', async () => {
     const pending = { reference: paidUnifiedAttempt.reference, gateway:'PAYSTACK', subjectType:'UNIFIED_CHECKOUT', state:'CAPTURED_AWAITING_ORDER', status:'PAID', orderCount:0, amount:14500,currency:'NGN',updatedAt:'2026-01-01' };
     mockFns.getBuyerPaymentStatus.mockResolvedValueOnce(null).mockResolvedValue(pending);
