@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import { useAuth } from '@/context/AuthContext';
 import { getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
 import type { RootState } from '@/store';
-import { Navigate, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { publicLinkApi } from '@/api/PublicLinkApi';
 
 const withIncomingQuery = (path: string, search: string, hash: string): string => {
@@ -33,6 +33,7 @@ const AliasRedirectError: React.FC<{ message: string; onRetry?: () => void }> = 
         <div className="text-4xl">⚠️</div>
         <p className="mt-3 text-sm font-medium text-gray-700 dark:text-gray-200">{message}</p>
         {onRetry ? <button type="button" className="mt-3 rounded-lg px-3 py-2 text-sm font-semibold text-primary hover:underline" onClick={onRetry}>Try again</button> : null}
+        <div className="mt-3"><Link to="/market" className="text-sm font-semibold text-primary hover:underline">Go to Market</Link></div>
       </div>
     </div>
   );

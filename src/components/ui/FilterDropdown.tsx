@@ -47,6 +47,7 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
             <DropdownItem
               key={option.value}
               onClick={() => onChange(option.value)}
+              closeOnSelect
               className={isSelected ? 'font-medium' : ''}
               selected={isSelected}
             >

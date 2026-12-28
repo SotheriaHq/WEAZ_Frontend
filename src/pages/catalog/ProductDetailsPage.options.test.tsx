@@ -74,10 +74,10 @@ describe('product detail options', () => {
     );
   });
 
-  it('shows sizes in natural order and keeps the first in-stock variant selected', () => {
+  it('shows sizes in natural order and leaves the size for the shopper to choose', () => {
     const buttons = screen.getAllByRole('button', { name: /^(XS|S|M|L|XL)$/ });
     expect(buttons.map((button) => button.textContent)).toEqual(['XS', 'S', 'M', 'L', 'XL']);
-    expect(screen.getByRole('button', { name: 'XL', pressed: true })).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: /^(XS|S|M|L|XL)$/, pressed: true })).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'M', pressed: false }));
     expect(screen.getByRole('button', { name: 'M', pressed: true })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'XL', pressed: false })).toBeInTheDocument();

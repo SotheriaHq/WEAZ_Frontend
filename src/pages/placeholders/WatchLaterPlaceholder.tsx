@@ -7,7 +7,6 @@ const WatchLaterPlaceholder: React.FC = () => (
     description="Save collections and designs to check out later. Build your personal queue of fashion inspiration."
     emoji="⏰"
     variant="default"
-    eta="Q1 2025"
     features={[
       'Save for Later',
       'Organize Queues',

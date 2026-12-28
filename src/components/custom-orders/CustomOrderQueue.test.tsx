@@ -30,6 +30,14 @@ describe('waiting-order actions', () => {
     expect(screen.getByText(/Cancels in/)).toBeVisible();
     expect(screen.getByText(/Payment captured and held until Active/)).toBeVisible();
   });
+  it('labels a disputed active order as under review, not Active', () => {
+    const { rerender } = render(<QueueFacts queue={makeQueue({ lane: 'ACTIVE', position: 2 })} orderStatus="DISPUTED" />);
+    expect(screen.getByText(/Issue under review/)).toBeVisible();
+    expect(screen.queryByText(/Active/)).toBeNull();
+    expect(screen.queryByText(/Position 2/)).toBeNull();
+    rerender(<QueueFacts queue={makeQueue({ lane: 'ACTIVE', position: 2 })} orderStatus="IN_PRODUCTION" />);
+    expect(screen.getByText(/Active/)).toBeVisible();
+  });
   it('hides queue clocks for historical records and retain after it was used', () => {
     const { rerender } = render(<QueueFacts queue={makeQueue({ lane: null })} />);
     expect(screen.queryByText(/Cancels in/)).toBeNull();
