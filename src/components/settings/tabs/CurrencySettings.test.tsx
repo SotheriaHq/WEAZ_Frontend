@@ -25,19 +25,18 @@ vi.mock('@/components/ui/Select', () => ({
 }));
 
 describe('CurrencySettings', () => {
-  const original = Intl.DisplayNames;
-
   afterEach(() => {
-    Intl.DisplayNames = original;
+    vi.unstubAllGlobals();
     vi.resetModules();
   });
 
   it('names newer currencies when the browser only answers with their code', async () => {
-    Intl.DisplayNames = class {
+    class DisplayNames {
       of(code: string) {
         return code === 'NGN' ? 'Nigerian Naira' : code;
       }
-    } as unknown as typeof Intl.DisplayNames;
+    }
+    vi.stubGlobal('Intl', Object.create(Intl, { DisplayNames: { value: DisplayNames } }));
     vi.resetModules();
     const { default: CurrencySettings } = await import('./CurrencySettings');
     render(<CurrencySettings />);
