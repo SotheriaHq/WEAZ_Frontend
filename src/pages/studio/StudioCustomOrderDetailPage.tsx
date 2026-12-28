@@ -1086,7 +1086,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
           ) : null}
         <div className="grid items-start gap-3 sm:gap-4 min-[1080px]:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
           <section className={shell}>
-            <QueueFacts queue={order.queue} orderStatus={order.status} />
+            <QueueFacts queue={order.queue} orderStatus={order.status} audience="brand" />
             <QueueOrderActions orderId={order.id} queue={order.queue} audience="brand" access={canUpdateOrders(profile, brandId) ? 'MANAGE' : 'READ'} onChanged={async () => { if (brandId) setOrder(await customOrdersBrandApi.getById(brandId, order.id)); }} />
             <h2 className="mt-2 text-base font-semibold text-slate-900 dark:text-white">Production management</h2>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
