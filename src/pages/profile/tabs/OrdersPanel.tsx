@@ -1,3 +1,4 @@
+import { formatDay, formatDayTime } from '@/lib/dayTime';
 import OrderReviewPrompts from '@/components/reviews/OrderReviewPrompts';
 import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
@@ -126,22 +127,7 @@ const normalizeStatus = (value: string | undefined): string => {
 const formatCurrency = (amount: number, currency: string): string =>
   formatMoney(Number(amount ?? 0), currency || 'NGN');
 
-const formatDate = (iso: string): string => {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: '2-digit',
-    year: 'numeric',
-  }).format(parsed);
-};
-
-const formatDateTimeValue = (value?: string | null): string => {
-  if (!value) return 'Recorded';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return 'Recorded';
-  return parsed.toLocaleString();
-};
+const formatDateTimeValue = (value?: string | null): string => formatDayTime(value) || 'Recorded';
 
 const textValue = (value: unknown, fallback = 'Not provided'): string => {
   if (typeof value === 'string' && value.trim()) return value.trim();
@@ -1929,7 +1915,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                           <span className="font-mono">
                             #{order.id.slice(0, 8).toUpperCase()}
                           </span>
-                          <span>{formatDate(order.createdAt)}</span>
+                          <span>{formatDay(order.createdAt)}</span>
                           <span className={`rounded-md px-1.5 py-0.5 font-bold ${statusBadgeClass(normalizedStatus)}`}>
                             {normalizedStatus}
                           </span>
@@ -2011,7 +1997,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                       </div>
 
                       <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-                        {order.brand?.name || 'Brand'} · {formatDate(order.createdAt)}
+                        {order.brand?.name || 'Brand'} · {formatDay(order.createdAt)}
                       </div>
 
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

@@ -1,3 +1,4 @@
+import { formatDay } from '@/lib/dayTime';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -210,7 +211,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           {brand.patchedAt && (
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="h-3 w-3 text-calm" />
-              <span>Patched {new Date(brand.patchedAt).toLocaleDateString()}</span>
+              <span>Patched {formatDay(brand.patchedAt)}</span>
             </span>
           )}
         </div>
@@ -275,7 +276,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           {brand.patchedAt && (
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="h-3 w-3 text-calm" />
-              Patched {new Date(brand.patchedAt).toLocaleDateString()}
+              Patched {formatDay(brand.patchedAt)}
             </span>
           )}
         </div>

@@ -14,6 +14,7 @@ type HomeState = {
 };
 
 let home: HomeState;
+let sort: string | null = null;
 
 vi.mock('react-redux', () => ({
   useDispatch: () => vi.fn(),
@@ -28,7 +29,7 @@ vi.mock('@/hooks/useMarketSignals', () => ({
 vi.mock('@/features/market-v2/useMarketUrlState', () => ({
   useMarketUrlState: () => ({
     filters: EMPTY_MARKET_FILTERS,
-    sort: null,
+    sort,
     commit: vi.fn(),
     linkCorrected: false,
     dismissLinkCorrection: vi.fn(),
@@ -72,6 +73,7 @@ const view = (location = '/market') => (
 );
 
 beforeEach(() => {
+  sort = null;
   home = { pageLoading: false, pagePaused: false, pageErrorKind: null, catalogTotal: 5, catalogLoading: true };
 });
 
@@ -112,6 +114,15 @@ describe('Market home layout stability', () => {
     expect(screen.getByTestId('catalogue-grid')).not.toHaveAttribute('data-preview-limit');
     expect(screen.queryByTestId('rail-shop-by-style')).not.toBeInTheDocument();
     expect(screen.getByTestId('market-top-controls')).toHaveAttribute('data-back-href', '/market');
+  });
+
+  it('offers the jump to sorted pieces only where something stands before them (D2-187)', () => {
+    sort = 'price_desc';
+    const { unmount } = render(view());
+    expect(screen.getByRole('link', { name: 'Go to sorted pieces' })).toBeInTheDocument();
+    unmount();
+    render(view('/market?view=all'));
+    expect(screen.queryByRole('link', { name: 'Go to sorted pieces' })).toBeNull();
   });
 
   it('shows what already loaded while offline instead of waiting on the paused sections', () => {
