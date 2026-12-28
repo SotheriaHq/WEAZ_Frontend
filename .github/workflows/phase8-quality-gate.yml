@@ -202,7 +202,9 @@ jobs:
         run: npx vitest run src/components/settings/SettingsWorkspace.test.tsx src/lib/settingsNavigation.test.ts
 
       - name: Notification section navigation and session-bound saves
-        run: npm run test:notification-settings
+        run: |
+          npm run test:notification-settings
+          npx vitest run src/components/settings/tabs/NotificationSettings.persistence.test.tsx
 
       - name: Dispute control grants and case ownership
         run: npx vitest run src/pages/admin/disputes/DisputeQueueDetailDrawer.test.tsx src/pages/admin/disputes/disputeDeadline.test.ts
