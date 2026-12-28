@@ -23,7 +23,7 @@ type FixtureWindow = Window & {
 };
 type ProfileFault = { page: Page; enabled: boolean; failures: number; recoveries: number };
 
-async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault) {
+async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault, uniformPublicPreflight = false) {
   const requests: TraceEntry[] = [];
   const deniedWrites: string[] = [];
   const deniedExternalDocuments: string[] = [];
@@ -91,7 +91,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
       const body = req.postDataJSON() as Record<string,unknown>;
       const allHeaders = await req.allHeaders();
       requests.push({path,body,credentialsPresent:Boolean(allHeaders.authorization || allHeaders.cookie),referrerPresent:Boolean(allHeaders.referer)});
-      if (path.endsWith('/login-options')) return ok({requestId:'synthetic-options',methods:body.email === googleOnly ? googleMethods : uniformMethods,message:'Available login methods retrieved'});
+      if (path.endsWith('/login-options')) return ok({requestId:'synthetic-options',methods:!uniformPublicPreflight && body.email === googleOnly ? googleMethods : uniformMethods,message:'Available login methods retrieved'});
       if (path.endsWith('/email-login-code/request')) return ok({message:'If eligible, a code has been sent.'});
       if (path.endsWith('/password-reset/request')) return ok({message:'If eligible, a reset link has been sent.'});
       if (path.endsWith('/password-reset/check')) return ok({usable: true});
@@ -327,5 +327,33 @@ test('AUTH09 generated email-change fragment and legacy link require explicit co
   await expect(page.getByRole('heading',{name:'Email change unavailable',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Confirm email change',exact:true})).toHaveCount(0);
   expect(authRequests(fixture,'/change-email/confirm')).toHaveLength(2);
+  fixture.assertIsolated();
+});
+
+test('AUTH14 actual neutral public preflight gives the same choices for every synthetic address class',async({page,context})=>{
+  // This mock reproduces the current backend public contract (always neutral)
+  // separately from the existing conditional Google-only response fixture.
+  const fixture=await installFixture(context,false,undefined,true);
+  await page.goto('/login');
+  const email=page.getByLabel('Email Address',{exact:true});
+  const next=page.getByRole('button',{name:'Continue',exact:true});
+  const password=page.locator('input[autocomplete="current-password"]');
+  const fallback=page.getByRole('button',{name:'Email me a sign-in code instead',exact:true});
+  const addresses=['known-password@example.test','unknown@example.test','inactive@example.test',googleOnly];
+  for(const candidate of addresses){
+    await email.fill(candidate);
+    await expect(next).toBeVisible();
+    await expect(password).toHaveCount(0);
+    await expect(page.getByLabel('Sign-in code',{exact:true})).toHaveCount(0);
+    await next.click();
+    await expect(password).toBeVisible();
+    await expect(password).toHaveValue('');
+    await expect(fallback).toBeVisible();
+    await expect(page.getByRole('link',{name:'Forgot password?'})).toBeVisible();
+    await expect(page.getByLabel('Sign-in code',{exact:true})).toHaveCount(0);
+  }
+  expect(authRequests(fixture,'/login-options').map(request=>request.body)).toEqual(addresses.map(email=>({email})));
+  expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
+  expect(fixture.requests.every(request=>!request.credentialsPresent)).toBe(true);
   fixture.assertIsolated();
 });
