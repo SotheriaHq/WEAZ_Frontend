@@ -4,14 +4,16 @@ import { pastRightEdge } from '../session.mjs';
 
 const WIDTHS = [[360, 780], [760, 1024], [1280, 900]];
 
-/** Every brand id mentioned anywhere in some API answers. */
-function idsOfBrands(answers) {
-  const ids = new Set();
+/** Every brand and owner mentioned anywhere in some API answers. */
+function namedIn(answers) {
+  const brands = new Map(); const brandIds = new Set(); const owners = new Set();
   walk(answers, (key, value) => {
-    if (key === 'brandId' && typeof value === 'string') ids.add(value);
-    if (key === 'brand' && typeof value?.id === 'string') ids.add(value.id);
+    if (key === 'brandId' && typeof value === 'string') brandIds.add(value);
+    if (key === 'ownerId' && typeof value === 'string') owners.add(value);
+    if (key === 'owner' && typeof value?.id === 'string') owners.add(value.id);
+    if (key === 'brand' && typeof value?.id === 'string') { brandIds.add(value.id); if (value.name) brands.set(value.id, { ...brands.get(value.id), ...value }); }
   });
-  return [...ids];
+  return { brands: [...brands.values()], brandIds: [...brandIds], owners: [...owners] };
 }
 
 /** Public records to look at. Read once per run and shared by the guest flows. */
@@ -21,11 +23,16 @@ export async function publicSample(ctx) {
     const designs = rowsOf((await get('/collections/market?limit=12')).body);
     const collections = rowsOf((await get('/store-collections?limit=12')).body);
     const catalog = rowsOf((await get('/market/catalog?limit=12')).body);
-    const owners = [...new Set([...designs, ...collections].map((row) => row.ownerId ?? row.owner?.id).filter(Boolean))].slice(0, 6);
-    const brandIds = idsOfBrands([catalog, designs, collections]).slice(0, 6);
+    const search = unwrap((await get('/v1/search?q=a&limit=20')).body);
+    const first = namedIn([catalog, designs, collections, search]);
+    const owners = first.owners.slice(0, 6);
+    const profiles = [];
+    for (const id of owners) profiles.push(unwrap((await get(`/collections/user/${id}?limit=5`)).body));
+    const { brands, brandIds: allBrandIds } = namedIn([catalog, designs, collections, search, profiles]);
+    const brandIds = allBrandIds.slice(0, 6);
     const products = [];
     for (const id of brandIds) products.push(...rowsOf((await get(`/brands/${id}/products?limit=6`)).body));
-    return { designs, collections, catalog, owners, brandIds, products };
+    return { designs, collections, catalog, search, profiles, brands, owners, brandIds, products };
   });
 }
 
@@ -44,7 +51,7 @@ export default [
       const { get } = await ctx.session('guest');
       const sample = await publicSample(ctx);
       if (!sample.designs.length && !sample.products.length) return ctx.blocked('No public designs or products to look at.');
-      const answers = [['designs', sample.designs], ['collections', sample.collections], ['catalogue', sample.catalog], ['products', sample.products]];
+      const answers = [['designs', sample.designs], ['collections', sample.collections], ['catalogue', sample.catalog], ['products', sample.products], ['search', sample.search], ['brand pages', sample.profiles]];
       for (const row of sample.designs.slice(0, 3)) answers.push(['design', (await get(`/designs/${row.id}`)).body]);
       for (const row of sample.products.slice(0, 3)) answers.push(['product', (await get(`/products/${row.id}`)).body]);
       for (const id of sample.owners.slice(0, 3)) answers.push(['public profile', (await get(`/users/${id}/profile/public`)).body]);
@@ -146,17 +153,19 @@ export default [
     },
   },
   {
-    id: 'guest-brand-location', role: 'guest', lines: { 'CAT-03': 'full' },
-    title: 'Brand places and countries agree',
+    id: 'guest-brand-location', role: 'guest', lines: { 'CAT-03': 'full', 'UI-09': 'part' },
+    title: 'Brand places and countries agree, and brand pages have their own title',
     async run(ctx) {
-      const { get } = await ctx.session('guest');
-      const { brandIds, owners } = await publicSample(ctx);
-      if (!owners.length && !brandIds.length) return ctx.blocked('No public brands to look at.');
-      for (const id of owners) {
-        const profile = unwrap((await get(`/users/${id}/profile/public`)).body) ?? {};
-        const place = { country: profile.brand?.country ?? profile.country ?? profile.brandCountry, state: profile.brand?.state ?? profile.state ?? profile.brandState, city: profile.brand?.city ?? profile.city ?? profile.brandCity, location: profile.location ?? profile.companyLocation };
-        ctx.check(`${profile.brand?.name ?? profile.brandFullName ?? 'Brand'}: country matches its state`, !locationMismatch(place), [place.city, place.state, place.country, place.location].filter(Boolean).join(', '));
-      }
+      const { visit } = await ctx.session('guest');
+      const { brands, owners } = await publicSample(ctx);
+      const placed = brands.filter((brand) => brand.country && (brand.state || brand.city));
+      if (!placed.length) return ctx.blocked('No public brand shows both a country and a state.');
+      for (const brand of placed) ctx.check(`${brand.name}: country matches its state`, !locationMismatch(brand), [brand.city, brand.state, brand.country].filter(Boolean).join(', '), ['CAT-03']);
+      await ctx.each(owners.slice(0, 4), (id) => visit(`/profile/${id}`, async (view) => {
+        const line = view.text.split('\n').find((text) => locationMismatch({ location: text }));
+        ctx.check(`brand page ${id.slice(0, 8)}: place on the page agrees`, !view.crashed && !line, view.crashed ?? line, ['CAT-03']);
+        ctx.check(`brand page ${id.slice(0, 8)}: has its own title`, view.title !== 'ARU' && view.title.length > 5, view.title, ['UI-09']);
+      }));
     },
   },
   {

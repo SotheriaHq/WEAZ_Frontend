@@ -221,7 +221,7 @@ function tools(session, pace) {
   }
 
   /** Opens a page the way a person would, waits for it to settle, runs `use`. */
-  async function visit(path, use, { width = 1280, height = 900, breakReads = null } = {}) {
+  async function visit(path, use, { width = 1280, height = 900, breakReads = null, mayEndAtSignIn = false } = {}) {
     assertSitUrl(`${SITE_ORIGIN}${path}`);
     return pace(async () => {
       const page = await session.context.newPage();
@@ -246,6 +246,7 @@ function tools(session, pace) {
         }
         if (/verify you are human|just a moment|checking your browser/i.test(text)) throw new BlockedError('The site showed a human check. Open weaz.me in this browser yourself.');
         if (!parseSitUrl(page.url())) throw new BlockedError('The page left weaz.me.');
+        if (state.role !== 'guest' && !mayEndAtSignIn && new URL(page.url()).pathname.startsWith('/login')) throw new BlockedError(`The ${state.role} sign-in ended during the run. Run: node scripts/live-sit/run.mjs signin ${state.role}`);
         const view = {
           page, settled, text, failures,
           path: new URL(page.url()).pathname,

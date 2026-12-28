@@ -54,6 +54,9 @@ export function rowsOf(body) {
   return [];
 }
 
+/** True when the orders hold any history, so "no staff id" means something. */
+export const haveHistory = (orders) => orders.some(({ order }) => (order.timelineEvents?.length ?? 0) + (order.progressEvents?.length ?? 0) > 0);
+
 const MASK = '•••';
 const DISPATCHED_CUSTOM = new Set(['IN_TRANSIT', 'DELIVERED_PENDING_BUYER_CONFIRMATION', 'COMPLETED']);
 const DISPATCHED_STANDARD = new Set(['SHIPPED', 'DELIVERED', 'RETURNED']);

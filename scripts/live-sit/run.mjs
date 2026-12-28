@@ -34,7 +34,7 @@ const readJson = (file, fallback) => (existsSync(file) ? JSON.parse(readFileSync
 /** Lines that are fully proven once every one of these flows has passed. */
 const FULL_TOGETHER = {
   'UI-08': ['shopper-profile-layout', 'shopper-order-privacy'],
-  'UI-09': ['guest-layout', 'shopper-titles', 'brand-studio-layout', 'admin-pages'],
+  'UI-09': ['guest-layout', 'guest-brand-location', 'shopper-titles', 'brand-studio-layout', 'admin-pages'],
   'PRIV-04': ['brand-contact-mask', 'admin-full-contact'],
   'PRIV-05': ['shopper-order-privacy', 'brand-order-staff-ids'],
 };

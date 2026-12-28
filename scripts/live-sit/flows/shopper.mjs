@@ -1,4 +1,4 @@
-import { STAFF_ID_KEYS, emailsIn, filledKeys, nairaCodes, rowsOf } from '../checks.mjs';
+import { STAFF_ID_KEYS, emailsIn, filledKeys, haveHistory, nairaCodes, pathsWithEmail, rowsOf } from '../checks.mjs';
 import { pastRightEdge } from '../session.mjs';
 import { publicSample } from './guest.mjs';
 
@@ -55,9 +55,10 @@ export default [
       const { visit } = await ctx.session('shopper');
       const orders = await buyerOrders(ctx);
       if (!orders.length) return ctx.blocked('This shopper has no orders.');
+      if (!haveHistory(orders)) ctx.blocked('No order carries any history, so staff ids could not be judged.');
       for (const { kind, order } of orders) {
         const label = `${kind} order ${String(order.orderNumber ?? order.id).slice(0, 11)}`;
-        const brandMail = filledKeys({ brand: order.brand, source: order.source }, /email/i);
+        const brandMail = [...new Set([...filledKeys(order, /email/i), ...pathsWithEmail(order)])].filter((path) => /brand|source|seller|store/i.test(path));
         ctx.check(`${label}: no brand email in the data`, brandMail.length === 0, brandMail, ['PRIV-02']);
         const staff = filledKeys(order, STAFF_ID_KEYS);
         ctx.check(`${label}: no staff id in the data`, staff.length === 0, staff.slice(0, 4), ['PRIV-05']);
@@ -80,7 +81,7 @@ export default [
       await ctx.each(delivered.slice(0, 3), (item) => visit(pageOf(item), async (view) => {
         const off = /reviews are temporarily unavailable/i.test(view.text);
         const asks = await view.page.getByRole('button', { name: /(write|leave|add).*review|rate /i }).count();
-        ctx.check(`order ${item.order.id.slice(0, 8)}: no contradiction`, !view.crashed && !(off && asks > 0), view.crashed ?? `${asks} review buttons beside "temporarily unavailable"`);
+        ctx.check(`order ${item.order.id.slice(0, 8)}: no contradiction`, !view.crashed && view.path === `/orders/${item.order.id}` && !(off && asks > 0), view.crashed ?? `${asks} review buttons beside "temporarily unavailable"`);
       }));
     },
   },
@@ -134,9 +135,9 @@ export default [
       const before = state.blocked.length;
       await visit('/notifications', async (view) => {
         ctx.check('The page keeps the account while the service fails', !view.path.startsWith('/login'), `ended on ${view.path}`);
-      }, { breakReads: /^\/auth\/(refresh|profile)$/ });
+      }, { breakReads: /^\/auth\/(refresh|profile)$/, mayEndAtSignIn: true });
       ctx.check('No sign-out was sent', !state.blocked.slice(before).some((item) => /logout/.test(item.path)));
-      await visit('/notifications', async (view) => ctx.check('The next page load is still signed in', !view.path.startsWith('/login') && !view.crashed, view.crashed ?? view.path));
+      await visit('/notifications', async (view) => ctx.check('The next page load is still signed in', !view.path.startsWith('/login') && !view.crashed, view.crashed ?? view.path), { mayEndAtSignIn: true });
     },
   },
   {

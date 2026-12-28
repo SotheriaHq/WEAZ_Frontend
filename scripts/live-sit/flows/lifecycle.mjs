@@ -13,7 +13,7 @@ const KINDS = {
     base: '/products', guestPage: (id) => `/products/${id}`, ownerPage: (id) => `/studio/store/products/${id}/edit`,
     create: { path: '/products', body: (name) => ({ name, description: 'Automatic check. Safe to delete.', currency: 'NGN', price: 1000, isActive: false }) },
     idOf: (body) => body?.id ?? body?.product?.id,
-    list: (brand) => `/brands/${brand}/products?limit=50&status=draft`,
+    list: (brand) => `/brands/${brand}/products?limit=50&publicationStatus=DRAFT`,
     nameKey: 'name', edit: (name) => ({ name, price: 1250 }), edited: (row) => Number(row.price) === 1250,
     archive: ['POST', 'archive'], restore: ['POST', 'unarchive'],
     isArchived: (row) => Boolean(row.archivedAt),

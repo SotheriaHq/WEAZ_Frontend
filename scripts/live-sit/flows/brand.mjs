@@ -1,4 +1,4 @@
-import { STAFF_ID_KEYS, contactFields, filledKeys, grouped, isDispatched, rowsOf } from '../checks.mjs';
+import { STAFF_ID_KEYS, contactFields, filledKeys, grouped, haveHistory, isDispatched, rowsOf } from '../checks.mjs';
 import { pastRightEdge } from '../session.mjs';
 import { publicSample } from './guest.mjs';
 
@@ -49,6 +49,7 @@ export default [
     async run(ctx) {
       const orders = await brandOrders(ctx);
       if (!orders.length) return ctx.blocked('This brand has no orders.');
+      if (!haveHistory(orders)) ctx.blocked('No order carries any history, so staff ids could not be judged.');
       for (const item of orders) {
         const staff = filledKeys(item.order, STAFF_ID_KEYS);
         ctx.check(`${nameOf(item)}: no staff id`, staff.length === 0, staff.slice(0, 4));
@@ -68,6 +69,8 @@ export default [
         ctx.check(`${nameOf(item)}: no raw system words`, !view.crashed && raw.length === 0, view.crashed ?? [...new Set(raw)].slice(0, 4));
       }));
       await visit('/studio?tab=finance', async (view) => {
+        const amounts = await view.page.evaluate(() => [...document.querySelectorAll('body *')].filter((element) => !element.children.length && /^₦[\d,.]+$/.test(element.textContent.trim())).length);
+        if (!amounts) return ctx.blocked('Finance showed no amount to measure.');
         const broken = await view.page.evaluate(() => [...document.querySelectorAll('body *')].filter((element) => {
           if (element.children.length || !/^₦[\d,.]+$/.test(element.textContent.trim())) return false;
           const range = document.createRange(); range.selectNodeContents(element);

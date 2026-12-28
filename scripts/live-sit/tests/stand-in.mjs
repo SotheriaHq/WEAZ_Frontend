@@ -13,7 +13,7 @@ const accounts = {
 
 export function standIn({ faults = {} } = {}) {
   const records = new Map(); let next = 100; const writes = [];
-  const product = { id: uuid(20), name: 'Stand-in Kaftan', slug: 'stand-in-kaftan', price: 1000, brandId: BRAND, publicationStatus: 'PUBLISHED', brand: { id: BRAND, name: 'Stand-in', ...(faults.publicEmail ? { contactEmail: 'owner@fixture.invalid' } : {}) } };
+  const product = { id: uuid(20), name: 'Stand-in Kaftan', slug: 'stand-in-kaftan', price: 1000, brandId: BRAND, publicationStatus: 'PUBLISHED', brand: { id: BRAND, name: 'Stand-in', state: 'Lagos State', country: faults.wrongCountry ? 'American Samoa' : 'Nigeria', ...(faults.publicEmail ? { contactEmail: 'owner@fixture.invalid' } : {}) } };
   const design = { id: uuid(21), title: 'Stand-in Design', status: 'PUBLISHED', visibility: 'PUBLIC', ownerId: OWNER, brandId: OTHER };
   const customOrder = (view) => ({
     id: uuid(30), orderNumber: 'CO-STANDIN1', status: view === 'admin' && faults.disagree ? 'COMPLETED' : 'DISPUTED', brand: { name: 'Stand-in', ...(faults.brandEmail ? { email: 'owner@fixture.invalid' } : {}) },
@@ -58,7 +58,8 @@ export function standIn({ faults = {} } = {}) {
     if (path === `/brands/${OTHER}/products`) return ok({ items: [] });
     if (path === `/products/${product.id}`) return ok(product);
     if (path === `/designs/${design.id}`) return ok(design);
-    if (path === `/users/${OWNER}/profile/public`) return ok({ brand: { name: 'Stand-in', state: 'Lagos State', country: faults.wrongCountry ? 'American Samoa' : 'Nigeria' } });
+    if (path === `/collections/user/${OWNER}`) return ok({ items: [design] });
+    if (path === '/v1/search') return ok({ products: [product] });
     if (record) return role === 'brand' || faults.draftLeaks ? ok(record) : no(404);
     if (path === '/designs/my/drafts' || path.startsWith('/store-collections/user/')) return role === 'brand' ? ok({ items: [...records.values()] }) : no(401);
     if (role === 'guest') return faults.openAdmin && path === '/admin/users' ? ok([]) : no(401);
@@ -92,6 +93,7 @@ export function standIn({ faults = {} } = {}) {
     const tab = searchParams.get('tab');
     let title = TITLES[pathname] ?? 'Stand-in';
     if (pathname === '/profile' && tab === 'orders') title = 'Orders';
+    if (pathname.startsWith('/profile/')) title = faults.plainBrandTitle ? 'ARU' : 'Stand-in brand';
     if (tab === 'account-security') title = 'Account Security';
     if (faults.sameTitles && role === 'shopper') title = 'ARU';
     const parts = ['<h1>Stand-in page with enough words</h1>'];
@@ -106,7 +108,7 @@ export function standIn({ faults = {} } = {}) {
     }
     if (pathname.startsWith('/orders/')) parts.push(faults.reviewClash ? '<p>Reviews are temporarily unavailable.</p><button>Write a review</button>' : '<button>Write a review</button>');
     if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<p>Full email and phone shown once you dispatch the order</p>${faults.rawWords ? '<p>PAYMENT_CONFIRMED</p>' : ''}`);
-    if (pathname === '/studio' && tab === 'finance') parts.push(`<p>Available ₦${faults.wrongBalance ? '1' : '383,620.00'}</p><p>Held while a dispute is open: ₦5,000.00</p>`);
+    if (pathname === '/studio' && tab === 'finance') parts.push(`<p>Available <b>₦${faults.wrongBalance ? '1' : '383,620.00'}</b></p><p>Held while a dispute is open: ₦5,000.00</p>`);
     if (tab === 'store-general') parts.push(`<main>Store settings <a href="/market">Market</a>${faults.deadLink ? '<a href="#">More</a>' : ''}</main>`);
     if (pathname === '/admin/custom-orders') parts.push(`<p>Stand-in</p><p>Open disputes ${faults.riskHidden ? 0 : 2} • Refunds 0</p>`);
     if (pathname.startsWith('/admin/custom-orders/')) parts.push('<div data-testid="dispute-frozen-funds">Frozen while dispute is open: ₦5,000<button disabled>Release frozen funds</button></div>');
@@ -116,7 +118,7 @@ export function standIn({ faults = {} } = {}) {
     if (searchParams.has('token')) parts.push('<script>history.replaceState(null,"",location.pathname)</script>');
     if (role === 'shopper' && pathname === '/notifications') parts.push(`<script>fetch('${API_ORIGIN}/auth/refresh',{method:'POST',headers:{Authorization:'Bearer shopper'}}).then(r=>{if(r.status>=500&&${Boolean(faults.outageSignsOut)}){fetch('${API_ORIGIN}/auth/logout',{method:'POST'}).catch(()=>{});history.replaceState(null,'','/login')}})</script>`);
     if (role !== 'guest') parts.push(`<script>fetch('${API_ORIGIN}/ready',{headers:{Authorization:'Bearer ${role}'}})</script>`);
-    return `<!doctype html><meta charset="utf-8"><title>${title} | ARU</title><meta name="viewport" content="width=device-width"><body style="margin:8px">${parts.join('')}</body>`;
+    return `<!doctype html><meta charset="utf-8"><title>${title === 'ARU' ? title : `${title} | ARU`}</title><meta name="viewport" content="width=device-width"><body style="margin:8px">${parts.join('')}</body>`;
   }
 
   const PRIVATE = /^\/(orders|messages|notifications|settings|bag|account|studio|admin|profile)(\/|$)/;
@@ -130,7 +132,7 @@ export function standIn({ faults = {} } = {}) {
     }
     if (url.pathname === '/version.json') return route.fulfill({ contentType: 'application/json', body: '{"buildId":"stand-in"}' });
     if (url.pathname === '/robots.txt') return route.fulfill({ contentType: 'text/plain', body: faults.robots ? 'User-agent: *\nAllow: /\n\nUser-agent: *\nDisallow: /' : 'User-agent: *\nDisallow: /' });
-    if (pageRole === 'guest' && PRIVATE.test(url.pathname)) return route.fulfill({ contentType: 'text/html', headers: { 'x-robots-tag': 'noindex' }, body: '<title>Sign in</title><p>Please sign in to go on</p><script>history.replaceState(null,"","/login")</script>' });
+    if (pageRole === 'guest' && PRIVATE.test(url.pathname) && !/^\/profile\/./.test(url.pathname)) return route.fulfill({ contentType: 'text/html', headers: { 'x-robots-tag': 'noindex' }, body: '<title>Sign in</title><p>Please sign in to go on</p><script>history.replaceState(null,"","/login")</script>' });
     return route.fulfill({ contentType: 'text/html', headers: { 'x-robots-tag': 'noindex, nofollow' }, body: page(url, pageRole) });
   };
   return { transport, writes, records };
