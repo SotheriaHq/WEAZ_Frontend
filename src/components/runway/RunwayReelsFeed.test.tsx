@@ -81,7 +81,7 @@ describe('public Runway mobile-web reels', () => {
     expect(screen.getByRole('button', { name: 'Comments' })).toHaveTextContent('3 Comments');
     expect(screen.getByRole('button', { name: 'Thread' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open ARu Atelier profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open ARu Atelier catalog' }));
     expect(openBrand).toHaveBeenCalledWith('brand-1', item);
     fireEvent.click(screen.getByRole('button', { name: 'Comments' }));
     expect(openComments).toHaveBeenCalledWith(item);

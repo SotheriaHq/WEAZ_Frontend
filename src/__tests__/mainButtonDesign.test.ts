@@ -20,3 +20,17 @@ describe('main buttons use the Start Shopping design and Bag It keeps its seal (
     }
   });
 });
+
+describe('active plan and Runway brand line (PC-BR4, PC-BR5)', () => {
+  it('shows the active plan by size and a bold underlined Active label', () => {
+    const page = read('src/pages/settings/SubscriptionBillingSettings.tsx');
+    expect(page).toContain("isCurrent ? 'order-first p-6 md:order-none md:z-10 md:scale-[1.05]'");
+    expect(page).toContain('border-b-2 border-current pb-0.5 text-xs font-extrabold');
+    expect(page).not.toContain('✓ ACTIVE');
+  });
+  it('shows a square brand picture and the brand name only on Runway', () => {
+    const item = read('src/components/runway/RunwayReelsItem.tsx');
+    expect(item).toContain('className="block h-10 w-10 overflow-hidden rounded-xl');
+    expect(item).not.toContain('@{item.username}');
+  });
+});

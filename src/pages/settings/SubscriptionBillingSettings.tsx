@@ -725,7 +725,7 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 md:py-3">
               {tiers.map((tier, idx) => {
                 const isCurrent = subscription?.tierKey === tier.tierKey;
                 const isSelected = selectedTier === tier.tierKey;
@@ -736,7 +736,13 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                 return (
                   <div
                     key={tier.tierKey}
-                    className={`wiez-card-base ${shadeClass} rounded-3xl p-5 flex flex-col justify-between border-0 transition-all duration-300 hover:scale-[1.015] ${
+                    data-current-plan={isCurrent ? '' : undefined}
+                    className={`wiez-card-base ${shadeClass} rounded-3xl flex flex-col justify-between border-0 transition-all duration-300 ${
+                      // The active plan is shown by size alone (no highlight colour or
+                      // edge): larger on phones, and scaled up within a wider gap from
+                      // tablet width so it never covers its neighbours.
+                      isCurrent ? 'order-first p-6 md:order-none md:z-10 md:scale-[1.05]' : 'p-5 hover:scale-[1.015]'
+                    } ${
                       isIgwe
                         ? 'bg-gradient-to-br from-amber-500/20 via-yellow-500/15 to-purple-600/20 dark:from-amber-600/35 dark:via-yellow-700/25 dark:to-purple-900/35 shadow-[0_4px_24px_-2px_rgba(245,158,11,0.25)]'
                         : isAru
@@ -767,8 +773,8 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                           }
                         />
                         {isCurrent ? (
-                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                            ✓ ACTIVE
+                          <span className="border-b-2 border-current pb-0.5 text-xs font-extrabold tracking-wide text-[color:var(--wiez-text-primary)]">
+                            ACTIVE
                           </span>
                         ) : null}
                       </div>
