@@ -37,8 +37,9 @@ import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { bagIconDef } from '@/components/icons/definitions/bag';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
 import MediaRenderer from '@/components/media/MediaRenderer';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { ChargeCurrencyNotice } from '@/currency/PriceEstimate';
-import { formatDisplayDateTime } from '@/utils/dateDisplay';
+import { formatDayTime } from '@/lib/dayTime';
 
 const CheckoutPage = lazy(() => import('@/pages/checkout/CheckoutPage'));
 
@@ -66,6 +67,10 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
 
   const drawerOpen = useSelector(selectCartIsDrawerOpen);
   const isOpen = pageMode || drawerOpen;
+  // The bag opened from the header is a modal panel: keep keyboard focus
+  // inside it, close it on Escape and return focus to the bag button.
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap({ active: drawerOpen && !pageMode, containerRef: drawerRef, onEscape: () => dispatch(closeCartDrawer()), preventFocusScroll: true });
   const goBack = useSmartBack('/market');
   const items = useSelector(selectCartItems) || []; // Defensive: default to empty array
   const subtotal = useSelector(selectCartSubtotal) || 0;
@@ -588,7 +593,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                                   )}
                                 </div>
                               ) : (
-                                <p className="break-words text-[10px] text-emerald-700 dark:text-emerald-300">Locked until {formatDisplayDateTime(customLine.priceLockExpiresAt)}</p>
+                                <p className="break-words text-[10px] text-emerald-700 dark:text-emerald-300">Locked until {formatDayTime(customLine.priceLockExpiresAt)}</p>
                               )}
 
                               <QueuePriceDisclosure summary={customLine.buyerPriceSummary} mode="bag" />
@@ -719,6 +724,8 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
               className={`fixed right-0 top-0 bottom-0 z-layer-drawer w-full flex flex-col ${
                 drawerView === 'checkout' ? '' : 'max-w-md'
               }`}
+              ref={drawerRef}
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label="My Bag"

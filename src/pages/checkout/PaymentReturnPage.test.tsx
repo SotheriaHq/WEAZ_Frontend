@@ -253,7 +253,7 @@ describe('PaymentReturnPage', () => {
     expect(mockFns.verifyCustomOrderPayment).not.toHaveBeenCalled();
     expect(screen.queryByText(/discrepancy/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Check payment status'}));
-    expect(await screen.findByText('Payment confirmed; order ready')).toBeInTheDocument();
+    expect(await screen.findByText('Payment confirmed. Your order has been placed.')).toBeInTheDocument();
     expect(screen.getByRole('link',{name:'Open my orders'})).toHaveAttribute('href','/profile?tab=orders');
     expect(screen.queryByText(/Still under review/)).not.toBeInTheDocument();
   });

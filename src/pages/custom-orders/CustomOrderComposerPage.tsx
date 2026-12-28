@@ -42,7 +42,8 @@ import {
   sanitizePhoneInput,
 } from '@/utils/phoneNumber';
 import { useSmartBack } from '@/hooks/useSmartBack';
-import { formatDisplayDate, formatDisplayDateTime } from '@/utils/dateDisplay';
+import { formatDayTime } from '@/lib/dayTime';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 export interface CustomOrderComposerPageProps {
   configurationIdOverride?: string | null;
@@ -378,12 +379,8 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
             );
 
             setMeasurementValues(nextValues);
-            setMeasurementConfirmed(
-              !buyerRequiredKeys.some((key) => {
-                const value = Number(nextValues[key]);
-                return !(Number.isFinite(value) && value > 0);
-              }),
-            );
+            // Saved numbers are only a starting point; the shopper ticks the box.
+            setMeasurementConfirmed(false);
 
             const lastUpdatedAt = sizeFit.lastUpdatedAt
               ? new Date(sizeFit.lastUpdatedAt).getTime()
@@ -623,7 +620,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
       return;
     }
     if (!measurementConfirmed) {
-      toast.error('Confirm the measurement snapshot before continuing.');
+      toast.error('Tick the box to confirm your measurements first.');
       return;
     }
 
@@ -832,13 +829,19 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
         return;
       }
 
+      if (/payload does not match/i.test(apiMessage)) {
+        setPreview(null);
+        toast.error('Something changed since you locked the price, such as your address. Lock the price again.');
+        return;
+      }
+
       if (
         apiMessage === 'CUSTOM_ORDER_CHECKOUT_INTENT_EXPIRED' ||
         apiMessage.includes('INTENT_EXPIRED')
       ) {
         setPreview(null);
         toast.error(
-          'Your pricing lock expired before the order could be placed. Your measurements are still saved — tap "Preview & Lock Price" to get a fresh quote and try again.',
+          'Your pricing lock expired before the order could be placed. Your measurements are still saved — tap "Lock price preview" to get a fresh price.',
         );
         return;
       }
@@ -1037,7 +1040,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
             {hasPrefilledMeasurements ? (
               <div className="mt-4 neu-recessed-card px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
                 <div className="font-semibold">Review saved fittings before checkout</div>
-                <p className="mt-1">Saved measurements were prefilled from your profile. You must confirm or update them before price lock and payment.</p>
+                <p className="mt-1">These numbers come from your saved measurements. Check them, then tick the box below before you lock the price.</p>
               </div>
             ) : null}
             {needsMeasurementReviewPrompt ? (
@@ -1069,13 +1072,13 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
                     placeholder="0"
                     className={inputClassName}
                   />
-                  {outOfRangeMeasurements.includes(key) ? <span className="mt-2 block text-xs font-medium text-rose-600 dark:text-rose-300">This value is outside the supported V1 range.</span> : null}
+                  {outOfRangeMeasurements.includes(key) ? <span className="mt-2 block text-xs font-medium text-rose-600 dark:text-rose-300">Check this number. It’s outside the sizes we can use.</span> : null}
                 </label>
               ))}
             </div>
             <label className="mt-5 flex items-start gap-3 rounded-2xl bg-black/[0.03] px-4 py-3 text-sm dark:bg-white/[0.04]">
               <input type="checkbox" checked={measurementConfirmed} onChange={(event) => setMeasurementConfirmed(event.target.checked)} />
-              <span className="text-slate-700 dark:text-slate-200">I confirm these measurement values are the exact snapshot I want used for pricing, checkout, and brand production review.</span>
+              <span className="text-slate-700 dark:text-slate-200">I confirm these measurement values. The brand uses them for the price and to make the piece.</span>
             </label>
             {needsMeasurementReviewPrompt ? (
               <label className="mt-3 flex items-start gap-3 rounded-2xl border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700/40 dark:bg-amber-500/10 dark:text-amber-100">
@@ -1111,10 +1114,11 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
                   {savedAddresses.map((address) => {
                     const isActive = editingAddressId === address.id;
                     return (
-                      <div key={address.id} className={`relative neu-recessed-card p-3 ${isActive ? 'ring-2 ring-emerald-500' : ''}`}>
+                      <div key={address.id} className={`relative neu-recessed-card p-3 transition-transform ${isActive ? 'scale-[1.01]' : ''}`}>
                         <div className="flex items-start justify-between gap-3">
-                          <button type="button" onClick={() => applySavedAddress(address)} className="flex-1 text-left">
+                          <button type="button" aria-pressed={isActive} onClick={() => applySavedAddress(address)} className="flex-1 text-left">
                             <div className="text-sm font-semibold text-slate-900 dark:text-white">{address.customerName}</div>
+                            {isActive ? <div className="mt-1 text-xs font-bold text-slate-900 dark:text-white"><span aria-hidden="true">✓ </span>This order goes here</div> : null}
                             <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{address.street}, {address.city}, {address.state}</div>
                             <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{address.contactPhone} · {address.contactEmail}</div>
                           </button>
@@ -1276,7 +1280,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
               {configuration.brandId ? <QueueBrandCounts brandId={configuration.brandId} /> : null}
               {intake.isError ? <p role="alert">Current intake could not be verified. <button className="queue-button" onClick={() => void intake.refetch()}>Retry</button></p> : null}
               {intake.data && !intake.data.intakeAllowed ? <p role="alert">New orders are paused for this brand. Existing paid orders continue.</p> : null}
-              {(intake.data?.openOrderCount ?? 0) > 0 ? <p>You already have {intake.data?.openOrderCount} open orders with this brand. This new request requires a separate payment.</p> : null}
+              {(intake.data?.openOrderCount ?? 0) > 0 ? <p>You already have {intake.data?.openOrderCount} open orders with this brand. This request is a new order with its own price.</p> : null}
               <p>Payment is captured at placement and held until Active. Pending and Up Next expire after 42 days. One retain is available from 48 to 12 hours before expiry. Delayed reminders do not extend cancellation.</p>
               <p>All pre-Active cancellations withhold VAT, 10% of garment subtotal and 10% of any jump fee; delivery is fully refunded.</p>
               {intake.data?.jumpAvailable ? <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={queueJumpSelected} onChange={(event) => { setQueueJumpSelected(event.target.checked); setPreview(null); }} /><span>Add paid queue priority for 20% of garment subtotal. Current Up Next stays protected. Paid jumps remain FIFO, with at most two priority promotions before one ordinary order. This does not promise an immediate production slot.</span></label> : <p>Paid priority is unavailable. Only Aru and Igwe brands with paid jumps enabled can offer it.</p>}
@@ -1301,7 +1305,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
                     </>
                   ) : null}
                   <div className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-200">
-                    {preview.quoteStatus === 'MANUAL_QUOTE_REQUIRED' ? 'Manual quote is required. Brand/admin review must decide this request before payment can begin.' : `Price lock ends ${formatDisplayDateTime(preview.priceLockExpiresAt || '')}.`}
+                    {preview.quoteStatus === 'MANUAL_QUOTE_REQUIRED' ? 'Manual quote is required. Brand/admin review must decide this request before payment can begin.' : `Price lock ends ${formatDayTime(preview.priceLockExpiresAt)}.`}
                     {preview.noDirectMatch ? <div className="mt-2">No direct size label match was found. {preview.conversionGuidance ?? 'Nearest band guidance has been applied.'}</div> : null}
                   </div>
                   {preview.noDirectMatch ? (

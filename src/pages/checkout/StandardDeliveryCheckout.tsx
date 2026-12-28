@@ -123,7 +123,9 @@ export function StandardDeliveryCheckoutPanel({ controls, quote, names, addressI
         </label>
         : !controls.validOptions ? <p role="status">{unavailable?.reason === 'DESTINATION_RECONFIRMATION_REQUIRED'
           ? 'Return to Shipping to review this saved address. No verified destination was found.'
-          : 'There’s no confirmed delivery promise for this address and bag.'}</p>
+          : unavailable?.reason === 'MISSING_SELLER_RULE'
+            ? 'This brand hasn’t set delivery dates for your area. You can still continue to payment.'
+            : 'Delivery dates aren’t available for this order. You can still continue to payment.'}</p>
         : controls.validOptions.sellers.map(seller => <label key={seller.sellerId} className="block space-y-1 text-sm">
           <span>{names[seller.sellerId] || 'Seller'} delivery method</span>
           <select value={controls.selected[seller.sellerId] || ''} disabled={submitting} onChange={event => controls.choose(seller.sellerId,event.target.value)}

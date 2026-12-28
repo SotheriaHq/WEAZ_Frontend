@@ -157,6 +157,24 @@ describe('stage navigation buttons', () => {
     expect(activeId()).toBe('Kaftan');
   });
 
+  it('answers the arrow keys before anything is clicked, but not while a window is open', () => {
+    mocks.mediaKey.mockClear();
+    render(<DesktopRunwayFeed items={[a,b]} focusComments/>);
+    expect(document.body).toHaveFocus();
+    fireEvent.keyDown(document.body,{key:'ArrowDown'});
+    expect(activeId()).toBe('Buba');
+    fireEvent.keyDown(document.body,{key:'ArrowUp'});
+    expect(activeId()).toBe('Adire');
+    fireEvent.keyDown(document.body,{key:'ArrowRight'});
+    expect(mocks.mediaKey.mock.calls).toEqual([['ArrowRight']]);
+    const modal = document.createElement('div');
+    modal.setAttribute('aria-modal','true');
+    document.body.appendChild(modal);
+    fireEvent.keyDown(document.body,{key:'ArrowDown'});
+    expect(activeId()).toBe('Adire');
+    modal.remove();
+  });
+
   it('keeps focus and keys working on a button that reaches the last design', () => {
     render(<DesktopRunwayFeed items={[a,b]}/>);
     const next = screen.getByRole('button',{name:'Next design'});
@@ -296,6 +314,18 @@ describe('single-design stage input', () => {
 });
 
 describe('reels stage', () => {
+  it('keeps keyboard focus on the stage when an arrow key leaves the focused photo', () => {
+    render(<DesktopRunwayFeed items={[a,b]}/>);
+    const stage = screen.getByRole('region',{name:'Scroll through designs'});
+    const photo = stage.querySelector<HTMLElement>('[data-runway-gallery="true"]')!;
+    photo.focus();
+    fireEvent.keyDown(photo,{key:'ArrowDown'});
+    expect(stage.querySelector('[data-active-design]')).toHaveAttribute('data-active-design','Buba');
+    expect(document.activeElement).toBe(stage);
+    fireEvent.keyDown(document.activeElement as HTMLElement,{key:'ArrowUp'});
+    expect(stage.querySelector('[data-active-design]')).toHaveAttribute('data-active-design','Adire');
+  });
+
   it('shows no position counter above the media', () => {
     render(<DesktopRunwayFeed items={[a,b]}/>);
     expect(screen.queryByText(/^\s*1\s*\/\s*2\s*$/)).not.toBeInTheDocument();

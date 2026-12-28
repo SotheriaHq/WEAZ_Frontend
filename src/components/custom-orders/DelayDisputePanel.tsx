@@ -88,7 +88,7 @@ export const DelayDisputePanel: React.FC<{
                 : 'Your delay report is open'}
             </h3>
             <p className="mt-1 text-[13px] text-amber-900/85 dark:text-amber-100/85">
-              {productionNotStarted ? 'Your existing report remains open. Production has not started yet; we will update you here.' : 'Your order is still live and your maker has been told to keep working. We will be in touch here.'} Raised{' '}
+              {productionNotStarted ? 'Your existing report remains open. Production has not started yet; we will update you here.' : 'Production updates on this order are paused while ARU reviews your report. We will be in touch here.'} Raised{' '}
               {formatDateTime(openDispute.openedAt) ?? 'recently'}.
             </p>
           </div>

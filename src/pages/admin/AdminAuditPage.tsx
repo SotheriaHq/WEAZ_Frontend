@@ -7,6 +7,7 @@ import { unwrapApiResponse } from '@/types/auth';
 import { adminReviewDetailPath } from '@/lib/adminReviewRoutes';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import { formatDisplayDate, formatDisplayDateTime } from '@/utils/dateDisplay';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 
 
 const humanAction = (action: string): string => {
@@ -189,11 +190,8 @@ const AdminAuditPage: React.FC = () => {
       <AdminBreadcrumb segments={[{ label: 'Audit Log' }]} />
 
       {/* Header */}
-      <div className="rounded-2xl border border-calm-border bg-gradient-to-br from-white/95 via-[#f8f3ff] to-[#efe6ff] p-5 shadow-md shadow-black/10 dark:border-white/10 dark:from-white/10 dark:via-[#140c1d] dark:to-[#1a1026]">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Audit Log</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Immutable record of all admin actions across the platform. Read-only.
-        </p>
+      <div>
+        <AdminPageHeader title="Audit Log" description="Immutable record of all admin actions across the platform. Read-only." />
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1 max-w-md">
             <input
@@ -245,9 +243,9 @@ const AdminAuditPage: React.FC = () => {
           {logs.map((log) => {
             const isExpanded = expandedId === log.id;
             const route = log.targetId ? targetRoute(log) : null;
-            const actorLabel = log.actor
-              ? `${log.actor.firstName} ${log.actor.lastName}`.trim()
-              : log.actorUserId.slice(0, 8) + '...';
+            const actorName = log.actor ? `${log.actor.firstName ?? ''} ${log.actor.lastName ?? ''}`.trim() : '';
+            const actorLabel = actorName || `Staff member ${log.actorUserId.slice(0, 8)}`;
+            const targetName = log.targetLabel?.trim();
 
             return (
               <div
@@ -278,10 +276,11 @@ const AdminAuditPage: React.FC = () => {
                           {' '}on{' '}
                           <span className="font-medium text-gray-600 dark:text-gray-300">
                             {humanTargetType(log.targetType)}
+                            {targetName ? ` “${targetName}”` : null}
                           </span>
                         </>
                       )}
-                      {log.targetId && (
+                      {log.targetId && !targetName && (
                         <span className="text-gray-400 dark:text-gray-500 text-[11px] ml-1">
                           ({log.targetId.slice(0, 8)})
                         </span>

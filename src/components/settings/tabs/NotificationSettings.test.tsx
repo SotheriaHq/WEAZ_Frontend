@@ -59,6 +59,17 @@ describe('notification section navigation and controls', () => {
     expect(screen.getByRole('button', { name: 'Store launch consent' })).toBeVisible();
   });
 
+  it('leaves the brand-only switches out for a shopper and keeps them for a brand', () => {
+    const at = ['/settings?tab=notifications&notificationSection=commerce'];
+    const view = render(<MemoryRouter initialEntries={at}><NotificationSettings shopper /></MemoryRouter>);
+    expect(screen.getAllByRole('switch').map((item) => item.getAttribute('aria-labelledby'))).toEqual([
+      'orders.placed-label', 'orders.statusChanges-label', 'collections.followedBrandLaunches-label', 'collections.access-label',
+    ]);
+    view.unmount();
+    mount('commerce');
+    expect(screen.getByRole('switch', { name: 'Brand patch requests' })).toBeInTheDocument();
+    expect(screen.getAllByRole('switch')).toHaveLength(8);
+  });
   it('hides push-only sections while keeping inbox topics and receipt choices', () => {
     mock.settings.push.enabled = false; mount();
     expect(screen.queryByRole('button', { name: /Quiet hours/ })).toBeNull();

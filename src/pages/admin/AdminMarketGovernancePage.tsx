@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import MarketSectionPublishingPanel from '@/components/admin/market/MarketSectionPublishingPanel';
 import Modal from '@/components/ui/Modal';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -861,24 +862,19 @@ const AdminMarketGovernancePage: React.FC = () => {
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Market Governance' }]} />
 
-      <section className="rounded-2xl border border-calm-border bg-gradient-to-br from-white/95 via-[#f8f3ff] to-[#efe6ff] p-5 shadow-md shadow-black/10 dark:border-white/10 dark:from-white/10 dark:via-[#140c1d] dark:to-[#1a1026]">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-950 dark:text-white">Market Governance</h1>
-            <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">
-              Configure market sections, suggestion blocks, and audit review. Ranking remains
-              backend-disabled unless the release gate explicitly changes it later.
-            </p>
-          </div>
-          <button
+      <section>
+        <AdminPageHeader
+          title="Market Governance"
+          description="Configure market sections, suggestion blocks, and audit review. Ranking stays off until a later release turns it on."
+          actions={<button
             type="button"
             onClick={() => void loadGovernance()}
             disabled={loading}
             className="rounded-full border border-slate-300 bg-white/70 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/[0.06] dark:text-slate-200"
           >
             {loading ? 'Refreshing...' : 'Refresh'}
-          </button>
-        </div>
+          </button>}
+        />
 
         <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
           {TABS.map((tab) => (

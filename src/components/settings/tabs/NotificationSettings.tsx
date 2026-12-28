@@ -5,7 +5,7 @@ import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHea
 import { useSearchParams } from 'react-router-dom';
 import { useNotificationSettings } from '@/notifications/useNotificationSettings';
 import { getNotificationSection, PUSH_MASTER_TOGGLE, QUIET_HOURS_TOGGLE, readToggle,
-  summarizeNotificationSection, visibleNotificationSections, visibleNotificationToggles,
+  shopperNotificationSection, summarizeNotificationSection, visibleNotificationSections, visibleNotificationToggles,
   type NotificationToggle } from '@/notifications/notificationSections';
 import { isValidQuietHour, type NotificationSettings as Settings } from '@/notifications/notificationSettings';
 
@@ -25,12 +25,13 @@ function Toggle({ item, settings, pending, onToggle }: {
   </div>;
 }
 
-export default function NotificationSettings({ brandAlerts }: { brandAlerts?: ReactNode }) {
+export default function NotificationSettings({ brandAlerts, shopper = false }: { brandAlerts?: ReactNode; shopper?: boolean }) {
   const controller = useNotificationSettings();
   const { settings, loading, loadError, reload, isPending, failed, retryFailed, dismissFailure, patch } = controller;
   const [params, setParams] = useSearchParams();
   const sectionId = params.get('notificationSection');
-  const section = getNotificationSection(sectionId);
+  const found = getNotificationSection(sectionId);
+  const section = found && shopper ? shopperNotificationSection(found) : found;
   const heading = useRef<HTMLHeadingElement>(null);
   const [timeError, setTimeError] = useState<string | null>(null);
   useEffect(() => { heading.current?.focus(); setTimeError(null); }, [sectionId]);
@@ -39,7 +40,8 @@ export default function NotificationSettings({ brandAlerts }: { brandAlerts?: Re
   const onToggle = (item: NotificationToggle, value: boolean) => { void patch({ section: item.section, key: item.key, value }); };
   const ready = (settings: Settings) => {
     const pushOn = settings.push.enabled;
-    const sections = visibleNotificationSections(settings).filter(item => item.id !== 'device');
+    const sections = visibleNotificationSections(settings).filter(item => item.id !== 'device')
+      .map(item => shopper ? shopperNotificationSection(item) : item);
     const renderToggle = (item: NotificationToggle) => <Toggle key={item.id} item={item} settings={settings} pending={isPending(item)} onToggle={onToggle} />;
     const master = { ...PUSH_MASTER_TOGGLE, description: 'Allow push notifications on phones registered with your ARU account. Phone permission is managed in the ARU app.' };
     const saveTime = (key: 'quietHoursStart' | 'quietHoursEnd', value: string) => {

@@ -7,6 +7,8 @@ import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useSt
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
+import { plainCode } from '@/lib/plainCode';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import Modal from '@/components/ui/Modal';
@@ -230,7 +232,7 @@ const relativeTime = (value?: string | null) => {
   return formatDisplayDate(value);
 };
 
-const prettify = (value?: string | null) => String(value || 'UNKNOWN').replaceAll('_', ' ');
+const prettify = (value?: string | null) => plainCode(value);
 const compactId = (value?: string | null) => (value ? `#${String(value).slice(0, 8).toUpperCase()}` : '—');
 const formatDate = (value?: string | null) => (value ? formatDisplayDateTime(value) : '—');
 const jsonPreview = (value: unknown) => (value == null ? '—' : JSON.stringify(value, null, 2));
@@ -967,15 +969,6 @@ const AdminFinancePage: React.FC = () => {
   return (
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Finance' }]} />
-      {isSuperAdmin && canProcess && <StandardDeliveryPilot />}
-      <QueueRefundAttention />
-      <SubscriptionCompensations />
-      <section className="space-y-3 rounded-2xl border border-calm-border p-4">
-        <h2 className="font-bold">Custom-order capture liabilities</h2>
-        <div className="grid grid-cols-2 gap-3"><div><p className="text-xs">Waiting-order holds</p><p className="font-bold tabular-nums">{overview?.queuedCustomHeldAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.queuedCustomHeldAmount, overview.currency)}</p></div><div><p className="text-xs">Refund obligations processing</p><p className="font-bold tabular-nums">{overview?.pendingRefundAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.pendingRefundAmount, overview.currency)}</p></div></div>
-        <p className="text-xs text-slate-600 dark:text-slate-300">Pending and Up Next captures remain liabilities, separate from earned commission and payout eligibility. Refunds may be pending, settled or need attention. Payment totals include each capture once; partial refunds affect only their recorded custom-order share.</p>
-      </section>
-
       <div className="flex border-b border-black/10 dark:border-white/10 gap-6">
         <button
           type="button"
@@ -994,14 +987,13 @@ const AdminFinancePage: React.FC = () => {
       </div>
 
       <section className="neu-recessed-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">📒 Finance Console</h1>
-            <p className="mt-1 max-w-3xl text-sm text-slate-500 dark:text-slate-400">
-              Admin source of truth for captured payments, escrow, ledger activity, commission rules, reconciliation, and generated finance documents.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
+        <AdminPageHeader
+          title="Finance Console"
+          description="Admin source of truth for captured payments, escrow, ledger activity, commission rules, reconciliation, and generated finance documents."
+          actions={<>
+            <a href="#refunds-to-check" className="neu-pressed-button px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Refunds to check
+            </a>
             <button
               type="button"
               onClick={refreshCurrentTab}
@@ -1014,7 +1006,7 @@ const AdminFinancePage: React.FC = () => {
                 type="button"
                 onClick={() => void handleRunReconciliation('LEDGER_INTEGRITY')}
                 disabled={busyKey === 'run:LEDGER_INTEGRITY'}
-                className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-slate-950"
+                className="neu-pressed-button px-4 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-200"
               >
                 {busyKey === 'run:LEDGER_INTEGRITY' ? 'Running...' : '🧾 Run ledger check'}
               </button>
@@ -1031,8 +1023,8 @@ const AdminFinancePage: React.FC = () => {
                   : '🛠️ Repair custom settlements'}
               </button>
             )}
-          </div>
-        </div>
+          </>}
+        />
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {/* Skeletons only before the first figures arrive. On the 20s
@@ -1062,7 +1054,7 @@ const AdminFinancePage: React.FC = () => {
 
       <section className="overflow-hidden neu-recessed-card">
         <div className="border-b border-black/5 px-4 py-3 dark:border-white/5">
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide">
+          <div className="flex flex-wrap gap-2">
             {FINANCE_TABS.map((tab) => (
               <button
                 key={tab.key}
@@ -1070,7 +1062,7 @@ const AdminFinancePage: React.FC = () => {
                 onClick={() => setActiveTab(tab.key)}
                 className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${
                   activeTab === tab.key
-                    ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950'
+                    ? 'bg-purple-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]'
                 }`}
               >
@@ -1633,6 +1625,17 @@ const AdminFinancePage: React.FC = () => {
           )}
         </div>
       </section>
+
+      <div id="refunds-to-check" className="scroll-mt-20 space-y-6">
+        {isSuperAdmin && canProcess && <StandardDeliveryPilot />}
+        <QueueRefundAttention />
+        <SubscriptionCompensations />
+        <section className="space-y-3 rounded-2xl border border-calm-border p-4">
+          <h2 className="font-bold">Custom-order capture liabilities</h2>
+          <div className="grid grid-cols-2 gap-3"><div><p className="text-xs">Waiting-order holds</p><p className="font-bold tabular-nums">{overview?.queuedCustomHeldAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.queuedCustomHeldAmount, overview.currency)}</p></div><div><p className="text-xs">Refund obligations processing</p><p className="font-bold tabular-nums">{overview?.pendingRefundAmount == null ? 'Awaiting reconciliation summary' : amountOf(overview.pendingRefundAmount, overview.currency)}</p></div></div>
+          <p className="text-xs text-slate-600 dark:text-slate-300">Pending and Up Next captures remain liabilities, separate from earned commission and payout eligibility. Refunds may be pending, settled or need attention. Payment totals include each capture once; partial refunds affect only their recorded custom-order share.</p>
+        </section>
+      </div>
 
       <Modal
         open={Boolean(orderDetailKind)}

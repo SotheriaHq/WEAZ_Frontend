@@ -99,6 +99,8 @@ const customOrderPlainLabels: Record<string, string> = {
   DECLINED: 'Declined',
   REJECTED: 'Rejected',
   EXPIRED: 'Expired',
+  PRODUCTION: 'Production',
+  DELIVERY: 'Delivery',
   SYSTEM: 'System',
   BUYER: 'Buyer',
   BRAND: 'Brand',
@@ -124,6 +126,24 @@ export const customOrderPlainLabel = (value: string | null | undefined) => {
   if (override) return toSentenceCase(override);
   return toSentenceCase(normalized);
 };
+
+/** Plain words for the detail names shown under a custom order's timeline events. */
+const customOrderDetailLabels: Record<string, string> = {
+  targetType: 'Extra time for',
+  respondByAt: 'Reply by',
+  requestedExtraDays: 'Extra days asked',
+  grantedDays: 'Extra days agreed',
+  counterDays: 'Extra days offered instead',
+  remainingExtensions: 'Extra time requests left',
+  autoAccepted: 'Accepted automatically',
+  issueType: 'Problem',
+  actorType: 'Done by',
+  occurredAt: 'When',
+  promisedProductionAt: 'Production due',
+  queueExpiresAt: 'Place in line held until',
+};
+
+export const customOrderDetailLabel = (key: string): string | null => customOrderDetailLabels[key] ?? null;
 
 const enumTokenPattern = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g;
 const isEnumLike = (value: string) => /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/.test(value);

@@ -60,8 +60,29 @@ const upsertJsonLd = (payload?: Record<string, unknown>) => {
   document.head.appendChild(script);
 };
 
+// A page that knows better than the address what it is showing (a list that
+// has moved, a page that was not found) sets its own title here. SeoHead
+// re-applies it after any server title so the two never disagree.
+const pageTitleOverrides = new Map<string, string>();
+export const usePageTitleOverride = (title: string | null) => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!title) return undefined;
+    pageTitleOverrides.set(pathname, title);
+    document.title = title;
+    return () => {
+      if (pageTitleOverrides.get(pathname) === title) pageTitleOverrides.delete(pathname);
+    };
+  }, [pathname, title]);
+};
+const reapplyTitleOverride = (pathname: string) => {
+  const title = pageTitleOverrides.get(pathname);
+  if (title) document.title = title;
+};
+
 const STATIC_PAGE_TITLES: Record<string, string> = {
   '/market': `Market | ${PRODUCT_NAME}`,
+  '/runway': `Runway | ${PRODUCT_NAME}`,
   '/size-charts': `Size Charts | ${PRODUCT_NAME}`,
 };
 
@@ -89,11 +110,53 @@ const PRIVATE_PAGE_TITLES: Record<string, string> = {
   '/trending': `Trending | ${PRODUCT_NAME}`,
 };
 
+/** Admin page names, matching the admin menu. Detail pages use a fixed name, never a record's own. */
+const ADMIN_PAGE_NAMES: Record<string, string> = {
+  'needs-attention': 'Needs Attention',
+  'custom-orders': 'Custom Orders',
+  users: 'Users',
+  'security/mfa-recovery': 'Sign-in Recovery',
+  content: 'Content Management',
+  taxonomy: 'Taxonomy',
+  tags: 'Hashtag Moderation',
+  'verification/visits': 'Verification Visits',
+  orders: 'Orders',
+  finance: 'Finance',
+  'finance/payments': 'Finance',
+  'finance/settlement-policies': 'Settlement Policies',
+  payouts: 'Payouts',
+  disputes: 'Disputes',
+  messaging: 'Chat Management',
+  moderation: 'Moderation',
+  reviews: 'Reviews',
+  audit: 'Audit Log',
+  monitoring: 'Monitoring',
+  'sponsored-placements': 'Sponsored Placements',
+  'market-governance': 'Market Governance',
+  settings: 'Settings',
+  'settings/sla': 'Settings',
+};
+
+const ADMIN_DETAIL_NAMES: Array<[RegExp, string]> = [
+  [/^custom-orders\/[^/]+$/, 'Custom Order'],
+  [/^orders\/[^/]+$/, 'Order'],
+  [/^finance\/payments\/[^/]+$/, 'Payment'],
+  [/^verification\/visits\/[^/]+$/, 'Verification Visit'],
+  [/^brands\/[^/]+\/verification-review$/, 'Brand Verification'],
+];
+
+const adminPageTitle = (pathname: string): string | undefined => {
+  if (!pathname.startsWith('/admin/')) return undefined;
+  const page = pathname.slice('/admin/'.length).replace(/\/+$/, '');
+  const name = ADMIN_PAGE_NAMES[page] ?? ADMIN_DETAIL_NAMES.find(([pattern]) => pattern.test(page))?.[1];
+  return name ? `${name} | Admin | ${PRODUCT_NAME}` : undefined;
+};
+
 const privatePageTitle = (pathname: string, search: string): string | undefined => {
   const tab = new URLSearchParams(search).get('tab');
   if (pathname === '/profile' && tab === 'orders') return `Orders | ${PRODUCT_NAME}`;
   if (pathname === '/settings' && tab === 'account-security') return `Account Security | ${PRODUCT_NAME}`;
-  return PRIVATE_PAGE_TITLES[pathname];
+  return PRIVATE_PAGE_TITLES[pathname] ?? adminPageTitle(pathname);
 };
 
 const applyFallbackMeta = (
@@ -105,6 +168,7 @@ const applyFallbackMeta = (
   const canonical = `${origin}${pathname === '/' ? '' : pathname}`;
 
   document.title = title;
+  reapplyTitleOverride(pathname);
   upsertMeta('name', 'description', DEFAULT_DESCRIPTION);
   upsertMeta('name', 'robots', robots);
   upsertLink('canonical', canonical);
@@ -178,7 +242,9 @@ const SeoHead: React.FC = () => {
       try {
         const meta = await SeoApi.resolvePageMeta(path);
         if (!active) return;
-        if (collectionPath && meta.httpStatus === 404) {
+        if (location.pathname === '/runway' && meta.title === DEFAULT_TITLE) {
+          applyResolvedMeta({ ...meta, title: STATIC_PAGE_TITLES['/runway'] });
+        } else if (collectionPath && meta.httpStatus === 404) {
           applyFallbackMeta(location.pathname, 'noindex,nofollow', `Not Found | ${PRODUCT_NAME}`);
         } else {
           applyResolvedMeta(collectionPath ? { ...meta, robots: 'noindex,nofollow' } : meta);
@@ -196,6 +262,7 @@ const SeoHead: React.FC = () => {
         }
       } finally {
         if (active) {
+          reapplyTitleOverride(location.pathname);
           trackPageView(path);
         }
       }

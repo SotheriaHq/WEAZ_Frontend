@@ -2,8 +2,10 @@ import type { QueueLane } from '@/api/CustomOrderQueueApi';
 import AdminOrderQueueWorkspace from './AdminOrderQueueWorkspace';
 import { QueueFacts } from '@/components/custom-orders/CustomOrderQueue';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import Modal from '@/components/ui/Modal';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -1011,27 +1013,13 @@ const AdminOrdersPage: React.FC = () => {
   return (
     <div className="min-w-0 space-y-6">
       {/* Breadcrumbs */}
-      <nav className="flex items-center gap-2 font-geist text-xs text-slate-500 dark:text-slate-400">
-        <Link to="/admin" className="hover:underline">Dashboard</Link>
-        <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-        <span className="font-semibold text-slate-900 dark:text-white">Orders</span>
-      </nav>
+      <AdminBreadcrumb segments={[{ label: 'Orders' }]} />
 
       {/* Page Header & Main Actions */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <span className="font-geist text-xs font-semibold tracking-widest text-[#10B981] uppercase mb-1 block">
-            ADMIN
-          </span>
-          <h1 className="font-hanken-grotesk text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Orders
-          </h1>
-          <p className="font-hanken-grotesk text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Unified order operations across standard checkout orders and custom commissions.
-          </p>
-        </div>
-
-        <div className="inline-flex items-center bg-slate-100/70 dark:bg-slate-900 rounded-full p-1 border border-slate-100 dark:border-white/5">
+      <AdminPageHeader
+        title="Orders"
+        description="Unified order operations across standard checkout orders and custom commissions."
+        actions={<div className="inline-flex items-center bg-slate-100/70 dark:bg-slate-900 rounded-full p-1 border border-slate-100 dark:border-white/5">
           <button
             type="button"
             onClick={() => setActiveTab('STANDARD')}
@@ -1067,11 +1055,11 @@ const AdminOrdersPage: React.FC = () => {
               Commission
             </button>
           ) : null}
-        </div>
-      </div>
+        </div>}
+      />
 
       <div className="space-y-4">
-        <button className="queue-button" onClick={() => setQueueConfigurationOpen((open) => !open)} aria-expanded={queueConfigurationOpen}>?? Subscription tiers, capacity campaigns and Runway notices</button>
+        <button className="queue-button" onClick={() => setQueueConfigurationOpen((open) => !open)} aria-expanded={queueConfigurationOpen}>Subscription tiers, capacity campaigns and Runway notices</button>
         {queueConfigurationOpen ? <AdminOrderQueueWorkspace /> : null}
       </div>
       {/* Stats Grid */}

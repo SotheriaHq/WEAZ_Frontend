@@ -3,10 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Home, ArrowLeft, MapPin } from 'lucide-react';
 import { useSmartBack } from '@/hooks/useSmartBack';
+import { usePageTitleOverride } from '@/components/seo/SeoHead';
+import { PRODUCT_NAME } from '@/brand/identity';
 
 const NotFound: React.FC = () => {
   const navigate = useNavigate();
   const smartBack = useSmartBack();
+  usePageTitleOverride(`Page Not Found | ${PRODUCT_NAME}`);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#faf8ff] via-[#f5f0ff] to-[#ede9f7] dark:from-[#0f0f0f] dark:via-[#0a0a0a] dark:to-[#000000] relative overflow-hidden flex items-center justify-center">

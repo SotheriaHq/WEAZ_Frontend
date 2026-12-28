@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import { ADMIN_REVIEW_ID_PARAM, safeAdminReviewId } from '@/lib/adminReviewRoutes';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import {
+  adminBrandsApi,
   adminReviewsApi,
   type AdminReviewAnalytics,
   type AdminLifecycleReview,
@@ -124,6 +126,9 @@ const AdminReviewsPage: React.FC = () => {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [reason, setReason] = useState('');
 
+  const [brandNames, setBrandNames] = useState<Record<string, string>>({});
+  const canReadBrands = hasPermission('BRANDS_READ');
+
   const activeFilterCount = useMemo(
     () =>
       Number(filters.status !== 'ALL') +
@@ -163,6 +168,44 @@ const AdminReviewsPage: React.FC = () => {
   useEffect(() => {
     void loadReviews();
   }, [loadReviews]);
+
+  const rememberBrands = useCallback((brands: Array<{ id?: string | null; name?: string | null }>) => {
+    setBrandNames((current) => {
+      const next = { ...current };
+      for (const brand of brands) if (brand.id && brand.name) next[brand.id] = brand.name;
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    rememberBrands(reviews.map((review) => ({ id: review.brandId, name: review.brand?.name })));
+  }, [reviews, rememberBrands]);
+
+  useEffect(() => {
+    rememberBrands((analytics?.topReviewedBrands ?? []).map((brand) => ({ id: brand.brandId, name: brand.name })));
+  }, [analytics, rememberBrands]);
+
+  // Moderators without brand access still get every brand their loaded reviews name.
+  useEffect(() => {
+    if (!canReadBrands) return;
+    let active = true;
+    adminBrandsApi.list({ limit: '100' })
+      .then((response) => {
+        if (active) rememberBrands(unwrapApiResponse<{ items?: Array<{ id: string; name: string | null }> }>(response.data as any)?.items ?? []);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [canReadBrands, rememberBrands]);
+
+  const brandOptions = useMemo(
+    () => [
+      { value: 'ALL', label: 'All brands' },
+      ...Object.entries(brandNames)
+        .map(([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    ],
+    [brandNames],
+  );
 
   const loadAnalytics = useCallback(async () => {
     const request = ++analyticsRequest.current;
@@ -257,14 +300,10 @@ const AdminReviewsPage: React.FC = () => {
     <div className="space-y-6">
       <AdminBreadcrumb segments={[{ label: 'Reviews' }]} />
 
-      <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Review Moderation</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Lifecycle reviews only. Buyer deletes stay soft-delete only; admin actions hide, approve, or flag.
-          </p>
-        </div>
-        <button
+      <AdminPageHeader
+        title="Review Moderation"
+        description="Lifecycle reviews only. Buyer deletes stay soft-delete only; admin actions hide, approve, or flag."
+        actions={<button
           type="button"
           onClick={() => {
             void loadReviews();
@@ -273,8 +312,8 @@ const AdminReviewsPage: React.FC = () => {
           className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-white/10 dark:bg-white/5 dark:text-gray-200 dark:hover:bg-white/10"
         >
           Refresh
-        </button>
-      </div>
+        </button>}
+      />
 
       <section className="rounded-xl border border-gray-200/70 bg-white/80 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -377,24 +416,26 @@ const AdminReviewsPage: React.FC = () => {
             options={RATING_OPTIONS}
             placeholder="Rating"
           />
-          <input
-            value={filters.brandId}
-            onChange={(event) => setFilters((current) => ({ ...current, brandId: event.target.value }))}
-            placeholder="Brand ID"
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+          <UniversalSelect
+            value={filters.brandId || 'ALL'}
+            onChange={(value) => setFilters((current) => ({ ...current, brandId: value === 'ALL' ? '' : value }))}
+            options={brandOptions}
+            placeholder="Brand"
+            searchable
+            searchPlaceholder="Search brand names"
           />
           <input
             type="date"
             value={filters.dateFrom}
             onChange={(event) => setFilters((current) => ({ ...current, dateFrom: event.target.value }))}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="min-h-11 w-full self-start rounded-xl bg-[color:var(--surface-secondary)] px-4 py-2.5 text-sm text-[color:var(--text-primary)] outline-none"
             aria-label="Created after"
           />
           <input
             type="date"
             value={filters.dateTo}
             onChange={(event) => setFilters((current) => ({ ...current, dateTo: event.target.value }))}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition focus:ring-2 focus:ring-focus/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="min-h-11 w-full self-start rounded-xl bg-[color:var(--surface-secondary)] px-4 py-2.5 text-sm text-[color:var(--text-primary)] outline-none"
             aria-label="Created before"
           />
         </div>
@@ -441,7 +482,7 @@ const AdminReviewsPage: React.FC = () => {
                   <th className="px-4 py-3">Review</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Created</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="admin-sticky-actions px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-white/[0.08]">
@@ -474,8 +515,8 @@ const AdminReviewsPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">{formatDate(review.createdAt)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap justify-end gap-2">
+                    <td className="admin-sticky-actions px-4 py-3">
+                      <div className="flex flex-col items-end gap-2 xl:flex-row xl:flex-wrap xl:justify-end">
                         <button
                           type="button"
                           onClick={() => openReviewDetail(review.id)}

@@ -157,6 +157,24 @@ describe('Store product card media entry', () => {
     expect(view.container.querySelector('[data-intrinsic-media-frame]')).not.toBeNull();
   });
 
+  it('opens a store product once from a real button on its name', () => {
+    const onViewProduct = vi.fn();
+    const item = product('keyboard', first);
+    const view = render(<StoreProductCard product={item} onViewProduct={onViewProduct} />);
+    const opener = screen.getByRole('button', { name: 'Fixture keyboard' });
+    opener.focus();
+    expect(opener).toHaveFocus();
+    fireEvent.click(opener);
+    expect(onViewProduct).toHaveBeenCalledTimes(1);
+    expect(onViewProduct).toHaveBeenCalledWith(item);
+    expect(screen.getByRole('heading', { name: 'Fixture keyboard' })).toContainElement(opener);
+    // The Market cell lays its own link over the card, so it must not gain a second control.
+    view.rerender(<StoreProductCard product={item} onViewProduct={onViewProduct} alignMarketCard />);
+    expect(screen.queryByRole('button', { name: 'Fixture keyboard' })).not.toBeInTheDocument();
+    view.rerender(<StoreProductCard product={item} onViewProduct={onViewProduct} isOwnerView onEdit={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Fixture keyboard' })).not.toBeInTheDocument();
+  });
+
   it('shows one readable low stock badge only while the product is on sale from stock', () => {
     const low = { ...product('low', first), isLowStock: true };
     const view = render(<StoreProductCard product={low} />);

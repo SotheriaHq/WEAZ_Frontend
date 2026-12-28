@@ -17,6 +17,8 @@ export default function VerifiedBadgeMeaningPage() {
     typeof fromState === 'string' && fromState.startsWith('/') && !fromState.startsWith('//')
       ? fromState
       : null;
+  // One button per place: the return button already leads to the store.
+  const returnsToStore = returnTo?.split(/[?#]/)[0].replace(/\/$/, '') === '/studio/store';
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -62,12 +64,12 @@ export default function VerifiedBadgeMeaningPage() {
             </button>
           )}
           {isSeller && (<>
-          <Link
+          {!returnsToStore && <Link
             to="/studio/store"
             className="inline-flex items-center rounded-full border border-gray-300 bg-theme px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-gray-700 shadow-sm transition hover:bg-gray-50 dark:hover:bg-white/5 dark:text-gray-300"
           >
             Back to studio store
-          </Link>
+          </Link>}
           <Link
             to="/studio/verification"
             className="inline-flex items-center rounded-full border border-emerald-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-emerald-700 shadow-sm transition hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-300 dark:bg-white/5"

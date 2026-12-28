@@ -108,7 +108,7 @@ The buyer's gross order total is allocated in this order:
 
 ## 6. Escrow Architecture, Milestone Settlement, and Payout Schedules
 
-All commercial transactions on ARU are secured by our automated escrow settlement engine (`StandardOrderEscrowService` & `CustomOrderFinanceSyncService`) to protect both merchant cash flows and buyer funds.
+All commercial transactions on ARU are secured by our automated escrow settlement engine, one track for ready-to-wear orders and one for custom orders, to protect both merchant cash flows and buyer funds.
 
 ### 6.1. Ready-to-Wear Order Settlement Flow
 1. **Order Payment**: Buyer funds are captured and held in secure banking escrow upon checkout;

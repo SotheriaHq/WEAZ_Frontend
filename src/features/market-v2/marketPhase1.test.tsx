@@ -245,7 +245,8 @@ describe('Market shopper inventory caption privacy', () => {
     };
     const result = render(<MarketListToolbar {...props} sheetAtAllWidths />);
     expect(screen.queryByText('13 pieces')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sort & filter 1/i })).toBeInTheDocument();
+    // One category filter plus the chosen sort.
+    expect(screen.getByRole('button', { name: /Sort & filter 2/i })).toBeInTheDocument();
     result.rerender(<MarketListToolbar {...props} updating sheetAtAllWidths />);
     expect(screen.getByText('Updating…')).toBeInTheDocument();
   });

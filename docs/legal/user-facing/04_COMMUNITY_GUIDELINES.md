@@ -137,7 +137,7 @@ The following marketplace behaviors constitute serious violations and may result
 ### 4.2. Custom Tailoring Commercial Standards
 
 Brands accepting bespoke tailoring commissions must:
-* Honor the measurement specifications submitted by the Shopper to the ±0.75-inch (2.0 cm) ISO 8559 fit tolerance standard.
+* Honor the measurement specifications submitted by the Shopper to ARU's own fit tolerance of ±0.75 inches (2.0 cm).
 * Communicate production milestones proactively and within agreed timelines.
 * Not abandon custom orders after fabric has been sourced or cutting has commenced.
 * Maintain professional and constructive communication during fit dispute resolution within the 72-hour Bespoke Inspection Window.

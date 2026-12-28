@@ -78,7 +78,7 @@ jobs:
         run: npx vitest run src/pages/settings/HiddenContentSettings.test.tsx src/api/MarketPreferencesApi.scope.test.ts
 
       - name: Notification unread badge adjacency
-        run: npx vitest run src/components/navigation/NotificationUnreadGlyph.test.tsx src/components/navigation/NotificationAvatarBadge.test.tsx src/components/commerce/OrdersOffStamp.test.tsx src/components/GuestRoute.test.ts src/__tests__/mainButtonDesign.test.ts src/utils/dateDisplay.test.ts src/components/market/composed/MarketListToolbar.oneSort.test.ts src/components/ui/FitText.suffix.test.tsx src/pages/ui/VerifiedBadgeMeaningPage.test.tsx src/__tests__/surfaceBaseToken.test.ts src/utils/colorSwatch.test.ts src/components/catalog/CatalogShopTab.compactFilters.test.ts src/components/catalog/CatalogShopTab.history.test.ts src/components/auth/AuthRequiredPrompt.returnTo.test.tsx src/pages/help/HelpCenterPage.test.tsx src/pages/account/AccountDeletionPortalPage.test.tsx src/components/SideBar.drawerFocus.test.ts src/pages/size-charts/SizeChartsPage.noCertification.test.ts src/components/ui/FilterDropdown.close.test.tsx src/components/custom-orders/CustomOrderQueue.test.tsx src/features/market-v2/appliedFilters.priceBand.test.ts src/components/brand/__tests__/storeAvailabilityForOrders.test.ts src/__tests__/sharedThemeComponents.test.tsx src/pages/dashboard/DashboardHome.test.tsx src/pages/catalog/Catalog.phase3.test.ts src/components/notifications/NotificationSwipeRow.test.tsx src/__tests__/RunwayStageChrome.test.tsx src/lib/locationConsistency.test.ts src/components/profile/ProfileHeaderQuickEditModal.location.test.tsx
+        run: npx vitest run src/components/navigation/NotificationUnreadGlyph.test.tsx src/components/navigation/NotificationAvatarBadge.test.tsx src/components/commerce/OrdersOffStamp.test.tsx src/components/GuestRoute.test.ts src/__tests__/mainButtonDesign.test.ts src/utils/dateDisplay.test.ts src/components/settings/tabs/EmailPreferencesSettings.viewer.test.ts src/__tests__/webBatch3Copy.test.ts src/components/seo/SeoHead.titleOverride.test.tsx src/components/market/composed/MarketListToolbar.sortChip.test.tsx src/components/market/composed/MarketListToolbar.oneSort.test.ts src/components/ui/FitText.suffix.test.tsx src/pages/ui/VerifiedBadgeMeaningPage.test.tsx src/__tests__/surfaceBaseToken.test.ts src/utils/colorSwatch.test.ts src/components/catalog/CatalogShopTab.compactFilters.test.ts src/components/catalog/CatalogShopTab.history.test.ts src/components/auth/AuthRequiredPrompt.returnTo.test.tsx src/pages/help/HelpCenterPage.test.tsx src/pages/account/AccountDeletionPortalPage.test.tsx src/components/SideBar.drawerFocus.test.ts src/pages/size-charts/SizeChartsPage.noCertification.test.ts src/components/ui/FilterDropdown.close.test.tsx src/components/custom-orders/CustomOrderQueue.test.tsx src/features/market-v2/appliedFilters.priceBand.test.ts src/components/brand/__tests__/storeAvailabilityForOrders.test.ts src/__tests__/sharedThemeComponents.test.tsx src/pages/dashboard/DashboardHome.test.tsx src/pages/catalog/Catalog.phase3.test.ts src/components/notifications/NotificationSwipeRow.test.tsx src/__tests__/RunwayStageChrome.test.tsx src/lib/locationConsistency.test.ts src/components/profile/ProfileHeaderQuickEditModal.location.test.tsx
 
       - name: Baseline theme, order confirmation, focus and Market interaction regressions
         run: npx vitest run --maxWorkers=2 --testTimeout=15000 src/__tests__/featurePageThemeMigration.test.tsx src/__tests__/AdminSettlementPoliciesPage.test.tsx src/__tests__/CustomOrderOpsConsole.test.tsx src/__tests__/FileUploader.test.tsx src/__tests__/dialogFocusContract.test.tsx src/__tests__/marketTrendingHero.test.tsx src/components/ui/compositeComponents.test.tsx
@@ -167,7 +167,7 @@ jobs:
       - name: Owner payment history recovery
         run: npx vitest run src/pages/checkout/PaymentHistoryPage.test.tsx src/pages/checkout/PaymentReturnPage.test.tsx
       - name: Studio customer criteria and exact Back target
-        run: npx vitest run src/lib/customerDirectoryNavigation.test.ts
+        run: npx vitest run src/lib/customerDirectoryNavigation.test.ts src/features/orders/profileOrderLink.test.ts src/features/orders/orderBoxes.test.ts
 
       - name: Studio access and Settings destination state matrix
         run: npm run test:studio-access
@@ -203,7 +203,7 @@ jobs:
         run: npx vitest run src/pages/admin/disputes/DisputeQueueDetailDrawer.test.tsx
 
       - name: Custom order measurement snapshot
-        run: npx vitest run src/components/custom-orders/customOrderFormatting.test.ts
+        run: npx vitest run src/components/custom-orders/customOrderFormatting.test.ts src/lib/plainCode.test.ts src/components/navigation/headerSession.test.ts src/components/HomeWithNotice.test.tsx src/pages/profile/shareFittingsError.test.tsx src/components/settings/emailScenarioWords.test.ts src/pages/checkout/StandardDeliveryUnavailable.test.tsx src/features/orders/reportIssue.test.tsx src/lib/dayTime.test.ts src/__tests__/CustomOrderComposerPage.test.tsx src/utils/uploadValidation.test.ts src/pages/admin/AdminMonitoringAlertsPage.test.tsx src/pages/admin/AdminReviewsPage.test.tsx
 
       - name: Studio Standard order details states
         run: npx vitest run src/components/dashboard/OrderDetailsModal.test.tsx

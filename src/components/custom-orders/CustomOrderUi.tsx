@@ -2,7 +2,7 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import type { CustomOrderProgressStage } from '@/api/CustomOrderApi';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import Tabs from '@/components/Tabs';
-import { humanizeCustomOrderToken } from './customOrderFormatting';
+import { customOrderDetailLabel, humanizeCustomOrderToken } from './customOrderFormatting';
 import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const stageLabelMap: Record<CustomOrderProgressStage, string> = {
@@ -524,7 +524,7 @@ export const CustomOrderJsonBreakdown: React.FC<{ data?: Record<string, unknown>
     <div className="grid items-start gap-2 md:grid-cols-2 xl:grid-cols-3">
       {Object.entries(data).map(([key, value]) => (
         <div key={key} className="group flex flex-col gap-1.5 rounded-xl border border-black/[0.06] bg-gradient-to-br from-white to-black/[0.01] px-3.5 py-3 text-sm shadow-sm transition-all duration-300 hover:shadow-md dark:border-white/[0.06] dark:from-white/[0.02] dark:to-transparent">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 transition-colors sm:text-[11px] sm:tracking-[0.18em] group-hover:text-indigo-600 dark:text-slate-400 dark:group-hover:text-indigo-300">{prettify(key)}</div>
+          <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 transition-colors sm:text-[11px] sm:tracking-[0.18em] group-hover:text-indigo-600 dark:text-slate-400 dark:group-hover:text-indigo-300">{customOrderDetailLabel(key) ?? prettify(key)}</div>
           <div className="font-medium text-slate-900 dark:text-white">{renderBreakdownValue(value)}</div>
         </div>
       ))}

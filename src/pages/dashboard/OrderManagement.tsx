@@ -399,15 +399,26 @@ const OrderManagement: React.FC = () => {
     else await retryWorkspace();
   }, [brandId, refetchOrders, retryWorkspace]);
 
+  // Studio keeps a visited section mounted while hidden. When the brand moves
+  // to another Studio section, close the order panel and chat so the
+  // customer's details never stay open over that section.
+  const studioSection = searchParams.get('tab');
+  const outsideOrdersSection = studioSection != null && studioSection !== 'orders';
   useEffect(() => {
-    if (!preselectedOrderId) return;
-    setSelectedOrder({ id: preselectedOrderId });
-  }, [preselectedOrderId]);
+    if (!outsideOrdersSection) return;
+    setSelectedOrder(null);
+    setChatOrder(null);
+  }, [outsideOrdersSection]);
 
   useEffect(() => {
-    if (!preselectedOrderId || !shouldOpenChat) return;
+    if (!preselectedOrderId || outsideOrdersSection) return;
+    setSelectedOrder({ id: preselectedOrderId });
+  }, [preselectedOrderId, outsideOrdersSection]);
+
+  useEffect(() => {
+    if (!preselectedOrderId || !shouldOpenChat || outsideOrdersSection) return;
     setChatOrder({ id: preselectedOrderId });
-  }, [preselectedOrderId, shouldOpenChat]);
+  }, [preselectedOrderId, shouldOpenChat, outsideOrdersSection]);
 
 
   useEffect(() => {
@@ -946,7 +957,7 @@ const OrderManagement: React.FC = () => {
         </div>
       </section>
 
-      {selectedOrder && brandId ? (
+      {selectedOrder && brandId && !outsideOrdersSection ? (
         <OrderDetailsModal
           isOpen={Boolean(selectedOrder)}
           onClose={handleCloseOrderDetails}
@@ -956,7 +967,7 @@ const OrderManagement: React.FC = () => {
         />
       ) : null}
 
-      {chatOrder && brandId ? (
+      {chatOrder && brandId && !outsideOrdersSection ? (
         <OrderChatDrawer
           open={Boolean(chatOrder)}
           onClose={() => {
