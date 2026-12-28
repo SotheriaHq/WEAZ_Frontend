@@ -41,7 +41,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
     (window as FixtureWindow).fixtureTokenFetchPolicies = [];
     window.fetch = (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (/\/auth\/(password-reset\/(request|check|confirm)|verify-email\/confirm)$/.test(url)) {
+      if (/\/auth\/(password-reset\/(request|check|confirm)|verify-email\/confirm|change-email\/confirm)$/.test(url)) {
         // Observe policy options only, never a token, email or password.
         (window as FixtureWindow).fixtureTokenFetchPolicies!.push({
           credentials:init?.credentials,
@@ -87,7 +87,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
       if (path.endsWith('/users/me')) return signedIn ? ok(signedInProfile) : reply(401,{message:'Unauthorized'});
       return ok({});
     }
-    if (method === 'POST' && /\/auth\/(login-options|email-login-code\/request|password-reset\/(request|check|confirm)|verify-email\/confirm)$/.test(path)) {
+    if (method === 'POST' && /\/auth\/(login-options|email-login-code\/request|password-reset\/(request|check|confirm)|verify-email\/confirm|change-email\/confirm)$/.test(path)) {
       const body = req.postDataJSON() as Record<string,unknown>;
       const allHeaders = await req.allHeaders();
       requests.push({path,body,credentialsPresent:Boolean(allHeaders.authorization || allHeaders.cookie),referrerPresent:Boolean(allHeaders.referer)});
@@ -97,6 +97,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
       if (path.endsWith('/password-reset/check')) return ok({usable: true});
       if (path.endsWith('/password-reset/confirm')) return reply(400,{message:'Invalid or expired reset link'});
       if (path.endsWith('/verify-email/confirm')) return reply(200,{verified:true});
+      if (path.endsWith('/change-email/confirm')) return reply(200,{message:'Synthetic email update accepted'});
     }
     if (method === 'POST' && /\/(telemetry|market-signals)(\/|$)/.test(path)) return ok({});
     deniedWrites.push(method+' '+path);
@@ -297,4 +298,34 @@ test('AUTH12 keeps a healthy tab signed in during a transient profile failure in
   await healthy();
   fixture.assertIsolated();
   await observer.close();
+});
+
+test('AUTH09 generated email-change fragment and legacy link require explicit cookie-free confirmation', async ({page,context})=>{
+  const fixture=await installFixture(context,true);
+  const tokens=['synthetic-email-fragment','synthetic-email-legacy'];
+  const links=['/change-email/confirm?source=fixture#token='+tokens[0],'/change-email/confirm?source=fixture&token='+tokens[1]];
+  for(let i=0;i<links.length;i++){
+    await page.goto(links[i]);
+    await expect(page).toHaveURL(origin+'/change-email/confirm?source=fixture');
+    const confirm=page.getByRole('button',{name:'Confirm email change',exact:true});
+    await expect(confirm).toBeVisible();
+    expect(authRequests(fixture,'/change-email/confirm')).toHaveLength(i);
+    expect(await page.evaluate(token=>[location.href,JSON.stringify(history.state),...Object.values(localStorage),...Object.values(sessionStorage)].some(value=>String(value).includes(token)),tokens[i])).toBe(false);
+    // Confirmation must be an explicit gesture; the route never consumes a token on load.
+    await confirm.click();
+    await expect(page.getByRole('heading',{name:'Email updated',exact:true})).toBeVisible();
+    await expect(confirm).toHaveCount(0);
+    const actual=authRequests(fixture,'/change-email/confirm');
+    expect(actual).toHaveLength(i+1);
+    expect(actual[i].body).toEqual({token:tokens[i]});
+    expect(actual[i].credentialsPresent).toBe(false);
+    expect(actual[i].referrerPresent).toBe(false);
+    await assertTokenPolicy(page);
+  }
+  await page.goto('/change-email/confirm?token=conflicting-fixture#token=other-fixture');
+  await expect(page).toHaveURL(origin+'/change-email/confirm');
+  await expect(page.getByRole('heading',{name:'Email change unavailable',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Confirm email change',exact:true})).toHaveCount(0);
+  expect(authRequests(fixture,'/change-email/confirm')).toHaveLength(2);
+  fixture.assertIsolated();
 });

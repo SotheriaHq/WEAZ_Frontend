@@ -132,6 +132,8 @@ export interface BrandProfileDto {
   totalLikes?: number;
   totalShares?: number | null;
   storeStatus?: 'OPEN' | 'CLOSED' | 'PENDING_VERIFICATION' | 'UNAVAILABLE' | null;
+  /** Canonical storefront display availability; older servers may omit it. */
+  storeAvailability?: 'OPEN' | 'CLOSED' | 'LIMITED' | null;
   publicProfileUrl?: string | null;
   qrTargetUrl?: string | null;
   shareUrl?: string | null;
