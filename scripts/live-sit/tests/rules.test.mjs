@@ -9,6 +9,7 @@ import { redact } from '../redact.mjs';
 import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
 import { pastQuarters } from '../flows/replays.mjs';
 import { noticeTarget, paymentProblems, releaseProblem, releasedTotal } from '../flows/cycles.mjs';
+import { countBoxes, sizesInOrder } from '../flows/replays-third.mjs';
 import { takeTurn } from '../turn.mjs';
 import { codeNames, sizeGaps } from '../flows/replays-later.mjs';
 import { followSit, replayNewBuild } from '../new-build.mjs';
@@ -273,4 +274,10 @@ test('money checks see a wrong total, a double payment, a missing reversal and a
 test('a notice only leads to a page of the site, and never to one that asks the payment company', () => {
   assert.equal(noticeTarget({ payload: { targetUrl: 'https://weaz.me/orders/1?x=2' } }), '/orders/1?x=2');
   for (const targetUrl of ['https://example.com/a', '/bag/payment-return?reference=1', '/verify-email?token=1', '', null]) assert.equal(noticeTarget({ targetUrl }), null);
+});
+
+test('sizes and order boxes are read the way a person reads them', () => {
+  assert.ok(sizesInOrder(['XS', 'S', 'M', 'L', 'XL']) && sizesInOrder(['One size', 'M']));
+  assert.ok(!sizesInOrder(['XS', 'XL', 'L', 'S', 'M']));
+  assert.deepEqual(countBoxes('Orders\nTotal orders\n5\nIn progress\n0\nCompleted 3', ['Total orders', 'In progress', 'Completed']), { 'Total orders': 5, 'In progress': 0 });
 });

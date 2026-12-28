@@ -2,6 +2,7 @@
 // request handler. Nothing leaves the computer. `faults` plants defects so the
 // tests can show that a flow fails when the site is wrong.
 import { API_ORIGIN, SITE_ORIGIN } from '../guard.mjs';
+import { thirdApi, thirdPages } from './stand-in-third.mjs';
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const BRAND = uuid(1); const OTHER = uuid(2); const OWNER = uuid(3);
@@ -17,9 +18,9 @@ function demoPages({ pathname, searchParams }, faults, role) {
   const chip = `🧵 ${faults.stillActive ? 'Active' : 'Issue under review'}`;
   if ((pathname === '/profile' && searchParams.get('kind') === 'custom') || pathname.startsWith('/studio/custom-orders/') || pathname.startsWith('/admin/custom-orders')) parts.push(`<button>CO-00000000 ${chip} In dispute</button><p>${chip}</p>`);
   if (pathname === '/market') {
-    parts.push(`<button onclick="sheet.hidden=false">Sort &amp; filter</button><div role="dialog" id="sheet" hidden><button aria-pressed="false" onclick="min.value='85,000.01'"> ✓ ₦${faults.oldBandLabel ? '85,000' : '85,001'} – ₦100,000</button><label>Min ₦<input id="min"></label><button onclick="location.href='/market?price.min=85000.01&price.max=100000'">Show results</button></div>`);
+    parts.push(`<button onclick="sheet.hidden=false">Sort &amp; filter${searchParams.has('sort') && !faults.quietSort ? ' 1' : ''}</button><div role="dialog" id="sheet" hidden><button aria-pressed="false" onclick="min.value='85,000.01'"> ✓ ₦${faults.oldBandLabel ? '85,000' : '85,001'} – ₦100,000</button><label>Min ₦<input id="min"></label><button onclick="location.href='/market?price.min=85000.01&price.max=100000'">Show results</button></div>`);
     const terms = faults.plainTerms ? 'Terms of Service and Privacy Policy' : '<a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>';
-    parts.push(`<button aria-label="My Bag" onclick="bag.hidden=false">B</button><div role="dialog" id="bag" hidden><h2>Sign in to view your bag</h2><p>${terms}</p></div>`);
+    if (role === 'guest') parts.push(`<button aria-label="My Bag" onclick="bag.hidden=false">B</button><div role="dialog" id="bag" hidden><h2>Sign in to view your bag</h2><p>${terms}</p></div>`);
   }
   if (pathname.endsWith('-aso-oke-tailored-set')) parts.push(`<button aria-pressed="${Boolean(faults.sizePicked)}">XS</button><button aria-pressed="false">M</button>`);
   if (/live-check-no-such/.test(pathname)) parts.push(`<p>Product not found.</p>${faults.deadEnd ? '' : '<a href="/market">Go to Market</a>'}`);
@@ -156,7 +157,9 @@ export function standIn({ faults = {} } = {}) {
     if (path === `/products/${product.id}`) return ok(product);
     if (path === `/designs/${design.id}`) return ok(design);
     if (path === `/collections/user/${OWNER}`) return ok({ items: [design] });
-    if (path === '/v1/search') return ok({ products: [product] });
+    const third = thirdApi(path, role, faults);
+    if (third) return ok(path === '/v1/search' ? { ...third, products: [product] } : third);
+    if (path === '/custom-orders/preferences/display-chart') return no(400);
     if (record) return role === 'brand' || faults.draftLeaks ? ok(record) : no(404);
     if (path === '/designs/my/drafts' || path.startsWith('/store-collections/user/')) return role === 'brand' ? ok({ items: [...records.values()] }) : no(401);
     if (role === 'guest') return faults.openAdmin && path === '/admin/users' ? ok([]) : no(401);
@@ -207,7 +210,7 @@ export function standIn({ faults = {} } = {}) {
       if (faults.nairaCode) parts.push('<p>NGN 5,000</p>');
       if (searchParams.get('kind') === 'custom') parts.push(`<p>Issue under review</p>${faults.liveClock ? '<p>3 days left</p>' : ''}${faults.activeChip ? '<p>🧵 Active</p>' : ''}<h3>A way to settle this</h3><button>Yes, that works</button><button>No, keep looking at it</button>`);
     }
-    parts.push(...demoPages(url, faults, role), ...cyclePages(url, faults, role));
+    parts.push(...demoPages(url, faults, role), ...cyclePages(url, faults, role), ...thirdPages(url, faults, role));
     if (pathname.startsWith('/orders/')) parts.push(faults.reviewClash ? '<p>Reviews are temporarily unavailable.</p><button>Write a review</button>' : '<button>Write a review</button>');
     if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<p>Full email and phone shown once you dispatch the order</p>${faults.rawWords ? '<p>PAYMENT_CONFIRMED</p>' : ''}`);
     if (pathname === '/studio' && tab === 'finance') parts.push(`<p>Available <b>₦${faults.wrongBalance ? '1' : '383,620.00'}</b></p><p>Held while a dispute is open: ₦5,000.00</p>`);
