@@ -4018,6 +4018,16 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   .aru-product-tile-footer-actions { flex-wrap: nowrap; }
   .aru-product-tile-footer-actions > .wiez-bag-it-button--compact { flex: 0 0 max-content; }
 }
+/* Public Store/collection footers use the compact shared row when the card
+   is wide enough, and retain a full readable Bag It row on narrow tiles. */
+.aru-public-product-footer .aru-product-tile-footer { align-items: center; }
+.aru-public-product-footer .aru-public-product-action { width: 100%; }
+.aru-public-product-footer .aru-public-bag-it { flex: 1 0 max-content; min-width: max-content; min-height: 36px; }
+.aru-public-product-footer .aru-public-bag-it > span { white-space: nowrap; overflow-wrap: normal; }
+@container (min-width: 12.5rem) {
+  .aru-public-product-footer .aru-public-product-action { width: auto; }
+  .aru-public-product-footer .aru-public-bag-it { flex: 0 0 max-content; }
+}
 /* Studio owners always see price and Bag It beside one another. The price
    keeps the flexible track; the control compacts to its glyph if necessary. */
 .aru-studio-product-footer .aru-product-tile-footer {

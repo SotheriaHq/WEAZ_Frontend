@@ -12,16 +12,10 @@ const brand={id:brandId,brandFullName:'Fixture Atelier',brandName:'Fixture Ateli
 const design={id:'design-01',entityType:'DESIGN',title:'Owner Design',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:false,ownerId:brandId,coverImage:cover,coverMediaId:'media-01',medias:[{id:'media-01',file:{url:cover}}],postsCount:1,itemCount:1,minPrice:75000,maxPrice:90000,threadsCount:0,commentsCount:0};
 const product={id:'product-01',entityType:'PRODUCT',name:'Owner Product',brandId,brand:{id:brandId,name:'Fixture Atelier',currency:'NGN',acceptsOrders:true},thumbnail:cover,images:[{url:cover}],price:95000,effectivePrice:95000,isOnSale:false,totalStock:5,viewsCount:2,isActive:true,publicationStatus:'PUBLISHED',isOutOfStock:false,isLowStock:false,customAvailable:false,category:{id:'cat-1',name:'Outerwear',slug:'outerwear'},categorySlug:'outerwear',sizes:['M'],colors:['Black']};
 
-async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false,footerFixture?: "active" | "disabled",upgradeFixture=false,collectionPriceRowFixture=false){
+async function installOwnerMocks(page:Page, visitor=false, ownerStates=false, storeCounts=false, guest=false, theme: "light" | "dark" = "light", naturalFixture=false,searchFixture=false,distinctCatalogScope=false,footerFixture?: "active" | "disabled",upgradeFixture=false){
   const secondProduct={...product,...(naturalFixture ? { thumbnail:landscapeCover, images:[{url:landscapeCover}] } : {}),id:'product-02',name:'Fixture Dress',price:65000,effectivePrice:65000,totalStock:2,isLowStock:true,category:{id:'cat-2',name:'Dresses & Gowns',slug:'dresses'},categorySlug:'dresses'};
   const thirdProduct={...product,id:'product-03',name:'Square fixture garment',thumbnail:squareCover,images:[{url:squareCover}]};
-  // Opt in only for collection footer geometry: both pieces can quick-add, so
-  // the actual Bag It controls render instead of the default View options links.
-  const collectionProducts = collectionPriceRowFixture
-    ? [{product:{...product,sizes:[],colors:[],variants:[]},orderIndex:0},
-       {product:{...secondProduct,sizes:[],colors:[],variants:[]},orderIndex:1}]
-    : [{product,orderIndex:0},{product:secondProduct,orderIndex:1}];
-  const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId,...(collectionPriceRowFixture?{acceptsOrders:true}:{})},coverImage:cover,itemCount:2,products:collectionProducts};
+  const collection={id:'collection-01',entityType:'COLLECTION',title:'Fixture Collection',description:'Synthetic collection',status:'PUBLISHED',publicationStatus:'PUBLISHED',visibility:'PUBLIC',isAvailableInStore:true,ownerId:brandId,owner:{id:brandId},coverImage:cover,itemCount:2,products:[{product,orderIndex:0},{product:secondProduct,orderIndex:1}]};
   const pendingDesign={...design,id:'pending-design-01',title:'Owner Pending Design',status:'IN_REVIEW',publicationStatus:'IN_REVIEW'};
   const failedDesign={...design,id:'failed-design-01',title:'Owner Failed Design',status:'FAILED',publicationStatus:'FAILED'};
   const draftDesign={...design,id:'draft-design-01',title:'Owner Draft Design',status:'DRAFT',publicationStatus:'DRAFT',visibility:'PRIVATE'};
@@ -403,65 +397,6 @@ for(const viewer of ['guest','shopper','owner'] as const){
     await expect(main.getByText('Fixture Dress',{exact:true})).toBeVisible();
     await expect(main.getByText('2 products',{exact:true})).toHaveCount(viewer==='owner'?1:0);
     await expect(main.getByRole('button',{name:'Bag All'})).toBeVisible();
-  });
-}
-
-// UI19: prove the actual public collection product rows, not Bag All or
-// the collection list card. This is a local mocked collection; no live writes.
-for (const width of [390, 760, 1280, 1440]) {
-  test(`public collection product prices and Bag It share a compact row at ${width}px`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height: 950 });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await installOwnerMocks(page,true,false,true,true,'light',false,false,false,undefined,false,true);
-    const writes:string[]=[];
-    page.on('request',req=>{
-      if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:bag|cart|orders|checkout|payments)(?:\/|$)/.test(new URL(req.url()).pathname))writes.push(req.url());
-    });
-    await page.goto('/collections/collection-01');
-    await dismissConsent(page);
-    const section=page.getByRole('heading',{name:'Products in this collection',exact:true}).locator('..').locator('..').locator('..');
-    await expect(section.getByText('Owner Product',{exact:true})).toBeVisible();
-    await expect(section.getByText('Fixture Dress',{exact:true})).toBeVisible();
-    const results=[];
-    for(const name of ['Owner Product','Fixture Dress']){
-      const card=section.getByText(name,{exact:true}).locator('xpath=ancestor::button[1]/..');
-      const bag=card.getByRole('button',{name:'Bag It',exact:true});
-      const price=card.locator('.aru-price-current');
-      await expect(bag).toBeVisible();
-      await expect(bag).toBeEnabled();
-      await expect(price).toHaveCount(1);
-      const geometry=await card.evaluate(el=>{
-        const p=el.querySelector('.aru-price-current')!;
-        const b=el.querySelector('button[aria-label="Bag It"]')!;
-        const card=el.getBoundingClientRect(), pr=p.getBoundingClientRect(), br=b.getBoundingClientRect();
-        const range=document.createRange();range.selectNodeContents(p);
-        const priceLines=new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size;
-        const label=b.querySelector('[data-bag-it-label]');
-        const labelRange=document.createRange();
-        const labelVisible=Boolean(label&&getComputedStyle(label).display!=='none');
-        if(labelVisible)labelRange.selectNodeContents(label!);
-        const bagLabelLines=labelVisible?new Set([...labelRange.getClientRects()].map(r=>Math.round(r.top))).size:0;
-        return {width:card.width,price:p.textContent,centerDelta:Math.abs((pr.top+pr.bottom)-(br.top+br.bottom))/2,
-          gap:br.left-pr.right,priceLines,bagLabelLines,
-          inside:pr.left>=card.left-1&&pr.right<=card.right+1&&br.left>=card.left-1&&br.right<=card.right+1};
-      });
-      results.push(geometry);
-    }
-    await info.attach('public-collection-price-row-geometry',{body:JSON.stringify(results,null,2),contentType:'application/json'});
-    await page.screenshot({path:info.outputPath('public-collection-price-rows.png'),fullPage:true});
-    expect(results[0].price).toContain('95,000');
-    expect(results[1].price).toContain('65,000');
-    expect(Math.abs(results[0].width-results[1].width)).toBeLessThanOrEqual(1);
-    for(const geometry of results){
-      expect.soft(geometry.centerDelta,'price and Bag It must sit on one row').toBeLessThanOrEqual(3);
-      expect.soft(geometry.gap,'price must not overlap Bag It').toBeGreaterThanOrEqual(-1);
-      expect.soft(geometry.priceLines,'ordinary price must remain on one line').toBe(1);
-      expect.soft(geometry.bagLabelLines,'visible Bag It label must not wrap').toBeLessThanOrEqual(1);
-      expect.soft(geometry.inside,'both controls stay within the card').toBe(true);
-    }
-    expect.soft(Math.abs(results[0].gap-results[1].gap),'equal-width cards with similarly sized prices should have consistent gaps').toBeLessThanOrEqual(8);
-    expect(writes).toEqual([]);
-    await noHorizontalOverflow(page);
   });
 }
 
@@ -1120,8 +1055,8 @@ test('Studio compact disabled Bag It controls keep the same footer geometry',asy
   }
 });
 
-for(const width of [320, 760, 1280, 1440]){
-  test(`public Store mixed prices retain stacked Bag It and order availability at ${width}px`,async({page},info)=>{
+for(const width of [320, 760, 1280, 1363, 1440]){
+  test(`public Store mixed prices use a width-appropriate Bag It row at ${width}px`,async({page},info)=>{
     await page.setViewportSize({width,height:900});
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await installOwnerMocks(page,true,false,true,false,'light',false,false,false,'active');
@@ -1130,27 +1065,92 @@ for(const width of [320, 760, 1280, 1440]){
     const cards=page.locator('[data-card-branch="product"]');
     await expect(cards).toHaveCount(3,{timeout:30000});
     for(const card of await cards.all()){
-      const bag=card.getByRole('button',{name:'Bag It'});
+      const bag=card.getByRole('button',{name:'Bag It',exact:true});
       await expect(bag).toBeVisible();
       const result=await card.evaluate(el=>{
         const button=el.querySelector('button[aria-label="Bag It"]')!;
         const price=el.querySelector('.aru-price-current')!;
-        const former=el.querySelector('.aru-price-former');
-        const r=el.getBoundingClientRect(),b=button.getBoundingClientRect(),p=price.getBoundingClientRect();
         const metadata=el.querySelector('[data-public-product-metadata]')!;
-        const lastPriceBottom=Math.max(p.bottom,former?.getBoundingClientRect().bottom??p.bottom);
-        return {stacked:b.top>=lastPriceBottom-1,inside:p.left>=r.left-1&&p.right<=r.right+1&&b.left>=r.left-1&&b.right<=r.right+1,price:price.textContent,
-          width:r.width, height:r.height, gap:b.top-lastPriceBottom, metadataGap:b.top-metadata.getBoundingClientRect().bottom};
+        const footer=el.querySelector('[data-product-tile-footer]')!;
+        const priceArea=footer.querySelector('[data-product-tile-footer-price]')!;
+        const r=el.getBoundingClientRect(),b=button.getBoundingClientRect(),p=price.getBoundingClientRect(),f=footer.getBoundingClientRect(),a=priceArea.getBoundingClientRect();
+        const label=button.querySelector('[data-bag-it-label]')!,labelRange=document.createRange(); labelRange.selectNodeContents(label);
+        return {footerWidth:f.width,inline:b.left>=a.right-1,centerDelta:Math.abs((a.top+a.bottom)-(b.top+b.bottom))/2,
+          stacked:b.top>=a.bottom-1,inside:p.left>=r.left-1&&p.right<=r.right+1&&b.left>=r.left-1&&b.right<=r.right+1,
+          price:price.textContent,metadataGap:f.top-metadata.getBoundingClientRect().bottom,labelLines:new Set([...labelRange.getClientRects()].map(x=>Math.round(x.top))).size};
       });
-      expect(result.stacked&&result.inside).toBe(true);
-      expect(result.gap).toBeLessThanOrEqual(12);
+      expect(result.inside).toBe(true);
+      if(result.footerWidth>=200){expect(result.inline).toBe(true);expect(result.centerDelta).toBeLessThanOrEqual(3);}
+      else expect(result.stacked).toBe(true);
       expect(result.metadataGap).toBeLessThanOrEqual(9);
-      console.log('Public compact footer geometry',width,JSON.stringify(result));
-      if(result.price?.includes('987,654,321.25')) await expect(bag).toBeDisabled();
-      else await expect(bag).toBeEnabled();
+      expect(result.labelLines).toBeLessThanOrEqual(1);
+      if(result.price?.includes('987,654,321.25')){
+        await expect(bag).toBeDisabled();
+        await expect(card.locator('[data-orders-off-stamp]')).toBeVisible();
+      }else await expect(bag).toBeEnabled();
     }
     await noHorizontalOverflow(page);
     await page.screenshot({path:info.outputPath('public-product-footer.png'),fullPage:true});
+  });
+}
+
+// Canonical public Store collection detail is built from the same ProductTile
+// cards, not the legacy inline viewer. Keep both regular amounts and the actual
+// Bag It controls visible at the measured width without exercising any action.
+for (const width of [390, 760, 1280, 1363, 1440]) {
+  test(`public collection product prices and Bag It use the compact footer at ${width}px`, async ({page}, info) => {
+    await page.setViewportSize({width,height:950});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await installOwnerMocks(page,true,false,true,true);
+    const writes:string[]=[];
+    page.on('request',req=>{
+      if(!['GET','HEAD','OPTIONS'].includes(req.method()) && /\/(?:bag|cart|orders|checkout|payments)(?:\/|$)/.test(new URL(req.url()).pathname))writes.push(new URL(req.url()).pathname);
+    });
+    await page.goto('/collections/collection-01');
+    await dismissConsent(page);
+    const main=page.locator('main');
+    await expect(main.getByRole('heading',{name:'Fixture Collection',exact:true})).toBeVisible({timeout:20000});
+    const cards=main.locator('[data-card-branch="product"]');
+    await expect(cards).toHaveCount(2,{timeout:20000});
+    const results=[];
+    for(const name of ['Owner Product','Fixture Dress']){
+      const card=cards.filter({hasText:name});
+      await expect(card.getByText(name,{exact:true})).toBeVisible();
+      const bag=card.getByRole('button',{name:'Bag It',exact:true});
+      await expect(bag).toBeVisible();
+      await expect(bag).toBeEnabled();
+      const geometry=await card.evaluate(el=>{
+        const p=el.querySelector('.aru-price-current')!,b=el.querySelector('button[aria-label="Bag It"]')!;
+        const footer=el.querySelector('[data-product-tile-footer]')!,area=footer.querySelector('[data-product-tile-footer-price]')!;
+        const card=el.getBoundingClientRect(),pr=p.getBoundingClientRect(),br=b.getBoundingClientRect(),fr=footer.getBoundingClientRect(),ar=area.getBoundingClientRect();
+        const range=document.createRange();range.selectNodeContents(p);
+        const label=b.querySelector('[data-bag-it-label]')!,labelRange=document.createRange();labelRange.selectNodeContents(label);
+        return {width:card.width,footerWidth:fr.width,price:p.textContent,centerDelta:Math.abs((pr.top+pr.bottom)-(br.top+br.bottom))/2,
+          gap:br.left-pr.right,priceLines:new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size,
+          bagLabelLines:new Set([...labelRange.getClientRects()].map(r=>Math.round(r.top))).size,
+          inline:br.left>=ar.right-1,stacked:br.top>=ar.bottom-1,
+          inside:pr.left>=card.left-1&&pr.right<=card.right+1&&br.left>=card.left-1&&br.right<=card.right+1};
+      });
+      results.push(geometry);
+    }
+    await info.attach('public-collection-price-row-geometry',{body:JSON.stringify(results,null,2),contentType:'application/json'});
+    await page.screenshot({path:info.outputPath('public-collection-price-rows.png'),fullPage:true});
+    expect(results[0].price).toContain('95,000');
+    expect(results[1].price).toContain('65,000');
+    expect(Math.abs(results[0].width-results[1].width)).toBeLessThanOrEqual(1);
+    for(const geometry of results){
+      if(geometry.footerWidth>=200){
+        expect.soft(geometry.inline).toBe(true);
+        expect.soft(geometry.centerDelta,'price and Bag It must sit on one row').toBeLessThanOrEqual(3);
+        expect.soft(geometry.gap,'price must not overlap Bag It').toBeGreaterThanOrEqual(-1);
+      }else expect.soft(geometry.stacked).toBe(true);
+      expect.soft(geometry.priceLines,'ordinary price must remain on one line').toBe(1);
+      expect.soft(geometry.bagLabelLines).toBeLessThanOrEqual(1);
+      expect.soft(geometry.inside).toBe(true);
+    }
+    if(results.every(x=>x.footerWidth>=200))expect.soft(Math.abs(results[0].gap-results[1].gap)).toBeLessThanOrEqual(8);
+    expect(writes).toEqual([]);
+    await noHorizontalOverflow(page);
   });
 }
 
