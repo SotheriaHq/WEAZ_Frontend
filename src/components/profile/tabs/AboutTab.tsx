@@ -1,7 +1,6 @@
 import React from 'react';
 import { Building2, MapPin, Tag, Mail, Phone } from 'lucide-react';
 import Card from '../../ui/Card';
-import Badge from '../../ui/Badge';
 import BrandOutboundLinks, { getBrandOutboundLinks } from '@/components/profile/BrandOutboundLinks';
 import MediaRenderer from '@/components/media/MediaRenderer';
 
@@ -159,9 +158,10 @@ const AboutTab: React.FC<AboutTabProps> = ({ brandData, compact = false }) => {
             <div className="flex flex-wrap gap-2 justify-center mt-2">
               {brandData.tags.length > 0 ? (
                 brandData.tags.map((tag) => (
-                  <Badge key={tag} variant="primary" size="sm">
+                  // Neutral tag that reads in light and dark, the same as on phones.
+                  <span key={tag} className="max-w-full break-all rounded-full bg-[color:var(--surface-muted)] px-2.5 py-1 text-xs font-medium text-theme">
                     {tag}
-                  </Badge>
+                  </span>
                 ))
               ) : (
                 <p className="text-gray-500 text-sm">No tags yet</p>

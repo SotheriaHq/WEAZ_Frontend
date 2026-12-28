@@ -1050,19 +1050,13 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                                 onClick={() => setSelectedColor(color)}
                                 type="button"
                                 aria-pressed={isActive}
-                                className={`flex min-h-16 min-w-[8.5rem] items-center gap-2 rounded-2xl border px-3 py-2 text-left transition-all ${
-                                  isActive
-                                    ? 'border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-500/10'
-                                    : 'border-black/10 dark:border-white/15 hover:border-emerald-500/60'
+                                className={`flex min-h-16 min-w-[8.5rem] items-center gap-2 rounded-2xl border border-transparent bg-black/[0.04] px-3 py-2 text-left transition-transform dark:bg-white/[0.06] ${
+                                  isActive ? 'scale-105 font-bold' : ''
                                 }`}
                                 title={color}
                               >
                                 <span
-                                  className={`relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border ${
-                                    isActive
-                                      ? 'border-emerald-500/50'
-                                      : 'border-black/10 dark:border-white/15'
-                                  }`}
+                                  className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-black/10 dark:border-white/15"
                                   style={presentation.swatchStyle}
                                 >
                                   {isActive ? (
@@ -1116,10 +1110,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                                   onClick={() => setSelectedSize(size)}
                                   type="button"
                                   aria-pressed={isActive}
-                                  className={`h-9 min-w-9 px-3 rounded-lg border text-xs font-semibold transition-colors ${
+                                  className={`h-9 min-w-9 px-3 rounded-lg border border-transparent bg-black/[0.04] text-xs transition-transform dark:bg-white/[0.06] ${
                                     isActive
-                                      ? 'border-emerald-500 bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
-                                      : 'border-black/10 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-emerald-500/60'
+                                      ? 'scale-110 font-extrabold text-[color:var(--wiez-text-primary)]'
+                                      : 'font-semibold text-slate-600 dark:text-slate-300'
                                   }`}
                                 >
                                   {size}
