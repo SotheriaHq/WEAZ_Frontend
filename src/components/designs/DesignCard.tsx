@@ -196,6 +196,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
   const ownsDesignBrand = checkOwnsDesignBrand(user, brandId);
   const brandBagBlocked = isBrandAccountBlockedFromBagging(user);
   const ordersOff = areBrandOrdersOff(item);
+  const showCustomAvailability = isCustomAvailable && !ordersOff;
   const bagDisabled = bagBusy || ownsDesignBrand || brandBagBlocked || ordersOff;
   const canMessageBrand = Boolean(brandId) && !ownsDesignBrand;
 
@@ -283,7 +284,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
         {/* The custom-order marker is independent of the tag affordance. */}
-        {(!isRunwayCard || isCustomAvailable) && (
+        {(!isRunwayCard || showCustomAvailability) && (
         <div className="hidden md:block absolute top-2 left-2 z-20 scale-[0.72] origin-top-left sm:top-3 sm:left-3 sm:scale-100">
           {!isRunwayCard && (
           <button
@@ -306,7 +307,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
                ))}
             </div>
           )}
-          {isCustomAvailable && (
+          {showCustomAvailability && (
             <div className={`relative inline-flex items-center ${isRunwayCard ? '' : 'mt-2'}`}>
               <CustomOrderIndicator
                 pointsCount={(item as any)?.customMeasurementKeys?.length ?? (item as any)?.requiredMeasurementKeys?.length}
@@ -336,7 +337,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
           
           {showMenu && (
             <div className="glass-menu absolute right-0 mt-1 w-40 rounded-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100 origin-top-right z-40">
-              {isCustomAvailable && (
+              {showCustomAvailability && (
                 <>
                   <div className="w-full px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-2">
                     <span className="inline-flex items-center" aria-hidden="true">
