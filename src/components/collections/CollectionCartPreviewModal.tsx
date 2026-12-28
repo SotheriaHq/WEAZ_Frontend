@@ -266,6 +266,10 @@ const ProductCard: React.FC<{
         <div className="flex-shrink-0 pt-0.5">
           {product.isAvailable ? (
             <button
+              type="button"
+              role="checkbox"
+              aria-checked={isSelected}
+              aria-label={`Bag ${product.name}`}
               onClick={onToggle}
               className={`flex h-4 w-4 items-center justify-center rounded border-2 transition-all ${
                 isSelected

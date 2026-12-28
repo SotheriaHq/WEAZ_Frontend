@@ -37,6 +37,7 @@ describe('CollectionCartPreviewModal variant controls', () => {
     const amounts = within(dialog).getAllByText(/82,000/);
     expect(amounts.at(-1)).toHaveClass('aru-price-current', 'font-bold');
     const size = within(variants).getByRole('button', { name: 'Size' });
+    expect(within(dialog).getByRole('checkbox', { name: 'Bag Fixture garment' })).toBeChecked();
     fireEvent.click(size);
     const list = screen.getByRole('listbox', { name: 'Size' });
     expect(list.parentElement?.parentElement).toBe(document.body);
