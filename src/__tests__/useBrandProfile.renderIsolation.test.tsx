@@ -178,6 +178,7 @@ describe('useBrandProfile render isolation', () => {
   });
 
   it('keeps display fields synced with the latest auth user profile', async () => {
+    const ownerUser = { ...baseUser, storeId: 'brand-1' };
     const staleProfile: BrandProfileDto = {
       id: baseUser.id,
       brandFullName: baseUser.brandFullName ?? '',
@@ -234,7 +235,7 @@ describe('useBrandProfile render isolation', () => {
       },
     });
 
-    store.dispatch(setUser(baseUser));
+    store.dispatch(setUser(ownerUser));
 
     type BrandProfileHookState = ReturnType<typeof useBrandProfile>;
     let latestHook: BrandProfileHookState | null = null;
@@ -263,7 +264,7 @@ describe('useBrandProfile render isolation', () => {
     await act(async () => {
       store.dispatch(
         setUser({
-          ...baseUser,
+          ...ownerUser,
           brandDescription: 'Fresh profile story from the save response.',
           brandCountry: 'Ghana',
           brandState: 'Greater Accra',
