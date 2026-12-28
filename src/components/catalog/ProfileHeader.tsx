@@ -244,16 +244,15 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                 showBanner ? 'text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]' : 'text-gray-900 dark:text-white'
               }`}
             >
+              {/* Positive verification badge only; NEVER an unverified badge.
+                  Storefront availability distinguishes OPEN, CLOSED, and LIMITED. */}
               <FitText
                 text={profileName}
                 maxPx={24}
                 minPx={12}
                 fillAvailable
                 className="font-bold italic tracking-[0.08em] leading-tight"
-              />
-              {/* Positive verification badge only; NEVER an unverified badge.
-                  Storefront availability distinguishes OPEN, CLOSED, and LIMITED. */}
-              <span className="inline-flex flex-shrink-0 items-center gap-1 align-middle not-italic">
+                suffix={<span className="inline-flex items-center gap-1 not-italic">
               {typeof (profile as { tierKey?: string | null }).tierKey === 'string' &&
               (profile as { tierKey?: string | null }).tierKey ? (
                 <SubscriptionTierBadge
@@ -269,7 +268,8 @@ const ProfileHeaderComponent: React.FC<ProfileHeaderProps> = ({
                 />
               ) : null}
               {showStoreStatus && <StoreStatusBadge storeStatus={profile.storeStatus ?? storeStatus} isStoreOpen={isStoreOpen} active={profile.isVerifiedBrand === true} neutralWhenInactive size={23} />}
-              </span>
+              </span>}
+              />
             </h1>
             {/* LOCATION + @username + tags — public identity (visitors + owners). */}
             {(profile.location || profile.address) ? (
