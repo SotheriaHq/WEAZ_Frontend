@@ -24,7 +24,7 @@ type FixtureWindow = Window & {
 type ProfileFault = { page: Page; enabled: boolean; failures: number; recoveries: number };
 type EmailChangeRevocation = { revoked: boolean; rejectedReads: number };
 
-async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault, uniformPublicPreflight = false, emailChangeRevocation?: EmailChangeRevocation) {
+async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault, uniformPublicPreflight = false, emailChangeRevocation?: EmailChangeRevocation, signupConflict = false) {
   const requests: TraceEntry[] = [];
   const deniedWrites: string[] = [];
   const deniedExternalDocuments: string[] = [];
@@ -83,11 +83,26 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
       return signedIn ? ok({accessToken:sessionToken,user:signedInProfile,...signedInProfile}) : reply(401,{message:'Unauthorized'});
     }
     if (method === 'GET') {
+      if (signupConflict && path.endsWith('/legal/versions')) return ok({documents:[
+        {key:'TERMS_OF_SERVICE',version:'synthetic-terms-v1'},
+        {key:'PRIVACY_POLICY',version:'synthetic-privacy-v1'},
+      ],required:{signup:['TERMS_OF_SERVICE','PRIVACY_POLICY']}});
       if (path.includes('/notifications')) return ok({items:[],total:0,count:0,unreadCount:0});
       if (path.endsWith('/bag/count')) return ok({standardQuantity:0,customLineCount:0,combinedCount:0});
       if (path.endsWith('/store/status')) return ok({hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
       if (path.endsWith('/users/me')) return signedIn && !emailChangeRevocation?.revoked ? ok(signedInProfile) : reply(401,{message:'Unauthorized'});
       return ok({});
+    }
+    if (signupConflict && method==='POST' && path.endsWith('/auth/signup')) {
+      const body=req.postDataJSON() as Record<string,unknown>;
+      if(body.email!=='Duplicate@Example.Test' || !['REGULAR','BRAND'].includes(String(body.type))){
+        deniedWrites.push('unexpected synthetic signup');
+        return reply(403,{message:'Synthetic signup fixture denies unexpected payload'});
+      }
+      const allHeaders=await req.allHeaders();
+      // Record role and legal contract only; never copy the fixture password.
+      requests.push({path,body:{email:body.email,type:body.type,brandFullName:body.brandFullName,legalAcceptances:body.legalAcceptances},credentialsPresent:Boolean(allHeaders.authorization || allHeaders.cookie),referrerPresent:Boolean(allHeaders.referer)});
+      return reply(409,{code:'EMAIL_ALREADY_EXISTS',message:'Email already exists. Log in with the same email to access your ARU.'});
     }
     if (method === 'POST' && /\/auth\/(login-options|email-login-code\/request|password-reset\/(request|check|confirm)|verify-email\/confirm|change-email\/confirm)$/.test(path)) {
       const body = req.postDataJSON() as Record<string,unknown>;
@@ -416,4 +431,48 @@ test('AUTH05 old synthetic account tabs require sign-in after confirmed email ch
   expect(authRequests(fixture,'/change-email/confirm')).toHaveLength(1);
   fixture.assertIsolated();
   await otherTab.close();
+});
+
+
+test('AUTH01 duplicate signup stays in the selected account type without creating a session',async({page,context})=>{
+  // Existing backend tests cover normalized cross-role uniqueness. This
+  // fixture checks both real Web signup presentations against that 409.
+  const fixture=await installFixture(context,false,undefined,false,undefined,true);
+  const duplicate='Duplicate@Example.Test';
+  const password='SyntheticFixtureOnly-123';
+  const message='Email already exists. Log in with the same email to access your ARU.';
+  for(const [index,role] of ['REGULAR','BRAND'].entries()){
+    await page.goto('/signup');
+    const choice=page.getByRole('button',{name:role==='REGULAR'?'Fashion Lover':'Fashion Brand',exact:true});
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-pressed','true');
+    await page.getByLabel('First Name',{exact:true}).fill('Synthetic');
+    await page.getByLabel('Last Name',{exact:true}).fill('Observer');
+    if(role==='BRAND')await page.getByLabel('Brand Full Name',{exact:true}).fill('Synthetic Boutique');
+    const email=page.getByLabel('Email Address',{exact:true});
+    await email.fill(duplicate);
+    await page.getByLabel('Password',{exact:true}).fill(password);
+    await page.getByLabel('Confirm Password',{exact:true}).fill(password);
+    const submit=page.locator('form').getByRole('button',{name:'Continue',exact:true});
+    await submit.click();
+    await expect(page.locator('#signup-terms-feedback')).toContainText('You must agree to the terms');
+    expect(authRequests(fixture,'/signup')).toHaveLength(index);
+    await page.locator('#agree-terms').check();
+    await submit.click();
+    await expect(page.locator('#signup-email-feedback')).toContainText(message);
+    await expect(email).toHaveValue(duplicate);
+    await expect(choice).toHaveAttribute('aria-pressed','true');
+    await expect(page).toHaveURL(origin+'/signup');
+    await expect(submit).toBeEnabled();
+    expect(authRequests(fixture,'/signup')).toHaveLength(index+1);
+    expect(await page.evaluate(()=>!localStorage.getItem('ARU_ACCESS_TOKEN')&&!localStorage.getItem('ARU_USER'))).toBe(true);
+  }
+  const attempts=authRequests(fixture,'/signup');
+  expect(attempts.map(({body})=>body)).toEqual([
+    {email:duplicate,type:'REGULAR',brandFullName:undefined,legalAcceptances:[{documentKey:'TERMS_OF_SERVICE',version:'synthetic-terms-v1'},{documentKey:'PRIVACY_POLICY',version:'synthetic-privacy-v1'}]},
+    {email:duplicate,type:'BRAND',brandFullName:'Synthetic Boutique',legalAcceptances:[{documentKey:'TERMS_OF_SERVICE',version:'synthetic-terms-v1'},{documentKey:'PRIVACY_POLICY',version:'synthetic-privacy-v1'}]},
+  ]);
+  expect(attempts.every(request=>!request.credentialsPresent)).toBe(true);
+  expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
+  fixture.assertIsolated();
 });
