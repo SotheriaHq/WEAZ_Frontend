@@ -5,6 +5,7 @@ import { verificationStatusLabel } from '@/components/studio/verification/verifi
 import { preloadSearchPage } from '@/lib/preloadSearch';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { headerSession } from './navigation/headerSession';
 import { useSelector, useDispatch } from 'react-redux';
 import { closeSidebar, selectIsMobile, toggleSidebar } from '../features/uiSlice';
 import {
@@ -85,7 +86,7 @@ const THEME_MENU_OPTIONS = [
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, secondaryPageLogo = false, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader, studioHeaderActions }) => {
-  const { logout } = useAuth();
+  const { logout, loading: sessionLoading, restoring: sessionRestoring, sessionUnconfirmed, retrySession } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
   const [showNotificationsDropdown, setShowNotificationsDropdown] = useState(false);
@@ -103,6 +104,10 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
   const wishlistTotal = useSelector(selectWishlistTotal);
   const isWishlistOpen = useSelector(selectWishlistIsDrawerOpen);
   const user = isAuthenticated ? userProfile : null;
+  // A returning person whose sign-in is still being confirmed is neither a guest
+  // nor signed in yet, so the header shows neither one's buttons.
+  const session = headerSession({ hasUser: Boolean(user), loading: sessionLoading, restoring: sessionRestoring, sessionUnconfirmed });
+  const sessionPending = session === 'checking' || session === 'unconfirmed';
   const userAvatar = React.useMemo(
     () => resolveProfileImageSource(user),
     [user],
@@ -604,7 +609,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </button>
           ) : null}
 
-          {!isAdmin && !hasBrandAccess && !isMobileViewport && !isSettingsPage ? (
+          {!isAdmin && !hasBrandAccess && !sessionPending && !isMobileViewport && !isSettingsPage ? (
             <button
               type="button"
               onClick={() => {if (location.pathname !== '/bag') dispatch(isCartOpen ? closeCartDrawer() : openCartDrawer());}}
@@ -657,7 +662,17 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
             </div>
           ) : null}
 
-          {!user ? (
+          {sessionPending ? (
+            session === 'unconfirmed' ? (
+              <button type="button" onClick={retrySession} className="btn-tight-xs hidden h-10 flex-none items-center rounded-xl px-3 text-sm text-theme-secondary surface-interactive-hover sm:flex">
+                Reconnect
+              </button>
+            ) : (
+              <span role="status" aria-label="Checking your sign-in" className="hidden h-10 w-10 flex-none rounded-full bg-[color:var(--surface-muted)] sm:block" />
+            )
+          ) : null}
+
+          {session === 'guest' ? (
             <FrostedButton variant="outline" className="btn-frost-outline btn-tight-xs hidden flex-none sm:flex" onClick={() => navigate('/login')}>
               Sign In
             </FrostedButton>

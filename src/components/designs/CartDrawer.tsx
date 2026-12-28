@@ -38,6 +38,7 @@ import { bagIconDef } from '@/components/icons/definitions/bag';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import { ChargeCurrencyNotice } from '@/currency/PriceEstimate';
+import { formatDayTime } from '@/lib/dayTime';
 
 const CheckoutPage = lazy(() => import('@/pages/checkout/CheckoutPage'));
 
@@ -587,7 +588,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                                   )}
                                 </div>
                               ) : (
-                                <p className="break-words text-[10px] text-emerald-700 dark:text-emerald-300">Locked until {new Date(customLine.priceLockExpiresAt).toLocaleString()}</p>
+                                <p className="break-words text-[10px] text-emerald-700 dark:text-emerald-300">Locked until {formatDayTime(customLine.priceLockExpiresAt)}</p>
                               )}
 
                               <QueuePriceDisclosure summary={customLine.buyerPriceSummary} mode="bag" />

@@ -66,6 +66,7 @@ type ConversationItem = {
   participantName: string;
   participantId?: string | null;
   participantImage?: string | null;
+  participantIsBrand?: boolean;
   participantUsername?: string | null;
   status?: string | null;
   createdAt: string;
@@ -142,6 +143,7 @@ const mapInboxItem = (item: InboxItem): ConversationItem => ({
     resolveParticipantDisplayName(item.participant),
   participantId: item.participant?.id || null,
   participantImage: item.participant?.isBrand === true ? item.participant.brandLogo || null : item.participant?.profileImage || null,
+  participantIsBrand: item.participant?.isBrand === true,
   participantUsername: item.participant?.username || null,
   createdAt: item.createdAt,
   lastMessageAt: item.lastMessageAt ?? null,
@@ -1872,7 +1874,14 @@ const MessagingManagementPage: React.FC = () => {
                 {showOrderActions && selectedOrder?.canDispute && (
                   <button
                     type="button"
-                    onClick={() => setActiveAction(activeAction === 'dispute' ? null : 'dispute')}
+                    onClick={() => {
+                      // A shopper's report on a custom order needs photos, so it's made on the order page.
+                      if (selectedOrder.type === 'CUSTOM_ORDER' && surface !== 'BRAND') {
+                        openRoute(selectedOrder.orderDetailUrl ?? `/custom-orders/${encodeURIComponent(selectedOrder.id)}`);
+                        return;
+                      }
+                      setActiveAction(activeAction === 'dispute' ? null : 'dispute');
+                    }}
                     className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
                       activeAction === 'dispute'
                         ? 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-300'
@@ -2005,6 +2014,7 @@ const MessagingManagementPage: React.FC = () => {
               onCancelReply={() => setReplyToMessage(null)}
               contextRef={orderContextChip}
               onClearContext={() => setSpentReferenceKey(referenceArrivalKey)}
+              quickReplySide={activeConversation?.participantIsBrand ? 'buyer' : 'seller'}
             />
           </>
         )}

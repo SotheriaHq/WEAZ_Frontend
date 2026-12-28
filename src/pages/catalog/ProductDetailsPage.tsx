@@ -53,6 +53,7 @@ import { sortSizesForDisplay } from '@/utils/sizeOrder';
 import { CustomOrderIndicator } from '@/components/custom-orders/CustomOrderIndicator';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { resolveMetadataSwipe } from './productMetadataSwipe';
+import { useScrollTopOnForwardEntry } from '@/hooks/useScrollTopOnForwardEntry';
 import { rememberProductGuideReturn, peekProductGuideReturn, consumeProductGuideReturn, validateProductGuideReturn, stableProductMediaId, isGuideSelectionAvailable, restoreProductGuidePosition, rememberProductRecommendationReturn, peekProductRecommendationReturn, consumeProductRecommendationReturn } from './productGuideReturn';
 
 const findMappedColorValue = (
@@ -192,6 +193,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const { addStandard, bagProduct, beginCustomFlow, getPulseStatus, loadingByProductId } = useBagging();
   const initializedProductIdRef = useRef<string | null>(null);
   const navigationType = useNavigationType();
+  // Opening another product keeps this page mounted, so start each one at its top. Back keeps its own position.
+  useScrollTopOnForwardEntry(id);
   const guideIdentity = { locationKey: location.key, productId: id ?? '', viewer: getApiSecurityIdentity(), scope: getApiSessionScope() };
   const [guideSnapshot] = useState(() => navigationType === 'POP' ? peekProductGuideReturn(guideIdentity) : null);
   const activeGuideSnapshot = guideSnapshot && guideSnapshot.locationKey === guideIdentity.locationKey &&

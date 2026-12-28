@@ -17,6 +17,7 @@ const { getLifecycleReviews, getLifecycleReview, getReviewAnalytics, approveLife
 
 vi.mock('@/api/AdminApi', () => ({
   adminAuditApi: { list: vi.fn() },
+  adminBrandsApi: { list: vi.fn().mockResolvedValue({ data: { data: { items: [{ id: 'brand-9', name: 'Another Brand' }] } } }) },
   adminReviewsApi: {
     getLifecycleReviews,
     getLifecycleReview,
