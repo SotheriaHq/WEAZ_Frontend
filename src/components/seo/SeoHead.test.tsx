@@ -35,6 +35,18 @@ describe('SeoHead', () => {
     expect(canonical()).toBe('https://custom.example/market');
   });
 
+  it.each([
+    ['/search?q=agbada', 'Search | ARU'],
+    ['/login', 'Sign In | ARU'],
+    ['/signup', 'Sign Up | ARU'],
+    ['/trending', 'Trending | ARU'],
+  ])('names %s in the tab and keeps it out of search engines', async (path, title) => {
+    vi.mocked(SeoApi.resolvePageMeta).mockRejectedValue(new Error('offline'));
+    render(<MemoryRouter initialEntries={[path]}><SeoHead /></MemoryRouter>);
+    expect(document.title).toBe(title);
+    await waitFor(() => expect(robots()).toBe('noindex,nofollow'));
+  });
+
   it('does not let a late public response replace private route metadata', async () => {
     let resolve!: (value: SeoPageMeta) => void;
     vi.mocked(SeoApi.resolvePageMeta).mockImplementation(() => new Promise((done) => { resolve = done; }));

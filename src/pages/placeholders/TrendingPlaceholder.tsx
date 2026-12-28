@@ -7,7 +7,6 @@ const TrendingPlaceholder: React.FC = () => (
     description="Discover what's hot in fashion right now. Explore trending collections, viral designs, and rising creators."
     emoji="📈"
     variant="social"
-    eta="Q1 2025"
     features={[
       'Real-time Trends',
       'Viral Collections',

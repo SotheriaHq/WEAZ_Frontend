@@ -912,7 +912,7 @@ const AdminOrdersPage: React.FC = () => {
                 <td className="py-3.5 px-5 align-middle">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <CustomOrderBadge value={entry.status} />
-                      <QueueFacts queue={entry.queue} />
+                      <QueueFacts queue={entry.queue} orderStatus={entry.status} />
                     <CustomOrderBadge value={entry.currentProgressStage || 'ORDER_PLACED'} type="stage" />
                   </div>
                 </td>
@@ -961,7 +961,7 @@ const AdminOrdersPage: React.FC = () => {
                 </div>
                 <div className="mt-1 flex flex-wrap justify-end gap-1.5">
                   <CustomOrderBadge value={entry.status} />
-                      <QueueFacts queue={entry.queue} />
+                      <QueueFacts queue={entry.queue} orderStatus={entry.status} />
                   <CustomOrderBadge value={entry.paymentStatus} type="payment" />
                 </div>
               </div>
@@ -997,7 +997,7 @@ const AdminOrdersPage: React.FC = () => {
             </div>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               <CustomOrderBadge value={entry.status} />
-                      <QueueFacts queue={entry.queue} />
+                      <QueueFacts queue={entry.queue} orderStatus={entry.status} />
               <CustomOrderBadge value={entry.currentProgressStage || 'ORDER_PLACED'} type="stage" />
             </div>
             <div className="mt-3 font-hanken-grotesk font-extrabold text-slate-900 dark:text-white text-base">

@@ -279,7 +279,11 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     }
     const variants = product.variants || [];
     const inStock = variants.find((v) => v.stock > 0) || variants[0];
-    setSelectedSize(inStock?.size ?? '');
+    // Never choose a size for the shopper when there is a real choice: a
+    // preselected size is easy to miss and gets bagged by mistake. Bag It with
+    // no size opens the size selector. A product with one size keeps it.
+    const distinctSizes = new Set(variants.map((v) => v.size).filter(Boolean));
+    setSelectedSize(distinctSizes.size === 1 ? (inStock?.size ?? '') : '');
     setSelectedColor(inStock?.color ?? '');
     setReturnNeedsReview(false);
     setSelectedMediaIndex(0);
@@ -454,6 +458,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         <button onClick={smartBack} className="text-purple-600 hover:underline">
           Go Back
         </button>
+        <Link to="/market" className="text-sm font-semibold text-primary hover:underline">Go to Market</Link>
       </div>
     );
   }
