@@ -60,8 +60,29 @@ const upsertJsonLd = (payload?: Record<string, unknown>) => {
   document.head.appendChild(script);
 };
 
+// A page that knows better than the address what it is showing (a list that
+// has moved, a page that was not found) sets its own title here. SeoHead
+// re-applies it after any server title so the two never disagree.
+const pageTitleOverrides = new Map<string, string>();
+export const usePageTitleOverride = (title: string | null) => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!title) return undefined;
+    pageTitleOverrides.set(pathname, title);
+    document.title = title;
+    return () => {
+      if (pageTitleOverrides.get(pathname) === title) pageTitleOverrides.delete(pathname);
+    };
+  }, [pathname, title]);
+};
+const reapplyTitleOverride = (pathname: string) => {
+  const title = pageTitleOverrides.get(pathname);
+  if (title) document.title = title;
+};
+
 const STATIC_PAGE_TITLES: Record<string, string> = {
   '/market': `Market | ${PRODUCT_NAME}`,
+  '/runway': `Runway | ${PRODUCT_NAME}`,
   '/size-charts': `Size Charts | ${PRODUCT_NAME}`,
 };
 
@@ -105,6 +126,7 @@ const applyFallbackMeta = (
   const canonical = `${origin}${pathname === '/' ? '' : pathname}`;
 
   document.title = title;
+  reapplyTitleOverride(pathname);
   upsertMeta('name', 'description', DEFAULT_DESCRIPTION);
   upsertMeta('name', 'robots', robots);
   upsertLink('canonical', canonical);
@@ -178,7 +200,9 @@ const SeoHead: React.FC = () => {
       try {
         const meta = await SeoApi.resolvePageMeta(path);
         if (!active) return;
-        if (collectionPath && meta.httpStatus === 404) {
+        if (location.pathname === '/runway' && meta.title === DEFAULT_TITLE) {
+          applyResolvedMeta({ ...meta, title: STATIC_PAGE_TITLES['/runway'] });
+        } else if (collectionPath && meta.httpStatus === 404) {
           applyFallbackMeta(location.pathname, 'noindex,nofollow', `Not Found | ${PRODUCT_NAME}`);
         } else {
           applyResolvedMeta(collectionPath ? { ...meta, robots: 'noindex,nofollow' } : meta);
@@ -196,6 +220,7 @@ const SeoHead: React.FC = () => {
         }
       } finally {
         if (active) {
+          reapplyTitleOverride(location.pathname);
           trackPageView(path);
         }
       }

@@ -185,9 +185,13 @@ function MarketComposedHome({
               <MarketNotice emoji="🧩">Some sections could not load just now.</MarketNotice>
             ) : null}
           </div>
-          {filtered ? (
-            <a href="#market-all-pieces" className="sr-only focus:not-sr-only focus:text-sm focus:font-bold">
-              Skip to matching pieces
+          {filtered || sort ? (
+            <a
+              href="#market-all-pieces"
+              data-market-results-link=""
+              className="inline-flex min-h-[32px] items-center text-sm font-bold text-link underline-offset-4 hover:underline"
+            >
+              {filtered ? 'Go to matching pieces' : 'Go to sorted pieces'}
             </a>
           ) : null}
 

@@ -415,7 +415,7 @@ export const ProfileLayout: React.FC = () => {
             <p className="text-4xl" aria-hidden="true">🧭</p>
             <h1 className="mt-4 text-xl font-bold">Brand profile unavailable</h1>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-              We could not load this catalog. The link may be outdated, or the network request timed out.
+              We could not load this brand right now. Wait a minute, then try again. If it still fails, the link may be out of date.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button

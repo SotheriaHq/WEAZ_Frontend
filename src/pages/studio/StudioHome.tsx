@@ -37,6 +37,8 @@ const StudioHome: React.FC = () => {
   return <StudioWorkspace key={JSON.stringify([actor?.id ?? null, brand ?? null])}/>;
 };
 
+export const STUDIO_ORDER_PARAMS = ['orderId', 'openChat', 'messageId', 'thread'] as const;
+
 const StudioWorkspace: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const embedded = useEmbeddedSurface() === 'mobile-app';
@@ -47,6 +49,12 @@ const StudioWorkspace: React.FC = () => {
     if (key === active) return;
     const next = new URLSearchParams(searchParams);
     next.set('tab', key);
+    // An open order (with the customer's details) belongs to the Orders
+    // section only. Leaving it drops the order from the address so the
+    // panel does not follow the brand into another section.
+    if (key !== 'orders') {
+      STUDIO_ORDER_PARAMS.forEach((param) => next.delete(param));
+    }
     setSearchParams(next, { replace: !embedded });
   };
 

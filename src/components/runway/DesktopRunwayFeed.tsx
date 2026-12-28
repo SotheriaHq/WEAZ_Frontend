@@ -146,7 +146,16 @@ export default function DesktopRunwayFeed({items, initialDesignId, focusComments
       return;
     }
     const direction = ['ArrowDown','PageDown'].includes(event.key) ? 1 : ['ArrowUp','PageUp'].includes(event.key) ? -1 : 0;
-    if (direction) {event.preventDefault(); if (!event.repeat) step(direction);}
+    if (direction) {
+      event.preventDefault();
+      if (!event.repeat) {
+        // The focused photo belongs to the design being left and unmounts
+        // with it. Keep keyboard focus on the stage, which takes the same
+        // keys, so the next ArrowUp or ArrowDown still works.
+        if (!fromNavigation && element !== stage) stage.focus({preventScroll:true});
+        step(direction);
+      }
+    }
     else if (event.key === 'Home' || event.key === 'End') {event.preventDefault(); move(event.key === 'Home' ? 0 : source.length-1);}
   };
   const swipeStart = useRef<{x:number;y:number}|null>(null);

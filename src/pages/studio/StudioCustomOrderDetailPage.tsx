@@ -361,8 +361,16 @@ const StudioCustomOrderDetailPage: React.FC = () => {
     }
   }, [order?.currentProgressStage]);
 
+  const disputes = useMemo(() => order?.disputes ?? [], [order?.disputes]);
+  const openDisputeCount = useMemo(
+    () => disputes.filter((dispute) => !disputeIsClosed(String(dispute.status))).length,
+    [disputes],
+  );
   const availableLifecycleOptions = useMemo(() => {
     if (!order) return [];
+    // A dispute freezes lifecycle updates as well as production, as the
+    // lock notice tells the brand, so offer no lifecycle step while one is open.
+    if (openDisputeCount > 0) return [];
 
     switch (order.status) {
       case 'ACCEPTED':
@@ -379,7 +387,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
       default:
         return [];
     }
-  }, [order]);
+  }, [order, openDisputeCount]);
 
   useEffect(() => {
     if (!order) {
@@ -441,13 +449,8 @@ const StudioCustomOrderDetailPage: React.FC = () => {
         ),
     [order?.timelineEvents],
   );
-  const disputes = useMemo(() => order?.disputes ?? [], [order?.disputes]);
   const hasAdminNoticeContent = adminNotices.length > 0 || disputes.length > 0;
 
-  const openDisputeCount = useMemo(
-    () => disputes.filter((dispute) => !disputeIsClosed(String(dispute.status))).length,
-    [disputes],
-  );
   const noticeUrgency: 'urgent' | 'new' | 'calm' =
     openDisputeCount > 0 ? 'urgent' : order?.hasUnreadAdminNotice ? 'new' : 'calm';
 
@@ -499,8 +502,9 @@ const StudioCustomOrderDetailPage: React.FC = () => {
       case 'REJECTED_BY_BRAND':
         return 'This order never entered production, so there is nothing to update.';
       case 'COMPLETED':
+        return 'This order is finished, so its production record is kept as it was. The only step left is to mark it Closed below.';
       case 'CLOSED':
-        return 'This order is finished. Its production record is kept as it was.';
+        return 'This order is finished and closed. Its production record is kept as it was.';
       default:
         return null;
     }
@@ -1098,7 +1102,7 @@ const StudioCustomOrderDetailPage: React.FC = () => {
                 role="status"
                 className="mt-4 rounded-2xl border border-amber-300/70 bg-amber-50/90 p-4 text-sm leading-6 text-amber-950 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100"
               >
-                <div className="font-semibold">🔒 Updates are locked</div>
+                <div className="font-semibold">🔒 {order.status === 'COMPLETED' ? 'Production updates are locked' : 'Updates are locked'}</div>
                 <p className="mt-1">{productionLockReason}</p>
               </div>
             ) : null}

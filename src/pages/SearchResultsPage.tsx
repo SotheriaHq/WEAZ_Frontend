@@ -220,7 +220,7 @@ const SearchResultsPage: React.FC = () => {
         {!isLoading && !error && query.trim() && results?.items.length === 0 ? (
           <div className="rounded-[2rem] bg-white/70 p-10 text-center dark:bg-white/5">
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white">No results for “{query}”</h2>
-            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">Try broader terms or switch tabs to inspect a different entity type.</p>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">Try a shorter word, or look in another tab.</p>
           </div>
         ) : null}
 

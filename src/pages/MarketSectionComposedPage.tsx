@@ -25,6 +25,8 @@ import { useMarketViewerScope } from '@/features/market-v2/useMarketHome';
 import { useMarketItemOpener } from '@/features/market-v2/useMarketItemOpener';
 import { useMarketPagedList } from '@/features/market-v2/useMarketPagedList';
 import { useIsOnline } from '@/features/market-v2/useMarketFreshness';
+import { usePageTitleOverride } from '@/components/seo/SeoHead';
+import { PRODUCT_NAME } from '@/brand/identity';
 
 const FACETS_STALE_TIME_MS = 3 * 60 * 1000;
 const asListPage = (page: MarketSectionPageResult) => (page.kind === 'v2' ? page : null);
@@ -114,6 +116,8 @@ export default function MarketSectionComposedPage() {
     [sectionKey],
   );
   const openItem = useMemo(() => openFor(context), [openFor, context]);
+
+  usePageTitleOverride(first?.kind === 'moved' ? `List Moved | ${PRODUCT_NAME}` : null);
 
   if (first?.kind === 'moved') {
     return (
