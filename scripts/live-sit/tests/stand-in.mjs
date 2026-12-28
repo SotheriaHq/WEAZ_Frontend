@@ -26,6 +26,8 @@ function demoPages({ pathname, searchParams }, faults, role) {
   if (pathname === '/trending' && faults.oldDate) parts.push('<p>Expected: Q1 2025</p>');
   if (pathname === '/size-charts') parts.push(`<h2>Bespoke Size Charts</h2>${faults.certified ? '<p>ISO Certified Tailoring</p>' : ''}`);
   if (pathname === '/profile' && searchParams.get('orderId') && (searchParams.get('tab') === 'orders' || !faults.tabNeeded)) parts.push('<h3>You have confirmed receipt</h3>');
+  if (pathname === '/admin/finance') parts.push(`<p>Refunds ₦0.00</p>${faults.rawFinance ? '<p>NEEDS_ATTENTION</p>' : ''}`);
+  if (searchParams.get('tab') === 'market-preferences') parts.push(`<div id="prefs"></div><script>fetch('${API_ORIGIN}/user/preferences/market').then(r=>{if(r.status>=500)prefs.innerHTML='<p role="alert">Could not load</p><button>Retry Market preferences</button>${faults.optOutLost ? '' : '<button>Turn off Market personalisation</button>'}'})</script>`);
   if (pathname === '/help/verified-badge' && role === 'brand') parts.push(`<main><a href="/studio/store">Back to studio store</a> <a href="${faults.sameButtons ? '/studio/store' : '/studio/verification'}">Verification</a></main>`);
   if (pathname === '/brand/the02liners') {
     const name = faults.namelessPrice ? '' : 'aria-label="Price"';
@@ -127,7 +129,7 @@ export function standIn({ faults = {} } = {}) {
     if (pathname === '/profile' && tab === 'orders') title = 'Orders';
     if (pathname.startsWith('/profile/')) title = faults.plainBrandTitle ? 'ARU' : 'Stand-in brand';
     if (tab === 'account-security') title = 'Account Security';
-    if ((faults.plainGuestTitles && ['/search', '/login', '/signup', '/trending'].includes(pathname)) || (faults.plainLegalTitle && pathname === '/legal')) title = 'ARU';
+    if ((faults.plainGuestTitles && ['/search', '/login', '/signup', '/trending'].includes(pathname)) || (faults.plainLegalTitle && ['/legal', '/admin/finance'].includes(pathname))) title = 'ARU';
     if (faults.sameTitles && role === 'shopper') title = 'ARU';
     const parts = ['<h1>Stand-in page with enough words</h1>'];
     const photo = `<img alt="" width="80" height="80" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"/>')}">`;

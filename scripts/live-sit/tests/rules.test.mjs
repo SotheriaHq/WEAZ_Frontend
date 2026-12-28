@@ -144,6 +144,7 @@ test('the words the flows look for are still in the app', () => {
     'components/market/composed/MarketListToolbar.tsx': 'Sort &amp; filter',
     'components/market/composed/MarketFilterSheet.tsx': 'Show results',
     'components/auth/AuthRequiredPrompt.tsx': "title: 'Sign in to view your bag'",
+    'components/settings/MarketPersonalisationSection.tsx': 'Retry Market preferences',
     'constants/bagging.ts': "MY_BAG_LABEL = 'My Bag'",
     'components/catalog/CatalogStoreSearchInput.tsx': 'data-testid="catalog-store-typeahead"',
     'components/catalog/CatalogShopTab.tsx': "'Price: Low to High'",

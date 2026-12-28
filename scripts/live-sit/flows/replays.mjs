@@ -264,6 +264,33 @@ export default [
     ctx.check('The link without its tab still opens the order', own.some((text) => fresh.includes(text)), 'it opened the profile instead');
   }),
 
+  replay('LC-16', 'admin', 'Admin finance uses words, not codes', async (ctx) => {
+    const { visit } = await ctx.session('admin');
+    await visit('/admin/finance', async (view) => {
+      if (view.crashed || !/refund/i.test(view.text)) return ctx.blocked('The finance page did not show its figures.');
+      const codes = [...new Set(view.text.match(/\b[A-Z]{2,}(?:_[A-Z]+)+\b/g) ?? [])];
+      ctx.check('No raw code is on the page', codes.length === 0, codes.slice(0, 5));
+    }, DESKTOP);
+  }),
+
+  replay('LC-17', 'admin', 'Admin pages have their own titles', async (ctx) => {
+    const { visit } = await ctx.session('admin');
+    await ctx.each(['/admin/disputes', '/admin/finance'], (path) => visit(path, async (view) => {
+      ctx.check(`${path} has its own title`, view.title !== 'ARU' && view.title.length > 5, view.title);
+    }, DESKTOP));
+  }),
+
+  // Not a bug: a check that a person cannot force. The failure is pretended in the browser.
+  replay('WEB-557', 'shopper', 'The Market opt-out stays usable when the saved choice cannot load', async (ctx) => {
+    const { visit } = await ctx.session('shopper');
+    await visit('/settings?tab=market-preferences', async ({ page }) => {
+      const button = (name) => seen(page.getByRole('button', { name }));
+      ctx.check('The page says that the choice could not load, and offers a retry', await appears(button('Retry Market preferences')) && await appears(seen(page.getByRole('alert')), 1000));
+      const off = button('Turn off Market personalisation');
+      ctx.check('Turning personalisation off is still offered', await appears(off, 3000) && await off.isEnabled());
+    }, { ...DESKTOP, breakReads: /^\/user\/preferences\/market$/ });
+  }),
+
   replay('LC-10', 'brand', 'The verified badge page has no two buttons for one place', async (ctx) => {
     const { visit } = await ctx.session('brand');
     await visit('/help/verified-badge', async ({ page, crashed }) => {
