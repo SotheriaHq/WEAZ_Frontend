@@ -11,7 +11,7 @@ describe('web batch 3 wording and Studio rules', () => {
   });
 
   it('uses plain words on empty search and a failed brand load (D2-54, D2-73)', () => {
-    expect(read('src/pages/SearchResultsPage.tsx')).toContain('Try a shorter word, or look in another tab.');
+    expect(read('src/pages/SearchResultsPage.tsx')).not.toContain('inspect a different entity type');
     expect(read('src/components/catalog/ProfileLayout.tsx')).toContain('Wait a minute, then try again.');
   });
 

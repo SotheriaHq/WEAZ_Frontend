@@ -2,7 +2,7 @@
 // A real profile matters: SIT swaps the sign-in cookie on every refresh and ends
 // the whole session if an old copy is reused, so a saved cookie file would sign
 // the person out. The profile always holds the newest one.
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_ORIGIN, SITE_ORIGIN, assertSitUrl, createPermits, decide, parseSitUrl } from './guard.mjs';
 import { unwrap } from './checks.mjs';
@@ -19,8 +19,18 @@ export class BlockedError extends Error {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * The wait between page opens. ARU_LIVE_GAP makes it longer when other windows on
+ * this network use SIT too: 12 and 12000 both mean twelve seconds. Never below one.
+ */
+export function pageGapMs(value = process.env.ARU_LIVE_GAP) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return 1000;
+  return Math.min(60_000, Math.max(1000, number < 1000 ? number * 1000 : number));
+}
+
 /** Spaces page opens and caps how many run at once, across every role. */
-export function createPacer({ atOnce = 4, gapMs = 1000 } = {}) {
+export function createPacer({ atOnce = 4, gapMs = pageGapMs() } = {}) {
   let running = 0; let last = 0; const waiting = [];
   return async function paced(task) {
     if (running >= atOnce) await new Promise((resolve) => waiting.push(resolve));
@@ -82,6 +92,23 @@ export function createRenewals({ now = Date.now, lastsMs = RENEWAL_LASTS_MS } = 
   };
 }
 
+/**
+ * Counts real renewals across every runner on this computer, because SIT counts
+ * them for the whole network address. It stays at half of what SIT allows.
+ */
+export function createAllowance(file, { perMinute = 5, now = Date.now, wait = sleep } = {}) {
+  const spent = () => { try { return JSON.parse(readFileSync(file, 'utf8')).filter((at) => now() - at < 60_000); } catch { return []; } };
+  const note = () => writeFileSync(file, JSON.stringify([...spent(), now()]));
+  return {
+    note,
+    /** Waits before a window opens, never in the middle of a page load. */
+    async take() {
+      while (spent().length >= perMinute) await wait(Math.min(60_000, spent()[0] + 60_100 - now()));
+      note();
+    },
+  };
+}
+
 /** Installed Chrome first, then Edge (always on Windows), then a Playwright browser. */
 async function launch(start, options) {
   const custom = process.env.ARU_TEST_CHROMIUM_PATH;
@@ -96,10 +123,12 @@ async function launch(start, options) {
   throw new Error(`No browser could be started. Install Google Chrome. (${String(failure?.message).split('\n')[0]})`);
 }
 
-export async function createSessions({ home, show = false, pace = createPacer(), transport = null }) {
+export async function createSessions({ home, show = false, pace = createPacer(), transport = null, renewalsPerMinute = 5 }) {
   const chromium = await loadPlaywright();
   const profileDir = (role) => join(home, 'profiles', role);
   const open = new Map();
+  mkdirSync(home, { recursive: true });
+  const allowance = createAllowance(join(home, 'renewals.json'), { perMinute: renewalsPerMinute });
   const common = { headless: !show, viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', locale: 'en-NG', timezoneId: 'Africa/Lagos' };
 
   async function protect(context, state) {
@@ -110,6 +139,7 @@ export async function createSessions({ home, show = false, pace = createPacer(),
       const pass = () => (transport ? transport(state.role)(route) : route.continue());
       if (verdict.action === 'allow' && facts.method === 'POST' && new URL(facts.url).pathname === RENEW) {
         const { first, answer } = await state.renewals.share(async () => {
+          if (state.paid) state.paid = false; else allowance.note();
           await pass();
           const response = await request.response();
           return response && { status: response.status(), body: await response.text() };
@@ -141,20 +171,33 @@ export async function createSessions({ home, show = false, pace = createPacer(),
   }
 
   async function start(role) {
-    const state = { role, token: null, profile: null, permits: createPermits(), renewals: createRenewals(), blocked: [], stubbed: 0, rateLimited: 0 };
+    if (role !== 'guest' && !process.env[`ARU_LIVE_CDP_${role.toUpperCase()}`] && !existsSync(profileDir(role))) throw new BlockedError(`Not signed in as ${role}. Run: node scripts/live-sit/run.mjs signin ${role}`);
+    await allowance.take();
+    const state = { role, paid: true, token: null, profile: null, permits: createPermits(), renewals: createRenewals(), blocked: [], stubbed: 0, rateLimited: 0 };
     let context; let browser = null;
-    if (role === 'guest') {
+    // A demo window that is already open on this computer can lend its sign-in:
+    // ARU_LIVE_CDP_ADMIN=47313 uses the window listening on that local port.
+    const port = Number(process.env[`ARU_LIVE_CDP_${role.toUpperCase()}`]) || null;
+    if (port) {
+      browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => { throw new BlockedError(`The open ${role} window did not answer on port ${port}.`); });
+      [context] = browser.contexts();
+    } else if (role === 'guest') {
       const { viewport, serviceWorkers, locale, timezoneId } = common;
       browser = await launch((options) => chromium.launch(options), { headless: common.headless });
       context = await browser.newContext({ viewport, serviceWorkers, locale, timezoneId });
     } else {
-      if (!existsSync(profileDir(role))) throw new BlockedError(`Not signed in as ${role}. Run: node scripts/live-sit/run.mjs signin ${role}`);
       context = await launch((options) => chromium.launchPersistentContext(profileDir(role), options), common);
     }
     await protect(context, state);
-    const session = { role, state, context, close: async () => { await context.close(); await browser?.close(); } };
+    const session = { role, state, context, close: async () => {
+      if (!port) { await context.close(); await browser?.close(); return; }
+      // The window belongs to someone else: take the rules off, close only our own page, let go.
+      await context.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
+      await session.anchor?.close().catch(() => {});
+      await browser.close().catch(() => {});
+    } };
     Object.assign(session, tools(session, pace));
-    const anchor = context.pages()[0] ?? await context.newPage();
+    const anchor = (port ? null : context.pages()[0]) ?? await context.newPage();
     session.anchor = anchor;
     try {
       await anchor.goto(`${SITE_ORIGIN}${role === 'guest' ? '/legal' : ROLES[role].home}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
@@ -273,7 +316,7 @@ function tools(session, pace) {
   }
 
   /** Opens a page the way a person would, waits for it to settle, runs `use`. */
-  async function visit(path, use, { width = 1280, height = 900, breakReads = null, mayEndAtSignIn = false } = {}) {
+  async function visit(path, use, { width = 1280, height = 900, breakReads = null, mayEndAtSignIn = false, watchFor = null, slowRenewalMs = 0 } = {}) {
     assertSitUrl(`${SITE_ORIGIN}${path}`);
     return pace(async () => {
       const page = await session.context.newPage();
@@ -288,6 +331,13 @@ function tools(session, pace) {
         await page.setViewportSize({ width, height });
         // Pretends that the service failed for matching calls. Nothing reaches SIT.
         if (breakReads) await page.route((url) => url.origin === API_ORIGIN && breakReads.test(url.pathname), (route) => route.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': SITE_ORIGIN, 'access-control-allow-credentials': 'true' }, body: '{"statusCode":500,"message":"Planted failure"}' }));
+        // Notes whether a control with these exact words is ever on screen, even for a moment.
+        if (watchFor) await page.addInitScript((words) => {
+          window.liveCheckSaw = false;
+          setInterval(() => { window.liveCheckSaw ||= [...document.querySelectorAll('button, a')].some((item) => item.offsetParent && item.innerText.trim() === words); }, 60);
+        }, watchFor);
+        // Keeps the app waiting for its session, as on a slow line.
+        if (slowRenewalMs) await page.route((url) => url.origin === API_ORIGIN && url.pathname === RENEW, async (route) => { await sleep(slowRenewalMs); await route.fallback(); });
         await page.goto(`${SITE_ORIGIN}${path}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
         let settled = await settle(page, inflight);
         let text = await page.evaluate(() => document.body.innerText);
@@ -304,6 +354,7 @@ function tools(session, pace) {
           path: new URL(page.url()).pathname,
           location: page.url().slice(SITE_ORIGIN.length),
           title: await page.title(),
+          saw: watchFor ? await page.evaluate(() => window.liveCheckSaw) : null,
           crashed: CRASH.test(text) ? text.match(CRASH)[0] : null,
         };
         if (state.rateLimited) { state.rateLimited = 0; throw new BlockedError('SIT asked for fewer requests (429). Run this flow again in a minute.'); }
@@ -336,6 +387,41 @@ export function pastRightEdge() {
     if (scrolls(element)) continue;
     found.push(`${element.tagName.toLowerCase()} ends ${Math.round(box.right - width)}px past the edge`);
     if (found.length > 5) break;
+  }
+  return found;
+}
+
+/** Texts, hints included, whose contrast is below `limit`. 1.6 is hidden, 4.5 is the least for small text. */
+export function unreadableText(where) {
+  const [rootSelector, limit] = Array.isArray(where) ? where : [where, 1.6];
+  const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1;
+  const pen = canvas.getContext('2d', { willReadFrequently: true }); const known = new Map();
+  const rgba = (colour) => {
+    if (!known.has(colour)) { pen.clearRect(0, 0, 1, 1); pen.fillStyle = colour; pen.fillRect(0, 0, 1, 1); const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data; known.set(colour, [r, g, b, a / 255]); }
+    return known.get(colour);
+  };
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+  const behind = (element) => {
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.backgroundImage !== 'none') return null;
+      const colour = rgba(style.backgroundColor);
+      if (colour[3] > 0) layers.push(colour);
+      if (colour[3] >= 0.99) break;
+    }
+    return layers.reverse().reduce((under, layer) => over(layer, under), [255, 255, 255]);
+  };
+  const light = (colour) => { const [r, g, b] = colour.map((part) => { const v = part / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const found = [];
+  for (const element of (document.querySelector(rootSelector) ?? document.body).querySelectorAll('*')) {
+    const hint = element.placeholder && !element.value ? element.placeholder : '';
+    const words = hint || [...element.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent.trim()).join(' ').trim();
+    if (!words || !element.offsetParent) continue;
+    const base = behind(element); if (!base) continue;
+    const front = over(rgba(getComputedStyle(element, hint ? '::placeholder' : undefined).color), base);
+    const [a, b] = [light(front), light(base)].sort((x, y) => y - x);
+    if ((a + 0.05) / (b + 0.05) < limit) found.push(words.slice(0, 40));
   }
   return found;
 }

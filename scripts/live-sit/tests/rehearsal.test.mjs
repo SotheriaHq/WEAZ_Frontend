@@ -14,7 +14,7 @@ async function rehearse({ faults = {}, flows = FLOWS, writes = true, brands = ['
   const site = standIn({ faults });
   for (const role of ['shopper', 'brand', 'admin']) mkdirSync(join(home, 'profiles', role), { recursive: true });
   writeFileSync(join(home, 'config.json'), JSON.stringify({ syntheticBrands: brands }));
-  const sessions = await createSessions({ home, pace: createPacer({ atOnce: 6, gapMs: 0 }), transport: site.transport });
+  const sessions = await createSessions({ home, pace: createPacer({ atOnce: 6, gapMs: 0 }), transport: site.transport, renewalsPerMinute: 100 });
   try {
     const report = await runFlows({ flows, sessions, home, writes, say: () => {} });
     const files = readFileSync(join(home, 'results', 'latest.md'), 'utf8') + readFileSync(join(home, 'results', `${report.runId}.json`), 'utf8');
@@ -45,6 +45,10 @@ const PLANTED = [
   ['deadLink', 'brand-store-settings'], ['openUnapproved', 'brand-store-open-truth'], ['riskHidden', 'admin-risk-card'], ['draftLeaks', 'brand-design-lifecycle'], ['restorePublishes', 'brand-product-lifecycle'],
   ['oldBandLabel', 'replay-d2-01'], ['sizePicked', 'replay-d2-14'], ['stillActive', 'replay-lc-04-shopper'], ['stillActive', 'replay-lc-04-brand'], ['stillActive', 'replay-lc-04-admin'], ['menuStays', 'replay-d2-04'], ['plainGuestTitles', 'replay-d2-09'], ['plainLegalTitle', 'replay-d2-25'],
   ['plainTerms', 'replay-d2-17'], ['deadEnd', 'replay-d2-20'], ['oldDate', 'replay-d2-12'], ['certified', 'replay-d2-18'], ['greyColours', 'replay-d2-03'], ['namelessPrice', 'replay-d2-06'], ['backLeaves', 'replay-d2-13'], ['backLeaves', 'replay-lc-03'], ['sameButtons', 'replay-lc-10'], ['forgetsPage', 'replay-lc-12'], ['tabNeeded', 'replay-lc-13'], ['rawFinance', 'replay-lc-16'], ['plainLegalTitle', 'replay-lc-17'], ['optOutLost', 'replay-web-557'],
+  ['missingPages', 'replay-d2-48'], ['missingPages', 'replay-d2-49'], ['missingPages', 'replay-d2-37'], ['menuLoose', 'replay-d2-46'], ['hiddenWords', 'replay-d2-36'], ['codeInPolicy', 'replay-d2-41'], ['codeInPolicy', 'replay-d2-44'], ['faintHint', 'replay-d2-39'], ['wrongRail', 'replay-d2-38'],
+  ['noWayIn', 'replay-d2-40'], ['bagReloads', 'replay-d2-42'], ['glassTour', 'replay-d2-11'], ['sizeGap', 'replay-d2-50'], ['fewFilters', 'replay-d2-15'], ['farSeal', 'replay-d2-21'], ['coversHeart', 'replay-d2-22'], ['innerWords', 'replay-d2-24'], ['sellerButtons', 'replay-d2-26'], ['twoSorts', 'replay-d2-29'],
+  ['sortUnnamed', 'replay-d2-35'], ['opensLow', 'replay-d2-31'], ['flashesGuest', 'replay-d2-43'], ['flashesGuest', 'replay-lc-11'], ['pipes', 'replay-lc-05'], ['oldFeeWords', 'replay-lc-07'], ['rawTimeline', 'replay-lc-09'], ['twoRefunds', 'replay-lc-14'], ['deafSearch', 'replay-lc-06'], ['deafSearch', 'replay-lc-19'],
+  ['staffSentAway', 'replay-d2-52'], ['faintButton', 'replay-d2-53'], ['echoTitle', 'replay-d2-55'], ['cutTable', 'replay-d2-58'], ['codedAudit', 'replay-d2-59'], ['pricingWord', 'replay-d2-65'], ['twoHeadings', 'replay-d2-71'], ['goldLinks', 'replay-d2-75'], ['brokenIcons', 'replay-lc-20'],
 ];
 test('each planted fault is caught by its flow', { skip: !browser, concurrency: 4 }, async (group) => {
   await Promise.all(PLANTED.map(([fault, id]) => group.test(`${id} fails on "${fault}"`, async () => {

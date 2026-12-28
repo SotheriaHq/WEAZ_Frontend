@@ -110,6 +110,18 @@ describe('global dropdown notification previews', () => {
     expect(screen.getAllByText(body,{exact:true})).toHaveLength(1);
   });
 
+  it('shows a payment notice whole on the full page and keeps other notices at two lines', () => {
+    const props={onAvatarClick:vi.fn(),onUsernameClick:vi.fn(),onBodyClick:vi.fn(),onMarkRead:vi.fn(),fullPage:true};
+    const pay=normalizeNotification({id:'pay',type:'ORDER_PAYMENT_PENDING',message:'Open payment status for order readiness; do not pay again.',isRead:false});
+    const view=render(<NotificationItem {...props} notification={pay}/>);
+    expect(screen.getByTestId('notification-item')).toHaveClass('notification-item--compact','notification-item--full-text');
+    const plain=normalizeNotification({id:'plain',type:'SIGNUP',message:'Your email is verified. Your account is now secured and ready.',isRead:false});
+    view.rerender(<NotificationItem {...props} notification={plain}/>);
+    expect(screen.getByTestId('notification-item')).not.toHaveClass('notification-item--full-text');
+    view.rerender(<NotificationItem {...props} fullPage={false} notification={pay}/>);
+    expect(screen.getByTestId('notification-item')).not.toHaveClass('notification-item--full-text');
+  });
+
   it('lets the read bag catalogue link own its activation instead of the parent bag row', () => {
     scope.role = 'User';
     scope.type = 'REGULAR';

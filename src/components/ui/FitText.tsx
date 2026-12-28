@@ -7,11 +7,18 @@ interface FitTextProps {
   className?: string;
   /** Use a fixed allocation in a flex identity row instead of observing intrinsic text width. */
   fillAvailable?: boolean;
+  /**
+   * Shown right after the text, inside the same allocation, so badges stay
+   * beside a short name instead of at the far end of a wide row. Its width is
+   * kept out of the space the text may use.
+   */
+  suffix?: React.ReactNode;
 }
 
-const FitText: React.FC<FitTextProps> = ({ text, maxPx, minPx = 8, className, fillAvailable = false }) => {
+const FitText: React.FC<FitTextProps> = ({ text, maxPx, minPx = 8, className, fillAvailable = false, suffix }) => {
   const boxRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
+  const suffixRef = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
     const box = boxRef.current;
@@ -30,7 +37,8 @@ const FitText: React.FC<FitTextProps> = ({ text, maxPx, minPx = 8, className, fi
         el.style.overflowWrap = '';
       }
       el.style.fontSize = `${maxPx}px`;
-      const available = Math.max(0, box.clientWidth - (fillAvailable ? 2 : 0));
+      const suffixWidth = suffixRef.current ? suffixRef.current.offsetWidth + 6 : 0;
+      const available = Math.max(0, box.clientWidth - (fillAvailable ? 2 : 0) - suffixWidth);
       if (!available) return;
       const intrinsicWidth = () => {
         if (!fillAvailable) return el.scrollWidth;
@@ -74,10 +82,15 @@ const FitText: React.FC<FitTextProps> = ({ text, maxPx, minPx = 8, className, fi
   }, [text, maxPx, minPx, fillAvailable]);
 
   return (
-    <span ref={boxRef} className={`block min-w-0 max-w-full overflow-hidden${fillAvailable ? " flex-1" : ""}`}>
-      <span ref={textRef} className={`inline-block whitespace-nowrap align-middle ${fillAvailable ? "max-w-full" : ""} ${className ?? ''}`}>
+    <span ref={boxRef} className={`${suffix ? 'flex items-end' : 'block'} min-w-0 max-w-full overflow-hidden${fillAvailable ? " flex-1" : ""}`}>
+      <span ref={textRef} className={`inline-block whitespace-nowrap align-middle ${fillAvailable ? "max-w-full" : ""} ${suffix ? 'min-w-0' : ''} ${className ?? ''}`}>
         {text}
       </span>
+      {suffix ? (
+        <span ref={suffixRef} className="ml-1.5 inline-flex flex-shrink-0 items-center gap-1 self-center">
+          {suffix}
+        </span>
+      ) : null}
     </span>
   );
 };

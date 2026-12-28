@@ -1219,7 +1219,9 @@ for(const [width,guest,visitor] of [[390,true,true],[1440,false,true],[760,false
       const details=main.locator('[aria-label="Collection details"]');
       await expect(details.getByRole('heading',{name:'Fixture Collection',exact:true})).toBeVisible({timeout:30000});
       await expect(listHeading).not.toBeVisible();
-      await expect(page).toHaveURL(url);
+      // The open collection lives in the address, so browser Back and a
+      // shared link both work; closing it returns to the exact list address.
+      await expect(page).toHaveURL(url+'&collectionId=collection-01');
       await expect(details.getByRole('button',{name:'Bag All'})).toBeVisible();
       await details.getByRole('button',{name:'Store',exact:true}).click();
       await expect(listHeading).toBeVisible();

@@ -26,6 +26,7 @@ async function installMocks(page:Page, signedIn=false, notificationItems: Record
     }
     if(path.endsWith('/collections/market')) {feedStarted=true;await runwayFeed.pending;return ok({items:[],hasNextPage:false,nextCursor:null});}
     if(path.endsWith('/feed/categories'))return ok({categories:[]});
+    if(path.endsWith('/products/categories'))return ok([]);
     if(path.endsWith('/market/page'))return ok({sections:[],epoch:'fixture'});
     if(path.endsWith('/market/catalog'))return ok({items:[],total:0,hasNextPage:false,nextCursor:null});
     if(path.endsWith('/market/facets'))return ok({categories:[],audiences:[],colors:[],sizes:[]});

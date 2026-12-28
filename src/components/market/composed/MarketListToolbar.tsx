@@ -87,7 +87,9 @@ export function MarketListToolbar({
             </button>
           ) : null}
           {!sheetAtAllWidths && sortOptions.length > 1 ? (
-            <div className="w-[13.5rem]">
+            // Below md the Sort & filter sheet already holds sort, so a
+            // second sort control beside it is hidden there.
+            <div className={`w-[13.5rem] ${onOpenFilters ? "max-md:hidden" : ""}`} data-toolbar-sort>
               <UniversalSelect
                 label="Sort by"
                 value={sortValue}

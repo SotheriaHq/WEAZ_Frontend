@@ -164,7 +164,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false, settingsO
   );
 
   const settingsPanelRef = React.useRef<HTMLDivElement>(null);
-  useFocusTrap({ active: settingsOverlay && isSidebarOpen, containerRef: settingsPanelRef, onEscape: () => dispatch(closeSidebar()), preventFocusScroll: true });
+  // The open menu is a modal drawer at every width it appears: keep focus
+  // inside it, close on Escape and return focus to the menu button.
+  useFocusTrap({ active: isSidebarOpen, containerRef: settingsPanelRef, onEscape: () => dispatch(closeSidebar()), preventFocusScroll: true });
 
   if (overlayOnly && !isSidebarOpen) {
     return null;
@@ -368,9 +370,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false, settingsO
       {/* OVERLAY SIDEBAR (Always rendered but translated when closed) */}
       <div
         ref={settingsPanelRef}
-        role={settingsOverlay ? "dialog" : undefined}
-        aria-modal={settingsOverlay && isSidebarOpen ? true : undefined}
-        aria-label={settingsOverlay ? "Main navigation" : undefined}
+        role="dialog"
+        aria-modal={isSidebarOpen ? true : undefined}
+        aria-hidden={isSidebarOpen ? undefined : true}
+        inert={isSidebarOpen ? undefined : true}
+        aria-label="Main navigation"
+        data-settings-overlay={settingsOverlay ? "" : undefined}
         className={`fixed left-0 top-0 h-full z-layer-sidebar shadow-xl w-[240px] wiez-chrome-surface rounded-r-lg flex flex-col overflow-hidden transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,0.61,0.36,1)] ${
           isSidebarOpen ? 'translate-x-0 opacity-100' : '-translate-x-full opacity-0 pointer-events-none'
         }`}
@@ -378,7 +383,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlayOnly = false, settingsO
         <div className="h-16 shrink-0 px-4 sm:px-5 flex items-center justify-start">
           <button
             onClick={() => dispatch(toggleSidebar())}
-            aria-label={settingsOverlay ? "Close sidebar" : "Toggle sidebar"}
+            aria-label="Close sidebar"
             className="inline-flex h-9 w-9 items-center justify-center mr-1 rounded-xl bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/15 transition-colors"
           >
             <AruIconGlyph def={menuIconDef} size={20} active={isSidebarOpen} />

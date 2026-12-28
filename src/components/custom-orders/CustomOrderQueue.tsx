@@ -1,5 +1,5 @@
 import { getFriendlyErrorMessage } from '@/utils/errorMessage';
-import { describeRefund } from '@/lib/refundPresentation';
+import { describeRefund, type RefundAudience } from '@/lib/refundPresentation';
 import { queueServerNow } from '@/features/orders/queueClock';
 import {
   canRetainQueue,
@@ -67,7 +67,15 @@ const ISSUE_REVIEW_STATUSES = new Set(['DISPUTED', 'DELIVERY_ISSUE_REPORTED']);
 export const isIssueReviewStatus = (status?: string | null) =>
   typeof status === 'string' && ISSUE_REVIEW_STATUSES.has(status.trim().toUpperCase());
 
-export function QueueFacts({ queue, orderStatus }: { queue?: QueuePresenter | null; orderStatus?: string | null }) {
+export function QueueFacts({
+  queue,
+  orderStatus,
+  audience = 'buyer',
+}: {
+  queue?: QueuePresenter | null;
+  orderStatus?: string | null;
+  audience?: RefundAudience;
+}) {
   const tickNow = useQueueTick(
     queue?.lane === 'PENDING' || queue?.lane === 'UP_NEXT',
     queue,
@@ -137,11 +145,11 @@ export function QueueFacts({ queue, orderStatus }: { queue?: QueuePresenter | nu
       ) : null}
       {queue.refundSummary ? (
         <p>
-          {describeRefund(queue.refundSummary.status)?.title ?? 'Refund status being verified'}
+          {describeRefund(queue.refundSummary.status, audience)?.title ?? 'Refund status being verified'}
           {queue.refundSummary.amount != null
-            ? ` | ${money(queue.refundSummary.amount, queue.refundSummary.currency)}`
+            ? ` · ${money(queue.refundSummary.amount, queue.refundSummary.currency)}`
             : ''}
-          . {describeRefund(queue.refundSummary.status)?.description ?? 'Refresh the order for the latest status.'}
+          . {describeRefund(queue.refundSummary.status, audience)?.description ?? 'Refresh the order for the latest status.'}
         </p>
       ) : null}
       {queue.refundSummary?.kind === 'PARTIAL' && !queue.canResubmit ? (
@@ -159,7 +167,7 @@ export function QueueFacts({ queue, orderStatus }: { queue?: QueuePresenter | nu
                 {refund.kind === 'PARTIAL'
                   ? 'Partial refund'
                   : 'Cancellation refund'}
-                : {money(refund.amount, refund.currency)} · {describeRefund(refund.status)?.title ?? 'Status being verified'}
+                : {money(refund.amount, refund.currency)} · {describeRefund(refund.status, audience)?.title ?? 'Status being verified'}
               </li>
             ))}
           </ul>
@@ -391,7 +399,7 @@ export function QueueOrderActions({
   }
   return (
     <div className="space-y-2" onClick={(event) => event.stopPropagation()}>
-      {updated ? <QueueFacts queue={updated} /> : null}
+      {updated ? <QueueFacts queue={updated} audience={audience} /> : null}
       <div className="flex flex-wrap gap-2">
         {audience === 'buyer' && canRetainNow ? (
           <button className="queue-button" onClick={() => void open('retain')}>
