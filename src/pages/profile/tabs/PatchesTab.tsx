@@ -1,3 +1,4 @@
+import { formatDay } from '@/lib/dayTime';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -13,7 +14,6 @@ import { queryClient } from '@/query/queryClient';
 import { useBrandPatchState } from '@/context/BrandPatchContext';
 import { publicBrandIdentity } from '@/utils/publicBrandIdentity';
 import { patchToastMessage } from '@/lib/patchPresentation';
-import { formatDisplayDate } from '@/utils/dateDisplay';
 
 type ViewMode = 'grid' | 'list' | 'compact';
 
@@ -211,7 +211,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           {brand.patchedAt && (
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="h-3 w-3 text-calm" />
-              <span>Patched {formatDisplayDate(brand.patchedAt)}</span>
+              <span>Patched {formatDay(brand.patchedAt)}</span>
             </span>
           )}
         </div>
@@ -276,7 +276,7 @@ export const PatchesTab: React.FC<PatchesTabProps> = ({ isOwner, profileVisibili
           {brand.patchedAt && (
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="h-3 w-3 text-calm" />
-              Patched {formatDisplayDate(brand.patchedAt)}
+              Patched {formatDay(brand.patchedAt)}
             </span>
           )}
         </div>

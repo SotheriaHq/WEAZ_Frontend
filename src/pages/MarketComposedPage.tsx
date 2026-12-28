@@ -185,7 +185,7 @@ function MarketComposedHome({
               <MarketNotice emoji="🧩">Some sections could not load just now.</MarketNotice>
             ) : null}
           </div>
-          {filtered || sort ? (
+          {!fullCatalog && (filtered || sort) ? (
             <a
               href="#market-all-pieces"
               data-market-results-link=""

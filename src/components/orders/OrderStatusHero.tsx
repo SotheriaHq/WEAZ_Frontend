@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import ImageWithFallback from '@/components/ImageWithFallback';
 
 export function OrderHeroGallery({ title, sources, emoji = '📦' }: {
@@ -65,17 +66,19 @@ export function OrderHeroFacts({ children }: { children: ReactNode }) {
   return <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">{children}</dl>;
 }
 
-export function OrderHeroFact({ label, value, helper, brand = false, highlighted = false }: {
+export function OrderHeroFact({ label, value, helper, brand = false, highlighted = false, to }: {
   label: string;
   value: string;
   helper?: string | null;
   brand?: boolean;
   highlighted?: boolean;
+  /** Where the value leads, such as the brand's page. */
+  to?: string | null;
 }) {
   return (
     <div className={`flex min-h-[54px] min-w-0 flex-wrap content-center items-center gap-x-1.5 gap-y-0.5 rounded-[26px] bg-gray-100 px-3 py-2 dark:bg-white/[0.14] ${highlighted ? 'shadow-[0_4px_12px_rgba(109,40,217,0.12)] dark:shadow-[0_4px_12px_rgba(109,40,217,0.23)]' : ''}`}>
       <dt className="text-[10px] font-semibold uppercase leading-snug tracking-wider text-gray-600 dark:text-gray-300">{label}</dt>
-      <dd className={`min-w-0 break-words text-xs leading-snug text-gray-900 dark:text-white ${brand ? 'font-extrabold' : 'font-semibold'}`}>{value}</dd>
+      <dd className={`min-w-0 break-words text-xs leading-snug text-gray-900 dark:text-white ${brand ? 'font-extrabold' : 'font-semibold'}`}>{to ? <Link to={to} className="underline-offset-4 hover:underline">{value}</Link> : value}</dd>
       {helper ? <dd className="w-full min-w-0 break-words text-[10px] leading-snug text-gray-600 dark:text-gray-300">{helper}</dd> : null}
     </div>
   );
