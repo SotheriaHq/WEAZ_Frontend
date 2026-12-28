@@ -12,7 +12,7 @@ const garment='Embroidered festival outerwear with layered sleeves';
 const collection='Ceremony collection with a deliberately long full name';
 const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
 
-type ReplacementFixture = { mode:'failure'|'success'|'lost', posts:string[], deletes:string[], otherWrites:string[], reads:number, media:Array<{id:string;fileUploadId:string;url:string;viewSlot:string;isPrimary:boolean}> };
+type ReplacementFixture = { mode:'failure'|'success'|'lost'|'append', posts:string[], deletes:string[], otherWrites:string[], reads:number, media:Array<{id:string;fileUploadId:string;url:string;viewSlot:string;isPrimary:boolean}> };
 const replacementProduct='11111111-1111-4111-8111-111111111181';
 const oldFront='11111111-1111-4111-8111-111111111182';
 const oldBack='11111111-1111-4111-8111-111111111183';
@@ -51,6 +51,12 @@ async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileF
       const body=req.postData()??'';
       replacement.posts.push(body);
       if(replacement.mode==='failure')return route.fulfill({status:503,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic upload unavailable'})});
+      if(replacement.mode==='append'){
+        if(!body.includes('name="replaceMediaId"') && /name="viewSlot"\r?\n\r?\nLEFT_SIDE/.test(body)){
+          replacement.media.push({id:newFront,fileUploadId:newFront,url:newUrl,viewSlot:'LEFT_SIDE',isPrimary:false});
+        }
+        return ok({id:newFront,url:newUrl,viewSlot:'LEFT_SIDE'});
+      }
       const old=replacement.media.find(m=>m.id===oldFront);
       if(old && /name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/.test(body)){
         replacement.media=replacement.media.map(m=>m.id===oldFront?{...m,id:newFront,fileUploadId:newFront,url:newUrl}:m);
@@ -290,18 +296,37 @@ async function openReplacementEditor(page:Page,fixture:ReplacementFixture){
   await expect(front).toContainText('Cover');
   return front;
 }
-async function dropReplacementImage(page:Page){
+async function dropReplacementImage(page:Page,slot='FRONT'){
   const transfer=await page.evaluateHandle(async()=>{
     const canvas=document.createElement('canvas');canvas.width=80;canvas.height=80;
     const ctx=canvas.getContext('2d')!;ctx.fillStyle='#63496d';ctx.fillRect(0,0,80,80);
     const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG fixture failed')),'image/png'));
     const data=new DataTransfer();data.items.add(new File([blob],'synthetic-replacement.png',{type:'image/png'}));return data;
   });
-  await page.locator('[data-slot="FRONT"]').dispatchEvent('drop',{dataTransfer:transfer});
+  await page.locator('[data-slot="'+slot+'"]').dispatchEvent('drop',{dataTransfer:transfer});
   await transfer.dispose();
 }
 test('occupied persisted product slot retains old image and cover when replacement upload fails',async({page})=>{
   const fixture=replacementFixture('failure');
+  const front=await openReplacementEditor(page,fixture);
+  await dropReplacementImage(page);
+  await expect.poll(()=>fixture.posts.length+fixture.deletes.length,{timeout:30000}).toBeGreaterThan(0);
+  expect(fixture.deletes).toEqual([]);
+  await expect.poll(()=>fixture.posts.length,{timeout:30000}).toBe(1);
+  await expect(page.getByText('Preparing and uploading images…')).toHaveCount(0,{timeout:30000});
+  expect(fixture.otherWrites).toEqual([]);
+  expect(fixture.posts[0]).toMatch(/name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/);
+  expect(fixture.media.map(m=>m.id)).toEqual([oldFront,oldBack]);
+  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible();
+  await expect(front).toContainText('Cover');
+  await expect(page.locator('p[role="alert"]').filter({hasText:'The original image is still saved'})).toBeVisible();
+  await page.reload();
+  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible({timeout:30000});
+  await expect(front).toContainText('Cover');
+});
+
+test('occupied persisted product slot swaps once through CAS and preserves order and cover',async({page})=>{
+  const fixture=replacementFixture('success');
   const front=await openReplacementEditor(page,fixture);
   await dropReplacementImage(page);
   await expect.poll(()=>fixture.posts.length,{timeout:30000}).toBe(1);
@@ -309,10 +334,45 @@ test('occupied persisted product slot retains old image and cover when replaceme
   expect(fixture.deletes).toEqual([]);
   expect(fixture.otherWrites).toEqual([]);
   expect(fixture.posts[0]).toMatch(/name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/);
-  expect(fixture.media.map(m=>m.id)).toEqual([oldFront,oldBack]);
-  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible();
+  expect(fixture.posts[0]).toMatch(/name="viewSlot"\r?\n\r?\nFRONT/);
+  expect(fixture.posts[0]).toMatch(/name="isPrimary"\r?\n\r?\ntrue/);
+  expect(fixture.media.map(m=>[m.id,m.isPrimary])).toEqual([[newFront,true],[oldBack,false]]);
+  await expect(front.getByRole('img',{name:'Front media'})).toHaveAttribute('src',newUrl);
   await expect(front).toContainText('Cover');
   await page.reload();
-  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible({timeout:30000});
+  await expect(front.getByRole('img',{name:'Front media'})).toHaveAttribute('src',newUrl,{timeout:30000});
+  await expect(front).toContainText('Cover');
+});
+test('lost persisted replacement response refetches and blocks repeated writes until reopen',async({page})=>{
+  const fixture=replacementFixture('lost');
+  const front=await openReplacementEditor(page,fixture);
+  const reads=fixture.reads;
+  await dropReplacementImage(page);
+  await expect(page.locator('p[role="alert"]').filter({hasText:'The replacement could not be confirmed'})).toBeVisible({timeout:30000});
+  expect(fixture.reads).toBeGreaterThan(reads);
+  expect(fixture.posts).toHaveLength(1);
+  expect(fixture.media.map(m=>[m.id,m.isPrimary])).toEqual([[newFront,true],[oldBack,false]]);
+  await dropReplacementImage(page);
+  await expect(page.getByText('Preparing and uploading images…')).toHaveCount(0);
+  expect(fixture.posts).toHaveLength(1);
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+  await page.reload();
+  await expect(front.getByRole('img',{name:'Front media'})).toHaveAttribute('src',newUrl,{timeout:30000});
+  await expect(front).toContainText('Cover');
+});
+
+test('ordinary empty product slot upload omits replacement ID and retains existing cover',async({page})=>{
+  const fixture=replacementFixture('append');
+  const front=await openReplacementEditor(page,fixture);
+  await dropReplacementImage(page,'LEFT_SIDE');
+  await expect.poll(()=>fixture.posts.length,{timeout:30000}).toBe(1);
+  await expect(page.getByText('Preparing and uploading images…')).toHaveCount(0,{timeout:30000});
+  expect(fixture.posts[0]).not.toContain('name="replaceMediaId"');
+  expect(fixture.posts[0]).toMatch(/name="viewSlot"\r?\n\r?\nLEFT_SIDE/);
+  expect(fixture.media.map(m=>[m.id,m.isPrimary])).toEqual([[oldFront,true],[oldBack,false],[newFront,false]]);
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+  await expect(page.locator('[data-slot="LEFT_SIDE"]').getByRole('img',{name:'Left Side media'})).toBeVisible();
   await expect(front).toContainText('Cover');
 });
