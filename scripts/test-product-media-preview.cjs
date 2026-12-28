@@ -17,7 +17,7 @@ function harness({ edit = false, occupied = [], persisted = false, replacementMo
   const prepared = new File(['valid'], 'processed.jpg', { type: 'image/jpeg' });
   const revoked = [];
   const uploaded = [];
-  const state = { visual: [], queued: [], busy: false, prepareCalls: 0, reads: 0, recovery: '' };
+  const state = { visual: [], queued: [], busy: false, prepareCalls: 0, reads: 0, recovery: '', deletes: 0 };
   const controls = { current: null };
   const recovery = { current: false };
   const mediaRevision = { current: 0 };
@@ -70,6 +70,7 @@ function harness({ edit = false, occupied = [], persisted = false, replacementMo
     isEditMode: edit,
     productId: edit ? 'demo' : undefined,
     productApi: {
+      deleteProductMedia: async () => { state.deletes += 1; throw new Error('unexpected persisted deletion'); },
       getProduct: async () => {
         state.reads += 1;
         return { media: serverMedia.map(item => ({ ...item })) };
@@ -111,16 +112,16 @@ test('renders a local photo before the promise settles without staging raw bytes
 
 test('invalid local preview replacement or second pick preserves existing image without upload or removal', async () => {
   const h = harness({ edit: true, occupied: ['FRONT','LEFT','RIGHT','BACK'] });
-  let deletes = 0;
-  const replace = async () => { deletes += 1; return true; };
+  let localRemovals = 0;
+  const replace = async () => { localRemovals += 1; return true; };
   const action = h.run([h.original], 'RIGHT', replace);
   assert.equal(h.state.visual[0].viewSlot, 'RIGHT');
   await h.run([h.original], 'LEFT', replace);
   assert.equal(h.state.prepareCalls, 1);
-  assert.equal(deletes, 0);
+  assert.equal(localRemovals, 0);
   h.done([]);
   await action;
-  assert.equal(deletes, 0);
+  assert.equal(localRemovals, 0);
   assert.equal(h.uploaded.length, 0);
   assert.equal(h.state.visual.length, 0);
   assert.deepEqual(h.revoked, ['blob:raw']);
@@ -128,11 +129,11 @@ test('invalid local preview replacement or second pick preserves existing image 
 
 test('valid local preview replacement at capacity persists normalized bytes to the selected role', async () => {
   const h = harness({ edit: true, occupied: ['FRONT','LEFT','RIGHT','BACK'] });
-  let deletes = 0;
-  const action = h.run([h.original], 'RIGHT', async () => { deletes += 1; return true; });
+  let localRemovals = 0;
+  const action = h.run([h.original], 'RIGHT', async () => { localRemovals += 1; return true; });
   h.done([h.prepared]);
   await action;
-  assert.equal(deletes, 1);
+  assert.equal(localRemovals, 1);
   assert.deepEqual(h.uploaded, [{ id: 'demo', file: h.prepared, primary: false, slot: 'RIGHT' }]);
   assert.equal(h.state.media[0].viewSlot, 'RIGHT');
   assert.equal(h.state.media[0].id, 'persisted');
@@ -189,6 +190,7 @@ test('persisted replacement uses exactly one atomic upload with the old file ID,
   assert.equal(h.state.reads, 2);
   assert.deepEqual(h.state.queued, []);
   assert.equal(h.recovery.current, false);
+  assert.equal(h.state.deletes, 0);
 });
 
 test('failed persisted replacement retains original media and locks a subsequent attempt after authoritative refetch', async () => {
@@ -204,6 +206,7 @@ test('failed persisted replacement retains original media and locks a subsequent
   await h.run([h.original], 'FRONT', undefined, h.mediaUrls[0]);
   assert.equal(h.uploaded.length, 1);
   assert.deepEqual(h.state.queued, []);
+  assert.equal(h.state.deletes, 0);
 });
 
 for (const replacementMode of ['lost', 'concurrent']) test(`persisted replacement ${replacementMode} result fails closed without a second upload`, async () => {
@@ -219,4 +222,5 @@ for (const replacementMode of ['lost', 'concurrent']) test(`persisted replacemen
   await h.run([h.original], 'FRONT', undefined, h.mediaUrls[0]);
   assert.equal(h.uploaded.length, 1);
   assert.deepEqual(h.state.queued, []);
+  assert.equal(h.state.deletes, 0);
 });
