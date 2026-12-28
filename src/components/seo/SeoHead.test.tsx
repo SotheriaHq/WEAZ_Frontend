@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SeoApi, type SeoPageMeta } from '@/api/SeoApi';
+import { useMarkPageNotFound } from './notFoundPage';
 import SeoHead from './SeoHead';
 
 vi.mock('@/api/SeoApi', () => ({ SeoApi: { resolvePageMeta: vi.fn() } }));
@@ -99,6 +100,19 @@ describe('SeoHead', () => {
     expect(canonical()).toBe(`https://custom.example${canonicalPath}`);
     expect(robots()).toBe('noindex,nofollow');
     expect(SeoApi.resolvePageMeta).not.toHaveBeenCalled();
+  });
+
+  it('names one order without its number', () => {
+    render(<MemoryRouter initialEntries={['/orders/ord-secret']}><SeoHead /></MemoryRouter>);
+    expect(document.title).toBe('Order | ARU');
+    expect(SeoApi.resolvePageMeta).not.toHaveBeenCalled();
+  });
+
+  it('says that the page was not found while that page shows', async () => {
+    const Missing = () => { useMarkPageNotFound(); return null; };
+    render(<MemoryRouter initialEntries={['/no-such-page']}><SeoHead /><Missing /></MemoryRouter>);
+    await waitFor(() => expect(document.title).toBe('Page not found | ARU'));
+    expect(robots()).toBe('noindex,nofollow');
   });
 
   it('does not apply the private own-profile label to an actual public profile', async () => {

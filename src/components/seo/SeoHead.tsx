@@ -12,6 +12,7 @@ import {
 import { trackPageView } from '@/observability/analytics';
 import { isSeoNoindexClientPath } from '@/utils/seoPaths';
 import { getAppBaseUrl } from '@/utils/publicUrlBuilder';
+import { usePageNotFound } from './notFoundPage';
 
 const DEFAULT_TITLE = PRODUCT_NAME;
 const DEFAULT_DESCRIPTION = PRODUCT_CATEGORY;
@@ -135,6 +136,8 @@ const privatePageTitle = (pathname: string, search: string): string | undefined 
   const tab = new URLSearchParams(search).get('tab');
   if (pathname === '/profile' && tab === 'orders') return `Orders | ${PRODUCT_NAME}`;
   if (pathname === '/settings' && tab === 'account-security') return `Account Security | ${PRODUCT_NAME}`;
+  // One order's page has a fixed name, never the order's own number.
+  if (/^\/orders\/[^/]+\/?$/.test(pathname)) return `Order | ${PRODUCT_NAME}`;
   return PRIVATE_PAGE_TITLES[pathname] ?? adminPageTitle(pathname);
 };
 
@@ -195,12 +198,15 @@ const SeoHead: React.FC = () => {
   const collectionPath = /^\/collections\/[^/]+\/?$/.test(location.pathname) && !isSeoNoindexClientPath(location.pathname);
   const collectionReady = !collectionPath || (!loading && !restoring && !sessionUnconfirmed);
   const collectionScope = collectionPath ? scope : null;
+  const pageNotFound = usePageNotFound();
 
   useEffect(() => {
     const path = `${location.pathname}${location.search}`;
     let active = true;
 
-    const privateTitle = privatePageTitle(location.pathname, location.search);
+    const privateTitle = pageNotFound
+      ? `Page not found | ${PRODUCT_NAME}`
+      : privatePageTitle(location.pathname, location.search);
     if (privateTitle || isSeoNoindexClientPath(location.pathname)) {
       applyFallbackMeta(location.pathname, 'noindex,nofollow', privateTitle);
       trackPageView(path);
@@ -246,7 +252,7 @@ const SeoHead: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [location.pathname, location.search, collectionPath, collectionReady, collectionScope]);
+  }, [location.pathname, location.search, collectionPath, collectionReady, collectionScope, pageNotFound]);
 
   return null;
 };
