@@ -82,7 +82,7 @@ test('confirmed cancellation survives a failed background refresh', async ({ pag
   await page.getByRole('textbox').fill('No longer required');
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
-  await expect(page.getByRole('button', { name: 'Resubmit with current quote' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Order it again' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { fixtureCalls: Array<{action: string}> }).fixtureCalls.filter(call => call.action === 'cancel').length)).toBe(1);
 });
 

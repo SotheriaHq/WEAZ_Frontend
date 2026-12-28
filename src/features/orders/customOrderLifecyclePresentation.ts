@@ -1,7 +1,11 @@
 import type { CustomOrderStatus } from '@/api/CustomOrderApi';
 import { DISPUTE_DEADLINE_NOTE } from '@/lib/customOrderDisputeNote';
 
-export const buyerLifecyclePresentation = (status?: CustomOrderStatus | null) => {
+/** `refundBoxShown`: the queue box at the top of the page already says where the refund stands. */
+export const buyerLifecyclePresentation = (status?: CustomOrderStatus | null, refundBoxShown = false) => {
+  if (status === 'REFUND_IN_PROGRESS' && refundBoxShown) {
+    return { label: 'Cancelled', headline: 'This custom order was cancelled', description: 'Where your refund stands is at the top of this page.' };
+  }
   switch (status) {
     case 'READY_FOR_DISPATCH':
       return { label: 'Ready for dispatch', headline: 'Your custom order is ready for dispatch', description: 'The brand has finished production and is preparing the delivery handoff.' };

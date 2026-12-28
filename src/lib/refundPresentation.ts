@@ -51,7 +51,7 @@ function describeBuyerRefund(status: unknown): { title: string; description: str
     case 'FAILED':
       return { title: 'Refund retry pending', description: 'Your refund has not completed. ARU has recorded the unsuccessful attempt for retry.' };
     case 'NEEDS_ATTENTION':
-      return { title: 'Refund needs ARU attention', description: 'Your refund request remains recorded. Contact ARU through your order conversation for help verifying the payment provider’s result.' };
+      return { title: 'ARU is checking this refund', description: 'Your refund request remains recorded. ARU is confirming the result with the payment provider. For help, write to support@weaz.me with your order number.' };
     case 'SETTLED':
       return { title: 'Refund processed by the payment provider', description: 'The provider confirmed processing. Your bank or original payment method may take additional time to show the credit.' };
     default:

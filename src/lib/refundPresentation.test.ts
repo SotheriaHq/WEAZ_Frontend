@@ -19,7 +19,7 @@ describe('refund presentation', () => {
     expect(describeRefund('FUTURE_STATUS')?.title).toBe('Refund status being verified');
   });
   it('keeps the buyer wording by default', () => {
-    expect(describeRefund('NEEDS_ATTENTION')?.description).toContain('Contact ARU through your order conversation');
+    expect(describeRefund('NEEDS_ATTENTION')?.description).toContain('write to support@weaz.me');
   });
   it.each(['REQUESTED', 'SUBMITTING', 'PROCESSING', 'FAILED', 'NEEDS_ATTENTION', 'SETTLED'])(
     'gives %s staff wording with no buyer phrasing for admin and brand', status => {

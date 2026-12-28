@@ -342,6 +342,7 @@ export interface Order {
     currency?: string;
     contactEmail?: string | null;
     owner?: {
+      id?: string | null;
       phoneNumber?: string | null;
       address?: string | null;
     } | null;

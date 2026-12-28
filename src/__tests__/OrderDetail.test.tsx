@@ -326,7 +326,7 @@ describe('OrderDetail', () => {
   it.each([
     ['PROCESSING', 'Refund processing', 'Bank credit is not yet confirmed'],
     ['SETTLED', 'Refund processed by the payment provider', 'additional time'],
-    ['NEEDS_ATTENTION', 'Refund needs ARU attention', 'request remains recorded'],
+    ['NEEDS_ATTENTION', 'ARU is checking this refund', 'request remains recorded'],
   ])('shows %s from the current refund record', async (status, title, message) => {
     getMyOrder.mockResolvedValue({ id: 'order-1', status: 'CANCELLED', paymentStatus: 'PAID', totalAmount: 15000, currency: 'NGN', items: [], orderItems: [], createdAt: '2026-10-28T10:00:00Z', financeBreakdown: { refund: { status } } });
     showOrder();
@@ -583,6 +583,17 @@ describe('buyer custom order detail', () => {
       expect(screen.queryByRole('button', { name: 'Report the delay to ARU' })).not.toBeInTheDocument();
       if (lane) expect(screen.getByText(/Cancellation deadline:/)).toBeVisible();
     }
+  });
+
+  it('links the brand, opens the order chat and says what the total holds (D2-196, D2-197)', async () => {
+    getMyOrder.mockResolvedValue({ id: 'c49a3319-fixture', status: 'PENDING', paymentStatus: 'PAID', totalAmount: 97500, shippingCost: 2500, currency: 'NGN',
+      createdAt: '2026-12-28T02:26:20Z', items: [{ productId: 'p', name: 'Fixture midi', quantity: 1, price: 95000 }], orderItems: [],
+      brand: { id: 'brand-1', name: 'Fixture brand', logo: null, owner: { id: 'owner-1' } } });
+    showOrder();
+    expect(await screen.findByRole('link', { name: 'Fixture brand' })).toHaveAttribute('href', '/profile/owner-1?tab=Store');
+    expect(screen.getByRole('button', { name: /conversation with Fixture brand|Open conversation/ })).toBeInTheDocument();
+    expect(screen.getByText(/Includes .*2,500.* delivery/)).toBeInTheDocument();
+    expect(screen.queryByText('#c49a3319')).not.toBeInTheDocument();
   });
 
   it('keeps a disputed promise on record without presenting its stale countdown as active production', async () => {

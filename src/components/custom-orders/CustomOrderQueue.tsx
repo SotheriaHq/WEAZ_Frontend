@@ -442,10 +442,15 @@ export function QueueOrderActions({
             className="queue-button"
             onClick={() => void open('resubmit')}
           >
-            Resubmit with current quote
+            Order it again
           </button>
         ) : null}
       </div>
+      {audience === 'buyer' && queue.canResubmit ? (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Places a new order for the same piece at today’s price, with a new payment. Your refund carries on by itself.
+        </p>
+      ) : null}
       {audience === 'buyer' && waiting && !canRetainNow ? (
         <p className="text-xs text-slate-500 dark:text-slate-400">
           One retain is available from 48 hours through exactly 12 hours before

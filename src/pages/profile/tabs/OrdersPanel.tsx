@@ -7,6 +7,7 @@ import { hasOrderReceipt, OrderDetailRows, OrderReceiptView } from '@/components
 import { CustomOrderPaymentHistory } from '@/components/custom-orders/CustomOrderPaymentHistory';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isConfirmedStandardDelivery, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { QueueFacts, QueueOrderActions } from '@/components/custom-orders/CustomOrderQueue';
+import { customOrderActivity } from '@/features/orders/customOrderActivity';
 import { buyerInactiveProductionPresentation, buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyclePresentation';
 import { withProfileOrder } from '@/features/orders/profileOrderLink';
 import { formatMoney } from '@/utils/moneyFormatting';
@@ -52,7 +53,6 @@ import {
   formatCustomOrderCode,
   formatMeasurementLabel,
   formatMeasurementSnapshotValue,
-  humanizeCustomOrderToken,
 } from '@/components/custom-orders/customOrderFormatting';
 import { messagingApi, type ThreadSummaryResponse } from '@/api/MessagingApi';
 import { fetchCustomBagCount, openCartDrawer } from '@/features/cartSlice';
@@ -622,7 +622,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
     ((!queue?.lane || queue.lane === 'NONE') && (order?.status ?? previewOrder?.status) === 'QUEUED');
   const waitingStatusLabel = queue?.lane === 'UP_NEXT' ? 'Up Next' : queue?.lane === 'PENDING' ? 'Pending' : 'Queued';
   const resolvedOrderStatus = order?.status ?? previewOrder?.status;
-  const lifecycle = buyerLifecyclePresentation(resolvedOrderStatus);
+  const lifecycle = buyerLifecyclePresentation(resolvedOrderStatus, queue?.lane === 'TERMINAL' && queue.canResubmit === true);
   const inactiveProduction = buyerInactiveProductionPresentation(resolvedOrderStatus, Boolean(queue?.canResubmit));
   const inactiveProductionLabel = inactiveProduction?.label;
   const deliveryTrack = useMemo((): {
@@ -985,29 +985,10 @@ export const BuyerCustomOrderDetailView: React.FC<{
     BUYER_STAGE_FLOW.findIndex((step) => step.value === effectiveStage),
     0,
   );
-  const activityEntries = useMemo(() => {
-    if (!order) return [];
-
-    const progressRows = order.progressEvents.map((event) => ({
-      id: `progress-${event.id}`,
-      label: humanizeCustomOrderToken(event.stage),
-      detail: event.note || 'Progress stage updated',
-      occurredAt: event.changedAt,
-      kind: 'PROGRESS' as const,
-    }));
-
-    const timelineRows = order.timelineEvents.slice(0, 10).map((event) => ({
-      id: `timeline-${event.id}`,
-      label: humanizeCustomOrderToken(event.eventType),
-      detail: '',
-      occurredAt: event.createdAt,
-      kind: 'TIMELINE' as const,
-    }));
-
-    return [...progressRows, ...timelineRows].sort(
-      (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
-    );
-  }, [order]);
+  const activityEntries = useMemo(
+    () => (order ? customOrderActivity(order.progressEvents, order.timelineEvents) : []),
+    [order],
+  );
   const mediaUrl = order?.source.primaryMediaUrl ?? previewOrder?.sourcePrimaryMediaUrl ?? null;
   const sourceMediaUrls = (order?.source.mediaUrls && order.source.mediaUrls.length > 0)
     ? order.source.mediaUrls
@@ -1036,7 +1017,7 @@ export const BuyerCustomOrderDetailView: React.FC<{
       : 'Awaiting payment';
   const statusLabel = lifecycle?.label ?? (queue?.canResubmit ? 'Cancelled' : waitingForActive ? waitingStatusLabel : paymentPending ? paymentStatusLabel : null);
   const headline = lifecycle?.headline ?? (queue?.canResubmit ? 'Order cancelled' : waitingForActive ? (queue?.lane === 'UP_NEXT' ? 'Up Next for production' : 'Waiting in the brand queue') : paymentPending ? paymentStatusLabel : getBuyerCustomHeadline(effectiveStage));
-  const description = lifecycle?.description ?? (queue?.canResubmit ? 'This order was cancelled. Follow its refund status below; resubmitting requires a separate payment and current quote.' : waitingForActive ? 'Payment is captured and held. Production begins when an Active slot becomes available. The cancellation deadline continues while this order waits.' : paymentPending
+  const description = lifecycle?.description ?? (queue?.canResubmit ? 'Where your refund stands is at the top of this page.' : waitingForActive ? 'Payment is captured and held. Production begins when an Active slot becomes available. The cancellation deadline continues while this order waits.' : paymentPending
     ? paymentStatusValue === 'FAILED'
       ? 'Your payment did not complete. Please retry to place this custom order.'
       : 'Complete payment to place this custom order and notify the brand.'

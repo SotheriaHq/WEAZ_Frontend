@@ -14,6 +14,8 @@ import ReviewComposerModal from '@/components/reviews/ReviewComposerModal';
 import { useReviewRuntimeFlags } from '@/hooks/useReviewRuntimeFlags';
 import useCachedResource from '@/hooks/useCachedResource';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import { OrderConversationButton } from '@/components/messaging/OrderConversationButton';
+import { buildBrandProfilePath } from '@/utils/brandProfileRoute';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
 import { queryClient } from '@/query/queryClient';
 import { describeRefund } from '@/lib/refundPresentation';
@@ -216,7 +218,8 @@ const OrderDetail: React.FC = () => {
           Orders
         </button>
         <span>/</span>
-        <span className="font-medium text-gray-900 dark:text-white">#{order.id.slice(0, 8)}</span>
+        <span className="font-medium text-gray-900 dark:text-white">#{order.id.slice(0, 8).toUpperCase()}</span>
+        <OrderConversationButton order={{ orderId: order.id }} brandName={order.brand?.name} size="sm" className="ml-auto" />
       </div>
 
       {(() => {
@@ -246,16 +249,21 @@ const OrderDetail: React.FC = () => {
                 </p>
               </div>
 
-              <div className="text-right">
+              <div className="ml-auto text-right">
                 <p className="text-sm text-gray-500">Total</p>
                 <p className="money text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
                   {formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}
                 </p>
+                {Number(order.shippingCost) > 0 ? (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Includes {formatCurrency(Number(order.shippingCost), order.currency || 'NGN')} delivery
+                  </p>
+                ) : null}
               </div>
             </div>
 
             <OrderHeroFacts>
-              <OrderHeroFact label="Brand" value={order.brand?.name || 'Brand'} brand />
+              <OrderHeroFact label="Brand" value={order.brand?.name || 'Brand'} brand to={buildBrandProfilePath({ ownerUserId: order.brand?.owner?.id, tab: 'Store' })} />
               <OrderHeroFact label="Order ID" value={`#${order.id.slice(0, 8).toUpperCase()}`} highlighted />
               <OrderHeroFact label="Placed" value={formatDateTime(order.createdAt) || 'Recorded'} />
               <OrderHeroFact label="Latest update" value={formatDateTime(order.updatedAt) || 'Recent'} />
