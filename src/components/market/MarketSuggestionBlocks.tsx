@@ -26,6 +26,7 @@ type MarketSuggestionBlocksProps = {
   sectionKey?: string | null;
   limit?: number;
   className?: string;
+  onBeforeNavigate?: () => void;
 };
 
 const contextSurface: Record<MarketSuggestionContext, MarketSignalSurface> = {
@@ -180,6 +181,7 @@ const MarketSuggestionBlocks: React.FC<MarketSuggestionBlocksProps> = ({
   sectionKey,
   limit = 8,
   className = '',
+  onBeforeNavigate,
 }) => {
   const navigate = useNavigate();
   const { anonymousSessionId, flushMarketSignals, trackMarketSignal } =
@@ -352,9 +354,10 @@ const MarketSuggestionBlocks: React.FC<MarketSuggestionBlocksProps> = ({
         position,
       });
       void flushMarketSignals();
+      onBeforeNavigate?.();
       navigate(resolveSuggestionRoute(item));
     },
-    [context, flushMarketSignals, navigate, trackMarketSignal],
+    [context, flushMarketSignals, navigate, onBeforeNavigate, trackMarketSignal],
   );
 
   const handleHide = React.useCallback(
