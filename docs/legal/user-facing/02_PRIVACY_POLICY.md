@@ -134,7 +134,7 @@ To complete verification, a ARU agent checks the Brand's workspace in person or,
 * **Tokenized References**: Our payment gateways provide ARU with cryptographic authorization tokens, card brands (e.g., Visa, Mastercard), expiration years, and masked last-4 digits to display saved cards in your checkout drawer.
 
 ### 6.2. Escrow Settlement Ledger Architecture
-* Payments collected upon checkout are deposited into a segregated settlement ledger (`CustomOrderFinanceSyncService`).
+* Payments collected upon checkout are deposited into a segregated settlement ledger.
 * The system logs transaction timestamps, gross amounts, platform commissions, net payouts, currency exchange snapshots, and escrow holding milestones.
 * Funds are disbursed to the Brand’s verified bank account only upon carrier delivery confirmation and the expiration of the 72-hour buyer inspection window.
 
