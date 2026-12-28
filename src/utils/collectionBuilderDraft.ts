@@ -11,6 +11,25 @@ export function canRestoreCollectionDraft(
     && routeSessionId === activeSessionId;
 }
 
+/**
+ * A local editor snapshot may only win over the server copy while it is
+ * newer than the server's last write. Once a save or publish lands, the
+ * server row is authoritative; an older snapshot (for example one written by
+ * a late re-render after Go live) must not blank the saved style details.
+ */
+export function isCollectionSnapshotStale(
+  snapshotUpdatedAt: unknown,
+  serverUpdatedAt: unknown,
+): boolean {
+  const server = typeof serverUpdatedAt === 'string' || typeof serverUpdatedAt === 'number'
+    ? new Date(serverUpdatedAt).getTime()
+    : NaN;
+  if (!Number.isFinite(server)) return false;
+  const local = typeof snapshotUpdatedAt === 'number' ? snapshotUpdatedAt : NaN;
+  if (!Number.isFinite(local)) return true;
+  return local < server;
+}
+
 export function appendCollectionProductIds(current: string[], incoming: string[], cap: number): string[] {
   const next = Array.from(new Set([...current, ...incoming])).slice(0, cap);
   return next.length === current.length && next.every((id, index) => id === current[index]) ? current : next;
