@@ -1,4 +1,4 @@
-import { requestPublicPasswordReset, requestPublicEmailChange, requestPublicAdminPasswordReset } from './publicPasswordReset';
+import { requestPublicPasswordReset, requestPublicPasswordResetCheck, requestPublicEmailChange, requestPublicAdminPasswordReset } from './publicPasswordReset';
 import { apiClient, getStoredAccessToken, acceptPasswordSessionRotation } from './httpClient';
 import type { ApiSuccessPayload } from '@/types/auth';
 import { unwrapApiResponse } from '@/types/auth';
@@ -149,6 +149,16 @@ export class AuthApi {
     payload: PasswordResetConfirmPayload,
   ): Promise<MessageResponse> {
     return unwrapMessageResponse(await requestPublicPasswordReset('confirm', payload));
+  }
+
+  /** True only when the server says that the link is no use. No answer is not a "no". */
+  static async isPasswordResetLinkEnded(token: string): Promise<boolean> {
+    try {
+      const answer = await requestPublicPasswordResetCheck(token) as { data?: { usable?: unknown } };
+      return answer.data?.usable === false;
+    } catch {
+      return false;
+    }
   }
 
   static async changePassword(payload: PasswordChangePayload): Promise<MessageResponse> {
