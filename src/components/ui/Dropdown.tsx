@@ -281,6 +281,8 @@ interface DropdownItemProps extends React.ButtonHTMLAttributes<HTMLButtonElement
   meta?: React.ReactNode;
   selected?: boolean;
   tone?: 'default' | 'danger' | 'success' | 'warning';
+  /** Close the menu once this item is chosen, as a single-choice menu should. */
+  closeOnSelect?: boolean;
 }
 
 const toneClasses: Record<NonNullable<DropdownItemProps['tone']>, string> = {
@@ -299,8 +301,12 @@ export const DropdownItem: React.FC<DropdownItemProps> = ({
   tone = 'default',
   className,
   children,
+  closeOnSelect = false,
+  onClick,
   ...props
-}) => (
+}) => {
+  const ctx = React.useContext(DropdownContext);
+  return (
   <button
     className={clsx(
       DROPDOWN_ITEM_BASE_CLASS,
@@ -312,6 +318,13 @@ export const DropdownItem: React.FC<DropdownItemProps> = ({
     type="button"
     role="menuitem"
     {...props}
+    onClick={(event) => {
+      onClick?.(event);
+      if (closeOnSelect && !event.defaultPrevented) {
+        ctx?.setOpen(false);
+        ctx?.triggerRef.current?.focus();
+      }
+    }}
   >
     {leftIcon ? <span className="mt-0.5 shrink-0" aria-hidden="true">{leftIcon}</span> : null}
     <span className="min-w-0 flex-1">
@@ -322,7 +335,8 @@ export const DropdownItem: React.FC<DropdownItemProps> = ({
     {rightIcon ? <span className="mt-0.5 shrink-0" aria-hidden="true">{rightIcon}</span> : null}
     {selected && !rightIcon ? <span className="mt-0.5 shrink-0 text-[12px] font-semibold" aria-hidden="true">✓</span> : null}
   </button>
-);
+  );
+};
 
 interface DropdownHeaderProps {
   title: React.ReactNode;

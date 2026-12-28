@@ -7,7 +7,6 @@ const MarketplacePlaceholder: React.FC = () => (
     description="A revolutionary shopping experience is coming! Browse and purchase exclusive fashion pieces from top designers and brands worldwide."
     emoji="🛍️"
     variant="marketplace"
-    eta="Q1 2025"
     features={[
       'Shop Exclusive Drops',
       'Secure Checkout',

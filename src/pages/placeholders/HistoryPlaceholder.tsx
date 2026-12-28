@@ -7,7 +7,6 @@ const HistoryPlaceholder: React.FC = () => (
     description="Keep track of everything you've viewed. Easily revisit collections, designs, and brand pages you've explored."
     emoji="🕒"
     variant="default"
-    eta="Q1 2025"
     features={[
       'View History Timeline',
       'Quick Re-discovery',

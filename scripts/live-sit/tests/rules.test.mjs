@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { FORBIDDEN_WRITES, assertSitUrl, createPermits, decide } from '../guard.mjs';
+import { NAME_PREFIX, UnknownOutcomeError, createLedger, outcomeOf } from '../ledger.mjs';
+import { redact } from '../redact.mjs';
+import { STAFF_ID_KEYS, contactFields, filledKeys, isDispatched, locationMismatch, nairaCodes, pathsWithEmail, robotsConflict, rowsOf } from '../checks.mjs';
+import { FLOWS, lineResults, selectFlows } from '../run.mjs';
+
+const API = 'https://api.weaz.me';
+const act = (method, url, permits, resourceType) => decide({ method, url, resourceType }, permits).action;
+
+test('only the SIT site and its API are reachable', () => {
+  for (const url of ['https://weaz.me/market', `${API}/ready`]) assert.equal(act('GET', url), 'allow');
+  for (const url of ['https://weaz.me.evil.test/', 'https://evil-weaz.me/', 'http://weaz.me/', 'https://weaz.me:8443/', 'https://user:pw@weaz.me/', 'https://aru.example/', 'https://checkout.paystack.com/x', 'http://localhost:3040/']) {
+    assert.equal(act('GET', url), 'block', url);
+    assert.throws(() => assertSitUrl(url), url);
+  }
+});
+
+test('other hosts may only supply pictures and fonts', () => {
+  assert.equal(act('GET', 'https://media.example/a.webp', null, 'image'), 'allow');
+  for (const type of ['script', 'xhr', 'fetch', 'document', 'stylesheet']) assert.equal(act('GET', 'https://media.example/a', null, type), 'block');
+  assert.equal(act('POST', 'https://media.example/a.webp', null, 'image'), 'block');
+});
+
+test('money, settings, roles and orders can never be written, even with a permit', () => {
+  const paths = ['/payment/verify', '/brands/b/payouts/request', '/admin/finance/escrow-holds/1/release', '/admin/custom-orders/1/refund', '/admin/users/1/role', '/admin/users/1/permissions',
+    '/store/policies', '/store/close', '/store/cart', '/orders/1/confirm-delivery', '/custom-orders/1/disputes/2/proposal/respond', '/brands/b/custom-orders/1/status', '/brands/b/subscription/checkout',
+    '/auth/logout', '/auth/change-password', '/users/me/profile', '/products/1/permanent', '/products/1/submit', '/products/bulk/delete', '/bag/collections/1/bag-all', '/legal/accept', '/uploads/profile-image'];
+  for (const path of paths) {
+    assert.equal(act('POST', API + path, { take: () => true }), 'block', path);
+    assert.throws(() => createPermits().grant('POST', path), path);
+  }
+  assert.ok(FORBIDDEN_WRITES.length > 5);
+});
+
+test('writes need an exact permit, and a permit works once', () => {
+  const permits = createPermits();
+  assert.equal(act('PATCH', `${API}/products/a`, permits), 'block');
+  permits.grant('PATCH', '/products/a');
+  assert.equal(act('PATCH', `${API}/products/b`, permits), 'block');
+  assert.equal(act('DELETE', `${API}/products/a`, permits), 'block');
+  assert.equal(act('PATCH', `${API}/products/a`, permits), 'allow');
+  assert.equal(act('PATCH', `${API}/products/a`, permits), 'block');
+});
+
+test('reads that act are refused, background writes are answered locally', () => {
+  assert.equal(act('GET', `${API}/auth/verify-email?token=x`), 'block');
+  assert.equal(act('GET', `${API}/admin/users/1/data-export`), 'block');
+  assert.equal(act('POST', `${API}/market/signals/batch`), 'stub');
+  assert.equal(act('POST', `${API}/auth/refresh`), 'allow');
+  assert.equal(act('POST', `${API}/orders/messages/summaries`), 'allow');
+});
+
+test('the ledger only writes to its own records and never repeats an unknown write', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'live-sit-'));
+  try {
+    const file = join(folder, 'ledger.json');
+    const ledger = createLedger(file);
+    assert.throws(() => ledger.begin({ method: 'PATCH', path: '/products/real', id: 'real' }), /not made by the runner/);
+    assert.throws(() => ledger.begin({ method: 'POST', path: '/products', create: { kind: 'product', name: 'Kaftan' } }), /runner name/);
+    assert.throws(() => ledger.adopt('real', 'product', 'Kaftan'), /named by this runner/);
+    ledger.adopt('mine', 'product', `${NAME_PREFIX} product 1`);
+    assert.throws(() => ledger.begin({ method: 'PATCH', path: '/products/other', id: 'mine' }), /does not address/);
+    const n = ledger.begin({ method: 'PATCH', path: '/products/mine', id: 'mine' });
+    // A crash here must still block a repeat after a restart.
+    const again = createLedger(file);
+    assert.throws(() => again.begin({ method: 'PATCH', path: '/products/mine', id: 'mine' }), UnknownOutcomeError);
+    again.finish(n, 'unknown', 504);
+    assert.throws(() => again.begin({ method: 'PATCH', path: '/products/mine', id: 'mine' }), UnknownOutcomeError);
+    again.settle('mine', 'applied');
+    assert.ok(again.begin({ method: 'DELETE', path: '/products/mine', id: 'mine' }));
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('an unclear answer is never read as success or refusal', () => {
+  assert.deepEqual([200, 201, 400, 404, 429].map(outcomeOf), ['applied', 'applied', 'refused', 'refused', 'refused']);
+  for (const status of [0, 408, 409, 500, 502, 504]) assert.equal(outcomeOf(status), 'unknown');
+});
+
+test('results carry no address, phone, token or full id', () => {
+  const text = redact('ada@example.com +234 801 234 5678 Bearer abc.def eyJhbGciOi.eyJzdWIi.sig /x?token=s3cret 123e4567-e89b-12d3-a456-426614174000');
+  for (const secret of ['ada@', '801 234', 'abc.def', 'eyJ', 's3cret', '426614174000']) assert.ok(!text.includes(secret), secret);
+  assert.equal(redact('₦383,620.00 on CO-35C62839'), '₦383,620.00 on CO-35C62839');
+});
+
+test('data checks find what they should and leave clean data alone', () => {
+  assert.deepEqual(filledKeys({ a: [{ actorId: 'x' }, { actorId: null }] }, STAFF_ID_KEYS), ['a[0].actorId']);
+  assert.deepEqual(pathsWithEmail({ note: 'write to a@b.co', ok: 'no' }), ['note']);
+  assert.deepEqual(contactFields({ contactInfo: { email: 'd•••@gmail.com', phone: '•••• 0000' }, brand: { contactEmail: 'x@y.z' } }), { masked: ['contactInfo.email', 'contactInfo.phone'], open: [] });
+  assert.deepEqual(contactFields({ contactInfo: { email: 'dami@gmail.com' } }).open, ['contactInfo.email']);
+  assert.equal(isDispatched({ status: 'DISPUTED', lane: 'IN_DELIVERY' }, 'custom'), true);
+  assert.equal(isDispatched({ status: 'PROCESSING' }, 'standard'), false);
+  assert.equal(robotsConflict('User-agent: *\nAllow: /\n\nUser-agent: *\nDisallow: /'), true);
+  assert.equal(robotsConflict('User-agent: GPTBot\nAllow: /\n\nUser-agent: *\nDisallow: /'), false);
+  assert.equal(locationMismatch({ country: 'American Samoa', state: 'Lagos State' }), true);
+  assert.equal(locationMismatch({ country: 'Nigeria', state: 'Lagos State' }), false);
+  assert.deepEqual(nairaCodes('Total NGN 5,000 and ₦2,000'), ['NGN 5,000']);
+  assert.equal(rowsOf({ statusCode: 200, data: { items: [{ id: 1 }] } }).length, 1);
+});
+
+test('a line passes only when everything that covers it ran and passed', () => {
+  const flow = (id, state, oks, reach = 'full') => ({ id, state, reason: 'why', lines: { X: reach }, checks: oks.map((ok, i) => ({ name: `c${i}`, ok })) });
+  const result = (...flows) => lineResults(flows)[0].result;
+  assert.equal(result(flow('a', 'DONE', [true])), 'PASS');
+  assert.equal(result(flow('a', 'DONE', [true], 'part')), 'PASS (part)');
+  assert.equal(result(flow('a', 'DONE', [true]), flow('b', 'BLOCKED', [])), 'BLOCKED');
+  assert.equal(result(flow('a', 'DONE', [true]), flow('b', 'ERROR', [false])), 'FAIL');
+  assert.equal(result(flow('a', 'BLOCKED', [])), 'BLOCKED');
+});
+
+test('writing flows stay out unless asked for, and share one lock', () => {
+  assert.ok(selectFlows({}).every((flow) => !flow.writes));
+  const writers = selectFlows({ writes: true }).filter((flow) => flow.writes);
+  assert.ok(writers.length && writers.every((flow) => flow.lock && flow.role === 'brand'));
+  assert.equal(new Set(FLOWS.map((flow) => flow.id)).size, FLOWS.length);
+  assert.deepEqual(selectFlows({ line: 'priv-05' }).map((flow) => flow.id), ['shopper-order-privacy', 'brand-order-staff-ids']);
+});
+
+test('the words the flows look for are still in the app', () => {
+  const words = {
+    'components/orders/BuyerContactMaskedNote.tsx': 'Full email and phone shown once you dispatch the order',
+    'pages/dashboard/FinancePage.tsx': 'Held while a dispute is open',
+    'components/custom-orders/DisputeProposalPanel.tsx': 'A way to settle this',
+    'components/custom-orders/DisputeFrozenFundsPanel.tsx': 'data-testid="dispute-frozen-funds"',
+    'pages/orders/OrderDetail.tsx': 'Reviews are temporarily unavailable',
+    'pages/admin/AdminCustomOrdersPage.tsx': 'Open disputes {entry.currentOpenDisputes',
+    'features/orders/customOrderLifecyclePresentation.ts': "label: 'Issue under review'",
+    'components/seo/SeoHead.tsx': "'/account/reviews': `My Reviews | ${PRODUCT_NAME}`",
+  };
+  for (const [file, text] of Object.entries(words)) assert.ok(readFileSync(new URL(`../../../src/${file}`, import.meta.url), 'utf8').includes(text), `${file}: ${text}`);
+  const app = readFileSync(new URL('../../../src/App.tsx', import.meta.url), 'utf8');
+  for (const path of ['/change-email/confirm', '/reset-password', '/bag/payment-history', '/account/reviews', '/studio/custom-orders/:orderId', '/p/:slug']) assert.ok(app.includes(`'${path}'`), path);
+});

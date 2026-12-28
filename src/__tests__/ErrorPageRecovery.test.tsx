@@ -49,6 +49,23 @@ it('describes an exhausted stale release as an update, not as being offline', ()
   expect(screen.queryByText(/currently offline/i)).not.toBeInTheDocument();
 });
 
+it('shows the moving brand mark instead of an emoji on the update screen', () => {
+  recovery.attempt.mockReturnValue(false);
+  const { container } = render(<ErrorPage />);
+  const mark = screen.getByRole('status', { name: 'ARU' });
+  expect(mark.parentElement?.style.color).toContain('--wiez-brand-mark-ondark');
+  expect(mark.innerHTML).toContain('animate-wiez-rise');
+  expect(container.textContent).not.toContain('✨');
+});
+
+it('keeps the emoji on the other error screens', () => {
+  recovery.attempt.mockReturnValue(false);
+  recovery.offline = true;
+  render(<ErrorPage />);
+  expect(screen.getByText('📡')).toBeInTheDocument();
+  expect(screen.queryByRole('status', { name: 'ARU' })).not.toBeInTheDocument();
+});
+
 it('still reports a real lost connection as offline', () => {
   recovery.attempt.mockReturnValue(false);
   recovery.offline = true;

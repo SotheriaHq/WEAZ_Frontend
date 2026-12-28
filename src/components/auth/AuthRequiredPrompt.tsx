@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, LogIn, UserPlus, Heart, Sparkles, Lock } from 'lucide-react';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
@@ -167,7 +167,10 @@ const AuthRequiredPrompt: React.FC<AuthRequiredPromptProps> = ({
 
                 {/* Footer */}
                 <p className="mt-4 text-xs text-gray-500 dark:text-gray-500">
-                  By continuing, you agree to our Terms of Service and Privacy Policy
+                  By continuing, you agree to our{' '}
+                  <Link to="/terms" className="underline underline-offset-2">Terms of Service</Link>
+                  {' '}and{' '}
+                  <Link to="/privacy" className="underline underline-offset-2">Privacy Policy</Link>
                 </p>
                 </div>
               </div>

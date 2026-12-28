@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { isAxiosError } from 'axios';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useAuth } from '@/context/AuthContext';
 import { getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
@@ -76,6 +76,7 @@ const BrandCanonicalPage: React.FC = () => {
               setAttempt((value) => value + 1);
             }}>Try again</button>
           )}
+          <Link to="/market" className="text-sm font-semibold text-primary hover:underline">Go to Market</Link>
         </div>
       </Layout>
     );
