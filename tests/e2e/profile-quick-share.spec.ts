@@ -181,3 +181,65 @@ for (const width of [711,760,800]) {
     expect(writes).toEqual([]);
   });
 }
+
+for (const theme of ['light','dark'] as const) {
+  for (const width of [390,1363]) {
+    test(`owner profile tabs preserve stable selected geometry and panel identity at ${width}px (${theme})`, async ({page}) => {
+      await page.setViewportSize({width,height:850});
+      const writes=await installMocks(page,theme);
+      // The original synthetic fixture intercepts every HTTP request. Add a
+      // stronger sentinel for any attempted mutation of saved or patch state.
+      const tabWrites:string[]=[];
+      await page.route('**/*',async route=>{
+        const req=route.request(), path=new URL(req.url()).pathname;
+        if(/\/(?:saved|patches)(?:\/|$)/.test(path)&&!['GET','HEAD','OPTIONS'].includes(req.method())){
+          tabWrites.push(req.method()+' '+path);
+          return route.abort();
+        }
+        return route.fallback();
+      });
+      await page.goto('/profile');
+      const consent=page.getByRole('button',{name:'Reject optional'});
+      if(await consent.isVisible()) await consent.click();
+      const controls=['Clips','Patches','Orders'].map(name=>page.getByRole('button',{name,exact:true}));
+      const [clips,patches,orders]=controls;
+      await expect(clips).toBeVisible({timeout:20000});
+      await expect(page.getByText('Nothing clipped yet',{exact:true})).toBeVisible();
+      const layout=async()=>Promise.all(controls.map(control=>control.evaluate(el=>{
+        const node=el as HTMLElement;
+        return {width:node.offsetWidth,height:node.offsetHeight,left:node.offsetLeft,top:node.offsetTop};
+      })));
+      const style=async(control:Locator)=>control.evaluate(el=>{
+        const css=getComputedStyle(el);
+        return {selected:el.classList.contains('aru-selected'),scale:parseFloat(css.scale)||1,
+          stroke:parseFloat(css.webkitTextStrokeWidth)||0,background:css.backgroundColor,
+          border:css.borderWidth,shadow:css.boxShadow};
+      });
+      const stable=await layout();
+      const expectSelection=async(active:Locator,inactive:Locator[])=>{
+        await expect(active).toHaveClass(/\baru-selected\b/);
+        await expect.poll(async()=>{const a=await style(active);return [a.scale,a.stroke>0,a.background,a.border,a.shadow];})
+          .toEqual([1.04,true,'rgba(0, 0, 0, 0)','0px','none']);
+        for(const control of inactive){
+          await expect(control).not.toHaveClass(/\baru-selected\b/);
+          await expect.poll(async()=>{const x=await style(control);return [x.scale,x.stroke];}).toEqual([1,0]);
+        }
+        expect(await layout()).toEqual(stable);
+      };
+      await expectSelection(clips,[patches,orders]);
+      await patches.click();
+      await expect(patches).toBeFocused();
+      await expect(page.getByText('No Patches Yet',{exact:true})).toBeVisible();
+      await expect(page.getByText('Nothing clipped yet',{exact:true})).toHaveCount(0);
+      await expectSelection(patches,[clips,orders]);
+      await clips.click();
+      await expect(clips).toBeFocused();
+      await expect(page.getByText('Nothing clipped yet',{exact:true})).toBeVisible();
+      await expect(page.getByText('No Patches Yet',{exact:true})).toHaveCount(0);
+      await expectSelection(clips,[patches,orders]);
+      await expect(page).toHaveURL(/\/profile(?:\?.*)?$/);
+      expect(writes).toEqual([]);
+      expect(tabWrites).toEqual([]);
+    });
+  }
+}
