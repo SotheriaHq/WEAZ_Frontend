@@ -51,6 +51,9 @@ jobs:
       - name: Admin finance dates and responsive containment regression
         run: npx playwright test --config playwright.admin-finance-presentation.config.ts
 
+      - name: Admin account view selector neutral geometry
+        run: npx playwright test --config playwright.desktop-regression.config.ts admin-account-view-selection.spec.ts
+
       - name: Runway Stage restoration isolated browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'the Stage view control restores the selected design and panel geometry after Gallery'
 
