@@ -12,7 +12,20 @@ const garment='Embroidered festival outerwear with layered sleeves';
 const collection='Ceremony collection with a deliberately long full name';
 const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
 
-async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileFixture=false){
+type ReplacementFixture = { mode:'failure'|'success'|'lost'|'append'|'stale'|'concurrent'|'pendingCover', coverWrites:number, releaseCover?:()=>void, posts:string[], deletes:string[], otherWrites:string[], reads:number, media:Array<{id:string;fileUploadId:string;url:string;viewSlot:string;isPrimary:boolean}> };
+const replacementProduct='11111111-1111-4111-8111-111111111181';
+const oldFront='11111111-1111-4111-8111-111111111182';
+const oldBack='11111111-1111-4111-8111-111111111183';
+const newFront='11111111-1111-4111-8111-111111111184';
+const otherFront='11111111-1111-4111-8111-111111111185';
+const frontUrl=origin+'/fixture-owner-front.svg',backUrl=origin+'/fixture-owner-back.svg',newUrl=origin+'/fixture-owner-new.svg';
+function replacementFixture(mode:ReplacementFixture['mode']):ReplacementFixture{
+  return {mode,coverWrites:0,posts:[],deletes:[],otherWrites:[],reads:0,media:[
+    {id:oldFront,fileUploadId:oldFront,url:frontUrl,viewSlot:'FRONT',isPrimary:true},
+    {id:oldBack,fileUploadId:oldBack,url:backUrl,viewSlot:'BACK',isPrimary:false},
+  ]};
+}
+async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileFixture=false,replacement?:ReplacementFixture){
   const themedUser={...user,themePreference:theme};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue,themeValue})=>{
@@ -23,14 +36,57 @@ async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileF
   },{profile:themedUser,tokenValue:token,themeValue:theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
-    if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
+    if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'||['/fixture-owner-front.svg','/fixture-owner-back.svg','/fixture-owner-new.svg'].includes(path)){
       const source=path.includes('banner')?banner:cover;
       return route.fulfill({status:200,contentType:'image/svg+xml',body:decodeURIComponent(source.slice(source.indexOf(',')+1))});
     }
     if(url.protocol==='data:'||(url.origin===origin&&['document','script','stylesheet','font','image','media'].includes(req.resourceType())))return route.continue();
-    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
+    const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':replacement?'GET,POST,DELETE,PATCH,OPTIONS':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    if(replacement && path.endsWith('/products/'+replacementProduct) && req.method()==='GET'){
+      replacement.reads++;
+      return ok({id:replacementProduct,title:'Synthetic persisted media test',name:'Synthetic persisted media test',status:'DRAFT',publicationStatus:'DRAFT',brandId,price:10000,currency:'NGN',stock:1,gender:'EVERYBODY',categoryId,categoryTypeId:'type-1',media:replacement.media,mediaIds:replacement.media.map(m=>m.id),images:replacement.media.map(m=>m.url),thumbnail:replacement.media.find(m=>m.isPrimary)?.url});
+    }
+    if(replacement && path.endsWith('/products/'+replacementProduct+'/media') && req.method()==='POST'){
+      const body=req.postData()??'';
+      replacement.posts.push(body);
+      if(replacement.mode==='failure')return route.fulfill({status:503,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic upload unavailable'})});
+      if(replacement.mode==='append'){
+        if(!body.includes('name="replaceMediaId"') && /name="viewSlot"\r?\n\r?\nLEFT_SIDE/.test(body)){
+          replacement.media.push({id:newFront,fileUploadId:newFront,url:newUrl,viewSlot:'LEFT_SIDE',isPrimary:false});
+        }
+        return ok({id:newFront,url:newUrl,viewSlot:'LEFT_SIDE'});
+      }
+      if(replacement.mode==='stale'){
+        replacement.media=replacement.media.map(m=>m.id===oldFront?{...m,id:otherFront,fileUploadId:otherFront,url:newUrl}:m);
+        return route.fulfill({status:409,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic CAS conflict'})});
+      }
+      const old=replacement.media.find(m=>m.id===oldFront);
+      if(old && /name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/.test(body)){
+        replacement.media=replacement.media.map(m=>m.id===oldFront?{...m,id:newFront,fileUploadId:newFront,url:newUrl}:m);
+      }
+      if(replacement.mode==='lost')return route.abort('connectionreset');
+      if(replacement.mode==='concurrent'){
+        replacement.media=[...replacement.media].reverse().map(m=>({...m,isPrimary:m.id===oldBack}));
+      }
+      return ok({id:newFront,url:newUrl,viewSlot:'FRONT'});
+    }
+    if(replacement?.mode==='pendingCover' && path.endsWith('/products/'+replacementProduct+'/media/'+oldBack+'/primary') && req.method()==='PATCH'){
+      replacement.coverWrites++;
+      await new Promise<void>(resolve=>{replacement.releaseCover=resolve;});
+      replacement.media=replacement.media.map(m=>({...m,isPrimary:m.id===oldBack}));
+      return ok({});
+    }
+    if(replacement && path.endsWith('/products/'+replacementProduct+'/media/'+oldFront) && req.method()==='DELETE'){
+      replacement.deletes.push(path);
+      replacement.media=replacement.media.filter(m=>m.id!==oldFront).map((m,i)=>({...m,isPrimary:i===0}));
+      return ok({});
+    }
+    if(replacement && !['GET','HEAD','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh')){
+      if(path.includes('/products/'+replacementProduct))replacement.otherWrites.push(req.method()+' '+path);
+      return route.abort();
+    }
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:themedUser,...themedUser});
     if(path.endsWith('/users/me/preferences'))return ok({themePreference:theme});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
@@ -241,3 +297,136 @@ for(const width of [320,390,1440]){
   await noHorizontalOverflow(page);
  });
 }
+
+async function openReplacementEditor(page:Page,fixture:ReplacementFixture){
+  await page.setViewportSize({width:1363,height:900});
+  await installOwnerMocks(page,'light',false,fixture);
+  await page.goto('/studio/store/products/'+replacementProduct+'/edit');
+  await dismissConsent(page);
+  const guide=page.getByRole('dialog',{name:/^Guide:/});
+  if(await guide.isVisible())await guide.getByRole('button',{name:'Skip tour'}).click();
+  const front=page.locator('[data-slot="FRONT"]');
+  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible({timeout:30000});
+  await expect(front).toContainText('Cover');
+  return front;
+}
+async function dropReplacementImage(page:Page,slot='FRONT'){
+  const transfer=await page.evaluateHandle(async()=>{
+    const canvas=document.createElement('canvas');canvas.width=80;canvas.height=80;
+    const ctx=canvas.getContext('2d')!;ctx.fillStyle='#63496d';ctx.fillRect(0,0,80,80);
+    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG fixture failed')),'image/png'));
+    const data=new DataTransfer();data.items.add(new File([blob],'synthetic-replacement.png',{type:'image/png'}));return data;
+  });
+  await page.locator('[data-slot="'+slot+'"]').dispatchEvent('drop',{dataTransfer:transfer});
+  await transfer.dispose();
+}
+test('occupied persisted product slot retains old image and cover when replacement upload fails',async({page})=>{
+  const fixture=replacementFixture('failure');
+  const front=await openReplacementEditor(page,fixture);
+  await dropReplacementImage(page);
+  await expect.poll(()=>fixture.posts.length+fixture.deletes.length,{timeout:30000}).toBeGreaterThan(0);
+  expect(fixture.deletes).toEqual([]);
+  await expect.poll(()=>fixture.posts.length,{timeout:30000}).toBe(1);
+  await expect(page.getByText('Preparing and uploading images…')).toHaveCount(0,{timeout:30000});
+  expect(fixture.otherWrites).toEqual([]);
+  expect(fixture.posts[0]).toMatch(/name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/);
+  expect(fixture.media.map(m=>m.id)).toEqual([oldFront,oldBack]);
+  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible();
+  await expect(front).toContainText('Cover');
+  await expect(page.locator('p[role="alert"]').filter({hasText:'The original image is still saved'})).toBeVisible();
+  await page.reload();
+  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible({timeout:30000});
+  await expect(front).toContainText('Cover');
+});
+
+test('occupied persisted product slot swaps once through CAS and preserves order and cover',async({page})=>{
+  const fixture=replacementFixture('success');
+  const front=await openReplacementEditor(page,fixture);
+  await dropReplacementImage(page);
+  await expect.poll(()=>fixture.posts.length,{timeout:30000}).toBe(1);
+  await expect(page.getByText('Preparing and uploading images…')).toHaveCount(0,{timeout:30000});
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+  expect(fixture.posts[0]).toMatch(/name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/);
+  expect(fixture.posts[0]).toMatch(/name="viewSlot"\r?\n\r?\nFRONT/);
+  expect(fixture.posts[0]).toMatch(/name="isPrimary"\r?\n\r?\ntrue/);
+  expect(fixture.media.map(m=>[m.id,m.isPrimary])).toEqual([[newFront,true],[oldBack,false]]);
+  await expect(front.getByRole('img',{name:'Front media'})).toHaveAttribute('src',newUrl);
+  await expect(front).toContainText('Cover');
+  await page.reload();
+  await expect(front.getByRole('img',{name:'Front media'})).toHaveAttribute('src',newUrl,{timeout:30000});
+  await expect(front).toContainText('Cover');
+});
+test('lost persisted replacement response refetches and blocks repeated writes until reopen',async({page})=>{
+  const fixture=replacementFixture('lost');
+  const front=await openReplacementEditor(page,fixture);
+  const reads=fixture.reads;
+  await dropReplacementImage(page);
+  await expect(page.locator('p[role="alert"]').filter({hasText:'The replacement could not be confirmed'})).toBeVisible({timeout:30000});
+  expect(fixture.reads).toBeGreaterThan(reads);
+  expect(fixture.posts).toHaveLength(1);
+  expect(fixture.media.map(m=>[m.id,m.isPrimary])).toEqual([[newFront,true],[oldBack,false]]);
+  await dropReplacementImage(page);
+  await expect(page.getByText('Preparing and uploading images…')).toHaveCount(0);
+  expect(fixture.posts).toHaveLength(1);
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+  await page.reload();
+  await expect(front.getByRole('img',{name:'Front media'})).toHaveAttribute('src',newUrl,{timeout:30000});
+  await expect(front).toContainText('Cover');
+});
+
+test('ordinary empty product slot upload omits replacement ID and retains existing cover',async({page})=>{
+  const fixture=replacementFixture('append');
+  const front=await openReplacementEditor(page,fixture);
+  await dropReplacementImage(page,'LEFT_SIDE');
+  await expect.poll(()=>fixture.posts.length,{timeout:30000}).toBe(1);
+  await expect(page.getByText('Preparing and uploading images…')).toHaveCount(0,{timeout:30000});
+  expect(fixture.posts[0]).not.toContain('name="replaceMediaId"');
+  expect(fixture.posts[0]).toMatch(/name="viewSlot"\r?\n\r?\nLEFT_SIDE/);
+  expect(fixture.media.map(m=>[m.id,m.isPrimary])).toEqual([[oldFront,true],[oldBack,false],[newFront,false]]);
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+  await expect(page.locator('[data-slot="LEFT_SIDE"]').getByRole('img',{name:'Left Side media'})).toBeVisible();
+  await expect(front).toContainText('Cover');
+});
+
+for(const mode of ['stale','concurrent'] as const) test(`persisted replacement ${mode} media change fails closed without another write`,async({page})=>{
+  const fixture=replacementFixture(mode);
+  await openReplacementEditor(page,fixture);
+  const reads=fixture.reads;
+  await dropReplacementImage(page);
+  await expect(page.locator('p[role="alert"]').filter({hasText:'The replacement could not be confirmed'})).toBeVisible({timeout:30000});
+  expect(fixture.reads).toBeGreaterThan(reads+1);
+  expect(fixture.posts).toHaveLength(1);
+  expect(fixture.posts[0]).toMatch(/name="replaceMediaId"\r?\n\r?\n11111111-1111-4111-8111-111111111182/);
+  expect(fixture.media.map(m=>[m.id,m.isPrimary])).toEqual(mode==='stale'?[[otherFront,true],[oldBack,false]]:[[oldBack,true],[newFront,false]]);
+  await dropReplacementImage(page);
+  const save=page.getByRole('button',{name:'Save Changes',exact:true});
+  await expect(save).toBeVisible();
+  await save.click();
+  await expect(page.getByText('Reopen the product to verify its images before saving.',{exact:true})).toBeVisible();
+  expect(fixture.posts).toHaveLength(1);
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+});
+
+test('replacement is refused while an earlier persisted cover write is unresolved',async({page})=>{
+  const fixture=replacementFixture('pendingCover');
+  await openReplacementEditor(page,fixture);
+  const back=page.locator('[data-slot="BACK"]');
+  await back.hover();
+  await back.getByRole('button',{name:'Set Back as cover'}).click();
+  try{
+    await expect.poll(()=>Boolean(fixture.releaseCover)).toBe(true);
+    await dropReplacementImage(page);
+    await expect(page.getByText('Wait for the existing image changes to finish before replacing an image.',{exact:true})).toBeVisible();
+    expect(fixture.posts).toEqual([]);
+    expect(fixture.deletes).toEqual([]);
+    expect(fixture.otherWrites).toEqual([]);
+  }finally{
+    fixture.releaseCover?.();
+  }
+  await expect(back).toContainText('Cover');
+  expect(fixture.coverWrites).toBe(1);
+});

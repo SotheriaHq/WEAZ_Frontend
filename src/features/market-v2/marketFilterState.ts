@@ -13,6 +13,13 @@ export const MARKET_SORTS = [
 ] as const;
 export type MarketSort = (typeof MARKET_SORTS)[number];
 
+const MARKET_PAGE_SORTS: readonly MarketSort[] = ['newest', 'price_asc', 'price_desc'];
+
+/** The Market page refuses any other sort, so it is only told about these. */
+export const marketPageSort = (sort: MarketSort | null | undefined): MarketSort | null =>
+  sort && MARKET_PAGE_SORTS.includes(sort) ? sort : null;
+
+
 export type MarketListFilterKey = 'audience' | 'category' | 'type' | 'brand' | 'tag' | 'color' | 'size';
 
 export interface MarketFilters {

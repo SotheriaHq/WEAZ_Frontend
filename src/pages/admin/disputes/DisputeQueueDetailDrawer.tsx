@@ -13,6 +13,8 @@ import type { AdminUser } from '@/types/admin';
 import { unwrapApiResponse } from '@/types/auth';
 import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
+import { disputeDeadline } from './disputeDeadline';
+
 interface Props {
   disputeId: string | null;
   onClose: () => void;
@@ -173,6 +175,7 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
     (option) => option.resolution === resolution,
   );
   const isMine = Boolean(actorId && detail?.claimedByAdminId === actorId);
+  const deadline = detail ? disputeDeadline(detail) : null;
   const closed = detail?.status === 'RESOLVED' || detail?.status === 'CLOSED';
   const canClaim = !closed && hasPermission('DISPUTES_CLAIM') && !detail?.claimedByAdminId;
   const canResolve = !closed && detail?.status !== 'AWAITING_PARTY_CONSENT' && hasPermission('DISPUTES_RESOLVE') && isMine;
@@ -239,13 +242,13 @@ const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChang
               </div>
               <div>
                 <div className="text-xs uppercase tracking-wide text-gray-500">
-                  Claim due
+                  {deadline?.label}
                 </div>
                 <div
-                  className={`font-medium ${detail.claimOverdue ? 'text-red-600 dark:text-red-400' : ''}`}
+                  className={`font-medium ${deadline?.overdue ? 'text-red-600 dark:text-red-400' : ''}`}
                 >
-                  {formatWhen(detail.claimDueAt)}
-                  {detail.claimOverdue ? ' — overdue' : ''}
+                  {formatWhen(deadline?.dueAt ?? null)}
+                  {deadline?.overdue ? ' — overdue' : ''}
                 </div>
               </div>
             </section>

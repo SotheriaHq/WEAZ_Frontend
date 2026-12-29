@@ -45,6 +45,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: ORDER-06 isolated overdue browser regression
+        run: npx playwright test --config playwright.order06-overdue.config.ts
+
       - name: Compact Studio Reviews
         run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx src/components/reviews/reviewDisplay.test.ts src/pages/account/MyReviewsPage.test.tsx src/pages/account/myReviewPresentation.test.ts
 
@@ -102,6 +105,8 @@ jobs:
         run: npm run test:release-boot
       - name: Held subscription quote API
         run: npm run test:subscription-quotes
+      - name: Subscription plan status and step-up presentation
+        run: npx vitest run --maxWorkers=2 src/pages/settings/SubscriptionBillingSettings.stepUp.test.tsx
       - name: Verify MFA screens and request safety
         run: npm run test:mfa-security
       - name: Password reset URL privacy and form recovery
@@ -142,7 +147,7 @@ jobs:
         run: npx vitest run src/pages/bag/BagPage.test.tsx src/components/designs/CartDrawer.page.test.tsx src/__tests__/SettingsNavigation.test.ts src/features/cartSlice.fetch.test.ts src/features/bagging/bagSelectorInventory.test.ts src/components/bagging/ProductBagSelectorModal.test.tsx
 
       - name: Desktop fixed-stage Runway and mobile reel regressions
-        run: npx vitest run src/components/runway/DesktopRunwayFeed.test.tsx src/components/runway/RunwayReelsFeed.test.tsx src/components/designs/DesignCommentsPanel.navigation.test.tsx
+        run: npx vitest run src/components/runway/DesktopRunwayFeed.test.tsx src/components/runway/RunwayReelsFeed.test.tsx src/components/designs/DesignCommentsPanel.navigation.test.tsx src/components/designs/DesignCard.test.tsx
 
       - name: Mobile owner catalogue and About presentation
         run: npx vitest run src/pages/catalog/Catalog.phase3.test.ts src/components/profile/tabs/AboutTab.test.tsx src/components/reviews/ReviewsTab.audience.test.tsx
@@ -197,13 +202,15 @@ jobs:
         run: npx vitest run src/components/settings/SettingsWorkspace.test.tsx src/lib/settingsNavigation.test.ts
 
       - name: Notification section navigation and session-bound saves
-        run: npm run test:notification-settings
+        run: |
+          npm run test:notification-settings
+          npx vitest run src/components/settings/tabs/NotificationSettings.persistence.test.tsx
 
       - name: Dispute control grants and case ownership
-        run: npx vitest run src/pages/admin/disputes/DisputeQueueDetailDrawer.test.tsx
+        run: npx vitest run src/pages/admin/disputes/DisputeQueueDetailDrawer.test.tsx src/pages/admin/disputes/disputeDeadline.test.ts src/pages/admin/AdminDisputesPage.worklist.test.tsx
 
       - name: Custom order measurement snapshot
-        run: npx vitest run src/components/custom-orders/customOrderFormatting.test.ts src/lib/plainCode.test.ts src/components/navigation/headerSession.test.ts src/components/HomeWithNotice.test.tsx src/pages/profile/shareFittingsError.test.tsx src/components/settings/emailScenarioWords.test.ts src/pages/checkout/StandardDeliveryUnavailable.test.tsx src/features/orders/reportIssue.test.tsx src/components/settings/tabs/AccountSecuritySizeChart.test.tsx src/components/profile/tabs/AboutTab.test.tsx src/lib/dayTime.test.ts src/lib/describeDevice.test.ts src/features/orders/priceLock.test.tsx src/utils/notificationToast.test.ts src/components/custom-orders/CustomOrderWindow.test.tsx src/features/clipping/useDesignClip.test.tsx src/context/BrandPatchContext.test.tsx src/__tests__/CustomOrderComposerPage.test.tsx src/utils/uploadValidation.test.ts src/pages/admin/AdminMonitoringAlertsPage.test.tsx src/pages/admin/AdminReviewsPage.test.tsx src/features/orders/customOrderActivity.test.ts src/components/privacy/CookieConsent.test.tsx
+        run: npx vitest run src/components/custom-orders/customOrderFormatting.test.ts src/lib/plainCode.test.ts src/components/navigation/headerSession.test.ts src/components/HomeWithNotice.test.tsx src/pages/profile/shareFittingsError.test.tsx src/components/settings/emailScenarioWords.test.ts src/pages/checkout/StandardDeliveryUnavailable.test.tsx src/features/orders/reportIssue.test.tsx src/components/settings/tabs/CurrencySettings.test.tsx src/components/forms/UniversalSelect.names.test.tsx src/components/settings/tabs/AccountSecuritySizeChart.test.tsx src/components/profile/tabs/AboutTab.test.tsx src/lib/dayTime.test.ts src/lib/describeDevice.test.ts src/features/orders/priceLock.test.tsx src/utils/notificationToast.test.ts src/components/custom-orders/CustomOrderWindow.test.tsx src/features/clipping/useDesignClip.test.tsx src/context/BrandPatchContext.test.tsx src/__tests__/CustomOrderComposerPage.test.tsx src/utils/uploadValidation.test.ts src/pages/admin/AdminMonitoringAlertsPage.test.tsx src/pages/admin/AdminReviewsPage.test.tsx src/features/orders/customOrderActivity.test.ts src/components/privacy/CookieConsent.test.tsx
 
       - name: Studio Standard order details states
         run: npx vitest run src/components/dashboard/OrderDetailsModal.test.tsx
@@ -263,6 +270,9 @@ jobs:
 
       - name: Store collection picker layout and action contract
         run: npx vitest run src/pages/studio/store/StoreCollectionCreate.picker.test.ts
+
+      - name: Dispute frozen funds permission, reason and release record
+        run: npx vitest run src/components/custom-orders/DisputeFrozenFundsPanel.test.tsx
 
       - name: Authoritative buyer and Finance payment breakdowns
         run: npx vitest run src/pages/checkout/OrderConfirmation.test.tsx src/components/custom-orders/CustomOrderPaymentHistory.test.tsx src/components/custom-orders/SubscriptionHistory.test.tsx src/__tests__/AdminFinancePage.settlement.test.tsx

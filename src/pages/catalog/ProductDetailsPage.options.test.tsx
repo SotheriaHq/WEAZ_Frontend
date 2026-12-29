@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProductDetailsPage from './ProductDetailsPage';
 
 const fixture = vi.hoisted(() => ({
@@ -14,6 +14,8 @@ const fixture = vi.hoisted(() => ({
     name: 'Jacquard Midi',
     price: 100,
     totalStock: 4,
+    customAvailable: false,
+    brand: null as { name: string; acceptsOrders: boolean } | null,
     media: [1, 2, 3, 4].map((index) => ({
       id: `img-${index}`,
       url: `https://cdn.test/${index}.jpg`,
@@ -125,5 +127,30 @@ describe('product detail options', () => {
     fireEvent.click(screen.getByTitle('Black'));
     expect(screen.getAllByText('1 left')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'S' })).toHaveAccessibleDescription('1 left');
+  });
+});
+
+describe('product detail custom availability label', () => {
+  afterEach(() => {
+    fixture.product.customAvailable = false;
+    fixture.product.brand = null;
+  });
+
+  it.each([true, false])('follows the order-enabled brand state (%s) without losing the price estimate', (acceptsOrders) => {
+    fixture.product.customAvailable = true;
+    fixture.product.brand = { name: 'Synthetic brand', acceptsOrders };
+    render(
+      <MemoryRouter>
+        <ProductDetailsPage resolvedProductId="product-1" />
+      </MemoryRouter>,
+    );
+    if (acceptsOrders) {
+      expect(screen.getByText('Custom Available')).toBeInTheDocument();
+      expect(screen.queryByText('Orders are off. This brand is not verified yet.')).not.toBeInTheDocument();
+    } else {
+      expect(screen.queryByText('Custom Available')).not.toBeInTheDocument();
+      expect(screen.getByText('Orders are off. This brand is not verified yet.')).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('price-estimate')).toHaveTextContent('100');
   });
 });

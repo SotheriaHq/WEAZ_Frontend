@@ -352,6 +352,7 @@ const AdminCustomOrdersPage: React.FC = () => {
           <div className="flex flex-wrap gap-3">
             <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search custom orders" className="min-w-[220px] flex-1 rounded-2xl border border-black/10 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950" />
             <UniversalSelect
+              ariaLabel="Order status"
               value={statusFilter}
               onChange={setStatusFilter}
               options={[
@@ -536,6 +537,7 @@ const AdminCustomOrdersPage: React.FC = () => {
                     Active hold: {selected.retentionHoldType ? `${selected.retentionHoldType} until ${formatDateTime(selected.retentionHoldUntil)}` : 'None'}
                   </div>
                   <UniversalSelect
+                    ariaLabel="Hold type"
                     value={retentionHoldType}
                     onChange={(value) => setRetentionHoldType(value as CustomOrderRetentionHoldType)}
                     options={[
@@ -731,6 +733,7 @@ const AdminCustomOrdersPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="text-lg font-semibold text-slate-900 dark:text-white">Exception review queue</div>
           <UniversalSelect
+            ariaLabel="Exception status"
             value={exceptionStatusFilter}
             onChange={(value) => setExceptionStatusFilter(value as 'ALL' | 'NEW' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED' | 'EXPIRED')}
             options={[
@@ -924,6 +927,7 @@ const AdminCustomOrdersPage: React.FC = () => {
                 <div className="space-y-3">
                   <div className="font-semibold text-slate-900 dark:text-white">{selectedDispute.customOrder.sourceTitleSnapshot}</div>
                   <UniversalSelect
+                    ariaLabel="Dispute status"
                     value={disputeStatus}
                     onChange={(value) => setDisputeStatus(value as CustomOrderDisputeStatus)}
                     options={[
@@ -935,6 +939,7 @@ const AdminCustomOrdersPage: React.FC = () => {
                     ]}
                   />
                   <UniversalSelect
+                    ariaLabel="Dispute resolution"
                     value={disputeResolution}
                     onChange={(value) => setDisputeResolution(value as CustomOrderDisputeResolution)}
                     options={[
@@ -995,6 +1000,7 @@ const AdminCustomOrdersPage: React.FC = () => {
                     Keys: {selectedBasis!.measurementKeys.join(', ')}
                   </div>
                   <UniversalSelect
+                    ariaLabel="Basis decision"
                     value={basisStatus}
                     onChange={(value) => setBasisStatus(value as CustomFabricRuleBasisStatus)}
                     options={[

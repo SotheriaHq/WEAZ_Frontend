@@ -780,7 +780,7 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
                         />
                         {isCurrent ? (
                           <span className="border-b-2 border-current pb-0.5 text-xs font-extrabold tracking-wide text-[color:var(--wiez-text-primary)]">
-                            ACTIVE
+                            {subscription?.status && subscription.status !== 'ACTIVE' ? String(subscription.status).replace(/_/g, ' ') : 'ACTIVE'}
                           </span>
                         ) : null}
                       </div>

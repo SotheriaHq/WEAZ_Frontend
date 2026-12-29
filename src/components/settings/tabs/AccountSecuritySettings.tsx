@@ -844,7 +844,7 @@ const AccountSecuritySettings: React.FC = () => {
           <div>
             <SettingsSectionHeading className="text-lg font-medium text-red-600 dark:text-red-400">Danger Zone</SettingsSectionHeading>
             <p className="text-sm text-red-500 dark:text-red-300">
-              This action is irreversible from the account surface.
+              Deleting your account can&apos;t be undone.
             </p>
           </div>
 

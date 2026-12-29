@@ -505,11 +505,12 @@ export const MARKET_SECTION_PAGE_SIZE = 24;
 
 export const marketV2Api = {
   async getPage(
-    request: { filters: MarketFilters; anonymousSessionId?: string | null },
+    request: { filters: MarketFilters; sort?: MarketSort | null; anonymousSessionId?: string | null },
     options?: { signal?: AbortSignal },
   ): Promise<MarketV2PageResponse> {
     const params = buildMarketListQuery({
       filters: request.filters,
+      sort: request.sort,
       anonymousSessionId: request.anonymousSessionId,
     });
     params.set('limit', String(MARKET_HOME_SECTION_LIMIT));

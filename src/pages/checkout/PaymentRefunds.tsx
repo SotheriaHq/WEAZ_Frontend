@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { BuyerPaymentRefund } from '@/api/PaymentApi';
 import { formatDayTime } from '@/lib/dayTime';
 import { describeRefund } from '@/lib/refundPresentation';
+import { formatCustomOrderCode } from '@/components/custom-orders/customOrderFormatting';
 
 const orderPath = (refund: BuyerPaymentRefund) => refund.orderType === 'CUSTOM'
   ? `/profile?tab=orders&kind=custom&orderId=${encodeURIComponent(refund.orderId)}`
@@ -21,7 +22,7 @@ export default function PaymentRefunds({ refunds, detailed = false }: { refunds?
         {detailed && words.description ? <p className="text-sm text-on-surface-variant">{words.description}</p> : null}
         <p className="text-on-surface-variant">
           Updated {formatDayTime(refund.updatedAt)}. <Link className="font-semibold text-primary hover:underline" to={orderPath(refund)}>
-            Open order #{refund.orderId.slice(0, 8).toUpperCase()}
+            Open order {refund.orderType === 'CUSTOM' ? formatCustomOrderCode(refund.orderId) : `#${refund.orderId.slice(0, 8).toUpperCase()}`}
           </Link>
         </p>
       </li>;

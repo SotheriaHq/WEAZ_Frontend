@@ -12,7 +12,7 @@ import {
   type MarketV2PageResponse,
 } from '@/api/MarketV2Api';
 import { queryKeys } from '@/query/queryKeys';
-import { EMPTY_MARKET_FILTERS, marketFiltersKey, type MarketFilters, type MarketSort } from './marketFilterState';
+import { EMPTY_MARKET_FILTERS, marketFiltersKey, marketPageSort, type MarketFilters, type MarketSort } from './marketFilterState';
 import { isSameMarketPlaceholderAudience } from './marketPlaceholderAudience';
 import { withStableMarketCategoryFacets } from './stabilizeMarketCategories';
 import { useMarketPagedList, type MarketPagedList } from './useMarketPagedList';
@@ -54,11 +54,13 @@ export function useMarketHome({
   const anonymous = viewer === 'guest' ? anonymousSessionId : null;
 
   const audience = JSON.stringify([viewer, anonymous]);
-  const pageKey = queryKeys.market.v2Page({ filters: filtersKey, viewer, anonymous });
+  // The rows that show the shopper's own filtered list follow the chosen sort.
+  const pageSort = marketPageSort(sort);
+  const pageKey = queryKeys.market.v2Page({ filters: filtersKey, viewer, anonymous, ...(pageSort ? { sort: pageSort } : {}) });
   const pageQuery = useQuery({
     queryKey: pageKey,
     queryFn: ({ signal }) =>
-      marketV2Api.getPage({ filters: stableFilters, anonymousSessionId: anonymous }, { signal }),
+      marketV2Api.getPage({ filters: stableFilters, sort: pageSort, anonymousSessionId: anonymous }, { signal }),
     enabled,
     retry: retryMarketV2Request,
     staleTime: PAGE_STALE_TIME_MS,

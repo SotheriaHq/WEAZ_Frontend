@@ -7,12 +7,23 @@ import {
   useDisplayCurrency,
 } from '@/currency/displayCurrency';
 
+// Newer currencies that many browsers can't name yet; they answer with the bare code.
+const NEWER_CURRENCY_NAMES: Record<string, string> = {
+  SLE: 'Sierra Leonean Leone',
+  XCG: 'Caribbean Guilder',
+  ZWG: 'Zimbabwe Gold',
+};
+
 const currencyName = (() => {
+  const fallback = (code: string) => NEWER_CURRENCY_NAMES[code] ?? code;
   try {
     const names = new Intl.DisplayNames(undefined, { type: 'currency' });
-    return (code: string) => names.of(code) ?? code;
+    return (code: string) => {
+      const name = names.of(code);
+      return name && name !== code ? name : fallback(code);
+    };
   } catch {
-    return (code: string) => code;
+    return fallback;
   }
 })();
 

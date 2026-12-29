@@ -583,7 +583,7 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     expect(typeof glassStylesPresent).toBe('boolean');
   });
 
-  test('P7-E2E-08 [Auth Lifecycle]: Two-Step Login Submission, Token Storage & Session Redirection', async ({ page }) => {
+  test('P7-E2E-08 [Auth Lifecycle]: Explicit Password Choice Login Submission, Token Storage & Session Redirection', async ({ page }) => {
     await page.goto('/login');
     await expect(page.locator('#boot-splash')).not.toBeVisible({ timeout: 15000 });
 
@@ -591,6 +591,7 @@ test.describe('ARU Product Identity Migration — End-to-End & Visual Regression
     await emailInput.fill('shopper@aru.app');
     const continueBtn = page.getByRole('button', { name: /continue/i }).first();
     await continueBtn.click();
+    await page.getByRole('button', { name: 'Use password', exact: true }).click();
 
     const passwordInput = page.locator('input[type="password"]');
     await expect(passwordInput).toBeVisible({ timeout: 10000 });

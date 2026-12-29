@@ -4,7 +4,6 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { MarketSignalEvent } from '@/api/MarketApi';
 import type { MarketV2Item } from '@/api/MarketV2Api';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
-import { selectIsMobile } from '@/features/uiSlice';
 import { closeCartDrawer, selectCartIsDrawerOpen } from '@/features/cartSlice';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
 import { useScrollLock } from '@/hooks/useScrollLock';
@@ -24,7 +23,6 @@ export function useMarketItemOpener({
   beforeNavigate: () => void;
 }) {
   const navigate = useNavigate();
-  const isMobile = useSelector(selectIsMobile);
   const dispatch = useDispatch();
   const bagOpen = useSelector(selectCartIsDrawerOpen);
   const [selected, setSelected] = useState<MarketplaceProduct | null>(null);
@@ -66,7 +64,9 @@ export function useMarketItemOpener({
   }, [bagOpen, selected, bagHandoff, dispatch, close]);
   const overlayActive = Boolean(selected || (bagHandoff && bagOpen));
   useScrollLock(overlayActive);
-  useOverlayBackClose(overlayActive, closeTopOverlay, isMobile);
+  // Quick view is an overlay on both desktop and mobile; browser Back must
+  // close it before leaving the exact Market route.
+  useOverlayBackClose(overlayActive, closeTopOverlay);
 
   const openFor = useCallback(
     (context: MarketSignalContext) =>

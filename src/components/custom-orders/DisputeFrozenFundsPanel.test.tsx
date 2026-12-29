@@ -88,6 +88,52 @@ describe('DisputeFrozenFundsPanel', () => {
     await waitFor(() => expect(onReleased).toHaveBeenCalled());
   });
 
+
+  it('retains the exact reason and shows the authoritative record after the mocked reload', async () => {
+    let complete!: (value: { created: boolean }) => void;
+    api.releaseDisputeFrozenFunds.mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+    const onReleased = vi.fn();
+    const view = render(
+      <DisputeFrozenFundsPanel orderId="order-1" disputeFunds={frozen} canRelease onReleased={onReleased} />,
+    );
+    const recorded: CustomOrderDisputeFunds = {
+      ...frozen,
+      frozenForDispute: 0,
+      activeRelease: {
+        id: 'release-1', disputeId: 'dispute-1', reason: REASON, amount: 55440, currency: 'NGN',
+        releasedAt: '2026-12-26T12:00:00.000Z',
+        releasedBy: { id: 'admin-1', username: 'ops-lead', email: null }, active: true,
+      },
+    };
+    onReleased.mockImplementation(() => {
+      view.rerender(<DisputeFrozenFundsPanel orderId="order-1" disputeFunds={recorded} canRelease onReleased={onReleased} />);
+    });
+    const action = screen.getByRole('button', { name: 'Release frozen funds' });
+    const field = screen.getByLabelText('Reason for releasing the frozen funds');
+    fireEvent.change(field, { target: { value: '  short  ' } });
+    expect(action).toBeDisabled();
+    fireEvent.change(field, { target: { value: `  ${REASON}  ` } });
+    fireEvent.click(action);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(api.releaseDisputeFrozenFunds).not.toHaveBeenCalled();
+    expect(onReleased).not.toHaveBeenCalled();
+
+    fireEvent.click(action);
+    fireEvent.click(await screen.findByRole('button', { name: 'Release funds' }));
+    expect(await screen.findByRole('button', { name: 'Processing...' })).toBeDisabled();
+    expect(api.releaseDisputeFrozenFunds).toHaveBeenCalledTimes(1);
+    expect(api.releaseDisputeFrozenFunds).toHaveBeenCalledWith('order-1', { reason: REASON });
+    expect(onReleased).not.toHaveBeenCalled();
+    complete({ created: true });
+    await waitFor(() => expect(onReleased).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(`Reason: ${REASON}`)).toBeVisible();
+    expect(screen.getByText(/Released .*55,440.* to the brand balance/)).toBeVisible();
+    expect(screen.getByText(/By ops-lead on/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Release frozen funds' })).not.toBeInTheDocument();
+    expect(api.releaseDisputeFrozenFunds).toHaveBeenCalledTimes(1);
+  });
+
   it('shows who released the money, when and why', () => {
     render(
       <DisputeFrozenFundsPanel

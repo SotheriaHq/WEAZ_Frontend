@@ -951,7 +951,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                 }}
               >
                 <span aria-hidden="true" className="w-9 h-1 rounded-full bg-slate-400"/>
-                <span className="text-sm font-semibold">{detailsExpanded ? 'Collapse details' : 'View details'} · {formatPrice(currentPrice)}</span>
+                <span className="text-sm font-semibold">{detailsExpanded ? 'Collapse details' : 'View details'} · <span className="font-bold aru-price-current">{formatPrice(currentPrice)}</span></span>
               </button>
             )}
             <div id="product-metadata-panel" onKeyDown={event => {
@@ -975,7 +975,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                       {product.brand?.name ? `${product.brand.name} drop` : 'Limited release'}
                     </p>
-                    {isCustomAvailable ? (
+                    {isCustomAvailable && !ordersOff ? (
                       <div className="mt-2 inline-flex items-center gap-2">
                         <CustomOrderIndicator
                           pointsCount={customOrderAvailability.configuration?.requiredMeasurementKeys?.length}

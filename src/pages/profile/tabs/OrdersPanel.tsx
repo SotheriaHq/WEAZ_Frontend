@@ -1792,7 +1792,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
           </div>
         </div>
 
-        <div className="mb-4 flex items-center border-b border-gray-100 dark:border-white/10 overflow-x-auto scrollbar-hide relative">
+        <div className={`mb-4 flex min-w-0 items-center border-b border-gray-100 dark:border-white/10 relative ${mode === 'summary' ? 'flex-wrap gap-y-1 overflow-visible' : 'overflow-x-auto scrollbar-hide'}`}>
           {(activeView === 'standard' ? STANDARD_STATUS_OPTIONS : CUSTOM_STATUS_OPTIONS).map((opt) => {
             const active = activeView === 'standard' ? standardStatus === opt : customStatus === opt;
             return (
@@ -2013,7 +2013,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Unlock exclusive drops and lower fees.</p>
           <button
             type="button"
-            className="btn-frost-primary mt-4 w-full py-2.5 text-sm font-semibold"
+            className="btn-frost-primary mt-4 w-full scroll-mt-20 scroll-mb-[calc(env(safe-area-inset-bottom)+6rem)] py-2.5 text-sm font-semibold lg:scroll-mt-0 lg:scroll-mb-0"
           >
             Upgrade Now
           </button>

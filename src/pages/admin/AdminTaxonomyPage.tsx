@@ -2008,6 +2008,7 @@ const AdminTaxonomyPage: React.FC = () => {
               </div>
 
               <UniversalSelect
+                ariaLabel="Sort measurement points"
                 value={measurementSortMode}
                 onChange={(val) => setMeasurementSortMode(val as any)}
                 options={measurementSortOptions}
@@ -2326,12 +2327,14 @@ const AdminTaxonomyPage: React.FC = () => {
 
               <div className="flex flex-wrap items-center gap-2">
                 <UniversalSelect
+                  ariaLabel="Category"
                   value="all"
                   onChange={(val) => setMeasurementLifecycleCategoryMode(val as any)}
                   options={measurementLifecycleCategoryOptions}
                   className="w-40 text-xs"
                 />
                 <UniversalSelect
+                  ariaLabel="Visibility"
                   value="all"
                   onChange={(val) => setMeasurementLifecycleActiveMode(val as any)}
                   options={measurementLifecycleActiveOptions}

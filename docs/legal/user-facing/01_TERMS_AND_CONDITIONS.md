@@ -167,7 +167,7 @@ Custom orders represent unique, individualized garments tailored to specific bod
 
 ### 7.3. Artisanal Fit Tolerance Margin
 * Handcrafted and bespoke tailoring involves natural manual cutting and textile flex.
-* A completed custom garment that deviates within an industry-standard tolerance of **±0.75 inches (2.0 centimeters)** from the Shopper's submitted measurement profile is legally compliant, non-defective, and not eligible for return or chargeback on grounds of sizing defect.
+* A completed custom garment that deviates within ARU's own fit tolerance of **±0.75 inches (1.9 centimeters)** from the Shopper's submitted measurement profile is legally compliant, non-defective, and not eligible for return or chargeback on grounds of sizing defect.
 
 ### 7.4. Inspection Window & Alteration Protocol
 * Upon delivery of a bespoke garment, the Shopper has **72 hours (the "Bespoke Inspection Window")** to inspect the fit and report material defects or sizing deviations exceeding standard tolerances via the order resolution drawer.
