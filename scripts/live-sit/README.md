@@ -57,8 +57,8 @@ The runner opens its own page there and closes only that page.
 
 ## Cases the live data does not have
 
-Some flows in `flows/gaps.mjs` need a case that no SIT record has, such as an
-order that is two days late. They open the real page and give it a pretend
+Some flows in `flows/gaps.mjs` and `flows/demos.mjs` need a case that no SIT record has, such as an
+order that is two days late or a payout account that is ready. They open the real page and give it a pretend
 answer, or a pretend saved entry, inside the browser. Nothing of it is sent to
 SIT, and saved entries are taken out again. Such a pass proves the live page,
 not the live record, and the flow's title says so.

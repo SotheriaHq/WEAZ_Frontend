@@ -4,6 +4,7 @@
 import { API_ORIGIN, SITE_ORIGIN } from '../guard.mjs';
 import { FINISHED, thirdApi, thirdPages } from './stand-in-third.mjs';
 import { REFUNDING, fourthApi, fourthPages, fourthTitle } from './stand-in-fourth.mjs';
+import { demoApi, demoTablePages } from './stand-in-demos.mjs';
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const BRAND = uuid(1); const OTHER = uuid(2); const OWNER = uuid(3);
@@ -46,10 +47,10 @@ function demoPages({ pathname, searchParams }, faults, role) {
   }
   if (pathname === '/runway') {
     parts.push(`<main><textarea placeholder="Message brand..." style="background:#fff" class="hint"></textarea><style>.hint::placeholder{color:${faults.faintHint ? '#fff' : '#555'}}</style></main>
-      <button aria-label="Previous design" onclick="stage='b'">Up</button><button aria-label="Filter by tag" onclick="tag.hidden=false">Tag</button><form id="tag" hidden onsubmit="event.preventDefault();rail.textContent=${faults.wrongRail ? "'No other designs to show yet.'" : "'Arrangement'"}"><input aria-label="Filter discovery by tag"><button type="submit">Apply filters</button></form><aside id="rail" aria-label="Discover more designs">Filani</aside>
+      <button aria-label="Previous design" onclick="${faults.stageStuck ? '' : 'step(-1)'}">Up</button><button aria-label="Filter by tag" onclick="tag.hidden=false">Tag</button><form id="tag" hidden onsubmit="event.preventDefault();rail.textContent=${faults.wrongRail ? "'No other designs to show yet.'" : "'Arrangement'"}"><input aria-label="Filter discovery by tag"><button type="submit">Apply filters</button></form><aside id="rail" aria-label="Discover more designs">Filani</aside>
       <button aria-label="Message Brand" onclick="${faults.noWayIn ? '' : 'box2.hidden=false'}">Message</button><div role="dialog" id="box2" hidden><button>Sign In</button></div>
       <button aria-label="My Bag" onclick="${faults.bagReloads ? 'location.reload()' : 'bag2.hidden=false'}">B</button><div role="dialog" id="bag2" hidden>Sign in to view your bag</div>
-      <button aria-label="Runway help" onclick="tour.hidden=false">?</button><section id="tour" hidden aria-label="Runway guide" style="background:rgba(255,255,255,${faults.glassTour ? '0.2' : '1'})">1/3</section>`);
+      <button aria-label="Runway help" onclick="tour.hidden=false">?</button><section id="tour" hidden aria-label="Runway guide" style="background:rgba(255,255,255,${faults.glassTour ? '0.2' : '1'})">1/3</section><script>{let n=1;const draw=()=>{tour.innerHTML=n+"/3 "+(n<3?"<button>Next</button>${faults.noSkip ? "" : "<button>Skip tour</button>"}":"<button>Done</button>")};document.querySelector("[aria-label='Runway help']").addEventListener("click",()=>{n=1;draw()});tour.onclick=(e)=>{if(e.target.textContent==="Next"){n+=1;draw()}else if(e.target.tagName==="BUTTON")tour.hidden=true}}</script>`);
   }
   if (pathname === '/size-charts') parts.push(`<section><h3>Women Alpha Size Conversion Chart</h3><table><thead><tr><th>Alpha</th><th>Bust/Chest</th></tr></thead><tbody><tr><td>XS</td><td>84-88</td></tr><tr><td>S</td><td>89-94</td></tr><tr><td>M</td><td>${faults.sizeGap ? '99-104' : '95-104'}</td></tr></tbody></table></section>`);
   if (pathname === '/search' && faults.innerWords) parts.push('<p>inspect a different entity type</p>');
@@ -60,12 +61,12 @@ function demoPages({ pathname, searchParams }, faults, role) {
   if (pathname === '/profile' && searchParams.get('kind') === 'custom' && faults.pipes) parts.push('<p>Refund needs ARU attention | ₦107,500.00.</p>');
   if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<button onclick="line.hidden=false">Timeline</button><p id="line" hidden>${faults.rawTimeline ? 'Target Type: PRODUCTION' : 'Extra time for: Production'}</p>`);
   if (pathname === '/admin/finance') parts.push('<p>Money returned out</p><p>Refunded funds ₦0.00</p>');
-  if (pathname === '/admin') parts.push(`<main><p>${'Admin home with enough words to count as loaded. '.repeat(5)}</p><button style="background:#eee;color:${faults.faintButton ? '#fff' : '#222'}">Review now</button></main>`);
-  if (['/admin/disputes', '/admin/reviews'].includes(pathname)) parts.push(`<main><div style="overflow-x:auto;width:600px"><table><tr><td><div style="width:${faults.cutTable ? 900 : 100}px">Row</div></td><td><button>${pathname.endsWith('disputes') ? 'Open' : 'View detail'}</button></td></tr></table></div></main>`);
+  if (pathname === '/admin') parts.push(`<div><p>${'Admin home with enough words to count as loaded. '.repeat(5)}</p><button style="background:#eee;color:${faults.faintButton ? '#fff' : '#222'}">Review now</button></div>`);
+  if (['/admin/disputes', '/admin/reviews'].includes(pathname)) parts.push(`<div><div style="overflow-x:auto;max-width:600px"><table><tr><td><div style="width:${faults.cutTable ? 900 : 100}px">Row</div></td><td><button>${pathname.endsWith('disputes') ? 'Open' : 'View detail'}</button></td></tr></table></div></div>`);
   if (pathname === '/admin/orders') parts.push(`<p>Orders</p>${faults.brokenIcons ? '<button>?? Subscription tiers</button>' : ''}`);
   if (['/login', '/signup'].includes(pathname)) parts.push(`<a href="/terms" style="color:${faults.goldLinks ? '#d4af37' : '#4b1d7a'}">Terms of Service</a>`);
   if (pathname === '/size-charts' && faults.pricingWord) parts.push('<p>Hybrid pricing picks the stricter</p>');
-  if (pathname === '/admin/audit') parts.push(`<main><h2>Audit log</h2><p>${faults.codedAudit ? '64be9271... on Design (c3bbb7a8)' : 'Ada on Design Gbada'}</p><input type="search" aria-label="Search audit logs" onkeydown="if(event.key==='Enter')hits.textContent=${faults.deafSearch ? "'Nothing'" : "this.value==='dispute'?'Dispute claimed':'User Force Password Reset'"}"><p id="hits"></p></main>`);
+  if (pathname === '/admin/audit') parts.push(`<nav><a href="/admin/disputes">Disputes</a></nav><div><h2>Audit log</h2><p>${faults.codedAudit ? '64be9271... on Design (c3bbb7a8)' : 'Ada on Design Gbada'}</p><input type="search" aria-label="Search audit logs" onkeydown="if(event.key==='Enter')hits.textContent=${faults.deafSearch ? "'Nothing 2d ago'" : "(this.value==='dispute'?'Dispute claimed':'User Force Password Reset')+' 2d ago'"}"><button id="hits"></button></div>`);
   if (pathname === '/brand/the02liners') {
     if (searchParams.get('tab') === 'Us' && faults.twoHeadings) parts.push('<h1>The 02 Liners</h1>');
     if (faults.staffSentAway && role === 'admin') parts.push('<script>history.replaceState(null,"","/admin")</script>');
@@ -74,7 +75,7 @@ function demoPages({ pathname, searchParams }, faults, role) {
     const name = faults.namelessPrice ? '' : 'aria-label="Price"';
     const colour = (words, paint) => `<button onclick="${faults.greyColours ? '' : "this.setAttribute('aria-pressed','true')"}" aria-label="${words}" style="width:32px;height:32px;background:${faults.greyColours ? '#cbd5e1' : paint}"></button>`;
     parts.push(`<header><button onclick="history.pushState({usr:{from:${faults.forgetsPage ? "'/'" : 'location.pathname'}}},'','/login')">Sign In</button></header>`);
-    parts.push(`<main><div data-testid="catalog-store-typeahead"><input id="q" oninput="hits.hidden=!q.value"><div id="hits" data-testid="catalog-store-suggestions" hidden><div role="option" onclick="show('product')">Lagos piece</div></div></div><div id="list">
+    parts.push(`<main><div data-testid="catalog-store-typeahead"><input id="q" style="border:1px solid #ddd;border-radius:12px;outline:none" oninput="hits.hidden=!q.value"><div id="hits" data-testid="catalog-store-suggestions" hidden><div role="option" onclick="show('product')">Lagos piece</div></div></div><div id="list">
       <button id="sort" onclick="menu.hidden=false">Newest</button><div id="menu" hidden><button role="menuitem" onclick="sort.textContent='Price: Low to High';${faults.menuStays ? '' : 'menu.hidden=true'}">Price: Low to High</button></div>
       <aside><div><h5>Color</h5><div>${colour('Indigo', '#312e81')}${colour('Teal', '#0f766e')}</div></div><input type="number" ${name}><input type="number" ${name}></aside>
       <button onclick="show('all')">View all</button></div>
@@ -159,6 +160,8 @@ export function standIn({ faults = {} } = {}) {
     if (path === '/payment/attempts' && role === 'shopper') return ok({ items: [payment, ...(faults.paidTwice ? [{ ...payment, reference: 'REF-1' }] : [])], nextCursor: null });
     const fourth = fourthApi(path, role, faults, query);
     if (fourth) return ok(fourth);
+    const demo = demoApi(path, role, faults, query);
+    if (demo) return ok(demo);
     if (path === `/brands/${BRAND}/products`) return ok({ items: role === 'brand' ? [product, ...records.values()] : [product] });
     if (path === `/brands/${OTHER}/products`) return ok({ items: [] });
     if (path === `/products/${product.id}`) return ok(product);
@@ -220,7 +223,7 @@ export function standIn({ faults = {} } = {}) {
       if (faults.nairaCode) parts.push('<p>NGN 5,000</p>');
       if (searchParams.get('kind') === 'custom') parts.push(`<p>Issue under review</p>${faults.liveClock ? '<p>3 days left</p>' : ''}${faults.activeChip ? '<p>🧵 Active</p>' : ''}<h3>A way to settle this</h3><button>Yes, that works</button><button>No, keep looking at it</button>`);
     }
-    parts.push(...demoPages(url, faults, role), ...cyclePages(url, faults, role), ...thirdPages(url, faults, role), ...fourthPages(url, faults, role));
+    parts.push(...demoPages(url, faults, role), ...cyclePages(url, faults, role), ...thirdPages(url, faults, role), ...fourthPages(url, faults, role), ...demoTablePages(url, faults, role, `Bearer ${bearer(role)}`));
     if (pathname.startsWith('/orders/')) parts.push(faults.reviewClash ? '<p>Reviews are temporarily unavailable.</p><button>Write a review</button>' : '<button>Write a review</button>');
     if (pathname.startsWith('/studio/custom-orders/')) parts.push(`<p id="late"></p><script>fetch('${API_ORIGIN}/brands/${BRAND}/custom-orders/'+location.pathname.split('/').pop(),{headers:{Authorization:'Bearer ${bearer(role)}'}}).then(r=>r.json()).then(({data:o})=>{const due=new Date(o.promisedProductionAt);if(${Boolean(faults.alwaysLate)}||(!${Boolean(faults.neverLate)}&&o.status==='IN_PRODUCTION'&&due<new Date()))late.textContent='Overdue since '+due.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})})</script>`);
     if (pathname === '/runway' && role === 'shopper') parts.push(`<script>addEventListener('online',()=>{const me='${accounts.shopper.id}:${uuid(900)}:1:User';for(const [key,path] of [['offline_thread_queue_v1',x=>'/collections/'+x.id+'/reactions/thread'],['offline_comment_queue_v1',x=>'/api/v1/collections/'+x.targetId+'/comments']])for(const x of JSON.parse(localStorage.getItem(key)||'[]'))if(!${Boolean(faults.deafQueue)}&&(${Boolean(faults.anyonesQueue)}||x.ownerId===me))fetch('${API_ORIGIN}'+path(x),{method:'POST'}).catch(()=>{})})</script>`);

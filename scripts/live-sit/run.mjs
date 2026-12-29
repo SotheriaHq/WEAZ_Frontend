@@ -21,9 +21,10 @@ import thirdReplayFlows from './flows/replays-third.mjs';
 import fourthReplayFlows from './flows/replays-fourth.mjs';
 import cycleFlows from './flows/cycles.mjs';
 import gapFlows from './flows/gaps.mjs';
+import demoFlows from './flows/demos.mjs';
 import { takeTurn } from './turn.mjs';
 
-export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...cycleFlows, ...gapFlows, ...replayFlows, ...laterReplayFlows, ...thirdReplayFlows, ...fourthReplayFlows, ...lifecycleFlows];
+export const FLOWS = [...guestFlows, ...shopperFlows, ...brandFlows, ...adminFlows, ...cycleFlows, ...gapFlows, ...demoFlows, ...replayFlows, ...laterReplayFlows, ...thirdReplayFlows, ...fourthReplayFlows, ...lifecycleFlows];
 const HOME = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '.tmp', 'live-sit');
 
 const USAGE = `

@@ -54,8 +54,8 @@ export function thirdPages({ pathname, searchParams }, faults, role) {
     if (role === 'brand' && faults.badRequest) parts.push('<script>fetch("https://api.weaz.me/custom-orders/preferences/display-chart",{headers:{Authorization:"Bearer brand"}}).catch(()=>{})</script>');
   }
   if (pathname === '/runway') {
-    parts.push(`<main><section role="region" aria-label="Scroll through designs" id="stage" tabindex="0"><button id="photo">Photo</button></section><div id="active" data-active-design="1">1</div><button aria-label="Next design">Down</button></main>
-      <script>{let at=1;const go=by=>{at+=by;active.dataset.activeDesign=at;${faults.dropsFocus ? 'document.activeElement.blur()' : ''}};addEventListener('keydown',e=>{const onStage=stage.contains(document.activeElement);if(!onStage&&${Boolean(faults.deafKeys || faults.dropsFocus)})return;if(e.key==='ArrowDown')go(1);if(e.key==='ArrowUp')go(-1)})}</script>`);
+    parts.push(`<main><section role="region" aria-label="Scroll through designs" id="stage" tabindex="0"><button id="photo">Photo</button></section><div id="active" data-active-design="1">1</div><button aria-label="Next design" onclick="step(1)">Down</button></main>
+      <script>{let at=1;const go=by=>{at+=by;active.dataset.activeDesign=at;${faults.dropsFocus ? 'document.activeElement.blur()' : ''}};window.step=go;addEventListener('keydown',e=>{const onStage=stage.contains(document.activeElement);if(!onStage&&${Boolean(faults.deafKeys || faults.dropsFocus)})return;if(e.key==='ArrowDown')go(1);if(e.key==='ArrowUp')go(-1)})}</script>`);
   }
   if (pathname === `/designs/${DESIGN}`) parts.push(`<main><h2>Navy Agbada</h2>${faults.nameTwice ? '<h1>Navy Agbada</h1>' : ''}<p style="width:${faults.stackedRange ? '70px' : '300px'}">₦95,000 – ₦140,000</p></main>`);
   if (pathname === '/messages') parts.push(`<main><button onclick="talk.hidden=false">The 02 Liners</button><div id="talk" hidden><button>🙏 Thank you</button>${faults.sellerReplies ? '<button>🚚 On it</button>' : ''}</div></main>`);

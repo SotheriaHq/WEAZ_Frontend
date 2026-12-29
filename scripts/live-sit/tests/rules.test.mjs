@@ -17,6 +17,7 @@ import { codeNames, sizeGaps } from '../flows/replays-later.mjs';
 import { followSit, replayNewBuild } from '../new-build.mjs';
 import { createAllowance, createPacer, createRenewals, pageGapMs, tokenEnds } from '../session.mjs';
 import { FLOWS, lineResults, selectFlows } from '../run.mjs';
+import { wrongDeadlines } from '../flows/demos.mjs';
 
 const API = 'https://api.weaz.me';
 const act = (method, url, permits, resourceType) => decide({ method, url, resourceType }, permits).action;
@@ -255,8 +256,23 @@ test('every bug replay can be run alone by its bug number', () => {
   assert.deepEqual(pastQuarters('Expected: Q4 2026 or Q1 2027', now), []);
 });
 
+test('a dispute is late only by the date that counts for it', () => {
+  const now = Date.parse('2026-12-29T00:00:00Z'); const row = { id: '12345678-0', status: 'OPEN' };
+  const early = '2026-12-20T00:00:00Z'; const later = '2027-01-05T00:00:00Z';
+  assert.deepEqual(wrongDeadlines([{ ...row, claimDueAt: early, claimOverdue: true }, { ...row, status: 'RESOLVED', claimDueAt: early, claimOverdue: false }], now), []);
+  assert.deepEqual(wrongDeadlines([{ ...row, claimedByAdminId: 'a', claimDueAt: early, claimOverdue: false, decisionDueAt: later, decisionOverdue: false }], now), []);
+  assert.equal(wrongDeadlines([{ ...row, claimDueAt: early, claimOverdue: false }], now).length, 1);
+  assert.equal(wrongDeadlines([{ ...row, claimedByAdminId: 'a', decisionDueAt: later, decisionOverdue: true }], now).length, 1);
+  assert.equal(wrongDeadlines([{ ...row, claimedByAdminId: 'a', decisionDueAt: null }], now).length, 1);
+});
+
 test('the words the flows look for are still in the app', () => {
   const words = {
+    'components/payouts/PayoutRequestFlow.tsx': 'Review payout',
+    'components/runway/RunwayGuide.tsx': 'aria-label="Runway help"',
+    'components/orders/CancelOrderPanel.tsx': 'aria-label="Cancel this order"',
+    'notifications/notificationSections.ts': "label: 'Order placed'",
+    'pages/admin/disputes/disputeDeadline.ts': 'Unclaimed — overdue',
     'components/orders/BuyerContactMaskedNote.tsx': 'Full email and phone shown once you dispatch the order',
     'pages/dashboard/FinancePage.tsx': 'Held while a dispute is open',
     'components/custom-orders/CustomOrderWindow.tsx': 'aria-label="Custom order"',

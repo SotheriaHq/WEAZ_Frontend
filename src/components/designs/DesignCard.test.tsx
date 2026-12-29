@@ -211,7 +211,7 @@ describe('DesignCard direct message flow', () => {
 
     await sendDirectMessage('Hello');
 
-    expect(navigateMock).toHaveBeenCalledWith('/login?next=%2F');
+    expect(navigateMock).toHaveBeenCalledWith('/login?returnTo=%2F');
     expect(mockedToast.info).toHaveBeenCalledWith('Please sign in to message this brand.');
     expect(mockedMessagingApi.sendBrandMessage).not.toHaveBeenCalled();
   });

@@ -24,7 +24,7 @@ const BrandStaffInvitePage: React.FC = () => {
   const [message, setMessage] = useState<string | null>(null);
 
   const loginTarget = useMemo(
-    () => `/login?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`,
+    () => `/login?returnTo=${encodeURIComponent(`${location.pathname}${location.search}`)}`,
     [location.pathname, location.search],
   );
 
