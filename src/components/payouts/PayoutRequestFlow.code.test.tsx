@@ -53,7 +53,9 @@ describe("payout request emailed-code confirmation", () => {
     expect(fixture.confirm).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await screen.findByRole("dialog", { name: "Confirm this payout" })).toBeVisible();
+    const dialog = await screen.findByRole("dialog", { name: "Confirm this payout" });
+    // The actual confirmation enters from opacity 0; mounted is not yet visible.
+    await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
     expect(screen.getByText("fixture@example.invalid")).toBeVisible();
     expect(fixture.request).toHaveBeenCalledExactlyOnceWith("fixture-brand", 5000);
     const code = screen.getByRole("textbox", { name: "Confirmation code" });
@@ -65,7 +67,9 @@ describe("payout request emailed-code confirmation", () => {
 
     fireEvent.change(code, { target: { value: "123456" } });
     fireEvent.click(release);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Fixture code rejected");
+    const rejection = await screen.findByRole("alert");
+    await waitFor(() => expect(rejection).toBeVisible(), { timeout: 5000 });
+    expect(rejection).toHaveTextContent("Fixture code rejected");
     expect(code).toHaveValue("");
     expect(onSubmitted).not.toHaveBeenCalled();
     expect(screen.queryByText("Payout requested")).not.toBeInTheDocument();
@@ -78,5 +82,5 @@ describe("payout request emailed-code confirmation", () => {
     expect(screen.getByRole("link", { name: "View payout history" })).toHaveAttribute("href", "/store/payouts");
     expect(fixture.confirm.mock.calls).toEqual([["fixture-brand", "123456"], ["fixture-brand", "654321"]]);
     await waitFor(() => expect(onSubmitted).toHaveBeenCalledTimes(1));
-  });
+  }, 15000);
 });
