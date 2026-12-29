@@ -29,6 +29,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
   const deniedWrites: string[] = [];
   const deniedExternalDocuments: string[] = [];
   const deniedProviders: string[] = [];
+  let rejectedProtectedReads = 0;
   await context.addInitScript(({ profile, token, signedIn }) => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,thirdPartySignIn:false,updatedAt:'2026-12-01T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
@@ -73,7 +74,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
     if (method === 'OPTIONS') return route.fulfill({status:204,headers});
     if (['GET','POST'].includes(method) && /\/auth\/(profile|refresh|me)$/.test(path)) {
       const revoked = emailChangeRevocation?.revoked ? emailChangeRevocation : passwordResetRevocation?.revoked ? passwordResetRevocation : undefined;
-      if (revoked) { revoked.rejectedReads++; return reply(401,{message:'Session expired'}); }
+      if (revoked) { revoked.rejectedReads++; rejectedProtectedReads++; return reply(401,{message:'Session expired'}); }
       if (method === 'GET' && path.endsWith('/auth/profile') && profileFault && req.frame().page() === profileFault.page) {
         if (profileFault.enabled) {
           profileFault.failures++;
@@ -138,7 +139,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
     expect(deniedExternalDocuments).toEqual([]);
     expect(deniedProviders).toEqual([]);
   };
-  return {requests,assertIsolated};
+  return {requests,assertIsolated,rejectedProtectedReads:()=>rejectedProtectedReads};
 }
 
 function authRequests(fixture: Awaited<ReturnType<typeof installFixture>>, suffix: string) {
@@ -490,8 +491,8 @@ test('AUTH01 signed-out successful reset invalidates two independent synthetic b
   // authority fixture. This is not real password reset or a physical device.
   const revocation:EmailChangeRevocation={revoked:false,rejectedReads:0};
   const resetFixture=await installFixture(context,false,undefined,false,undefined,false,revocation);
-  const firstContext=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900}});
-  const secondContext=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900}});
+  const firstContext=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},serviceWorkers:'block'});
+  const secondContext=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},serviceWorkers:'block'});
   try{
     const firstFixture=await installFixture(firstContext,true,undefined,false,undefined,false,revocation);
     const secondFixture=await installFixture(secondContext,true,undefined,false,undefined,false,revocation);
@@ -512,7 +513,7 @@ test('AUTH01 signed-out successful reset invalidates two independent synthetic b
     await page.getByRole('button',{name:'Reset Password',exact:true}).click();
     await expect.poll(()=>revocation.revoked).toBe(true);
     const confirmations=authRequests(resetFixture,'/password-reset/confirm');
-    expect(confirmations).toHaveLength(1);
+    expect(confirmations.map(request=>request.body)).toEqual([{token:'synthetic-reset-authority',newPassword:simulatedPassword}]);
     expect(confirmations[0].credentialsPresent).toBe(false);
     expect(confirmations[0].referrerPresent).toBe(false);
     await assertTokenPolicy(page,2);
@@ -522,7 +523,8 @@ test('AUTH01 signed-out successful reset invalidates two independent synthetic b
       await expect(old.getByRole('button',{name:/Profile menu/})).toHaveCount(0);
       await expect(old.getByLabel('Email Address',{exact:true})).toBeVisible();
     }
-    expect(revocation.rejectedReads).toBeGreaterThanOrEqual(2);
+    expect(firstFixture.rejectedProtectedReads()).toBeGreaterThan(0);
+    expect(secondFixture.rejectedProtectedReads()).toBeGreaterThan(0);
     for(const fixture of [resetFixture,firstFixture,secondFixture]) fixture.assertIsolated();
   }finally{
     await firstContext.close();
