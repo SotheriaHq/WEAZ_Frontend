@@ -3109,6 +3109,7 @@ const EditProduct: React.FC = () => {
   const handleReorderMedia = useCallback(
     async (fromIndex: number, toIndex: number) => {
       if (!isEditMode || !productId || saving || submitLockRef.current ||
+          draftMediaSlotEditRef.current?.productId === productId ||
           preparingMediaRef.current || persistedReplacementActiveRef.current ||
           replacementRecoveryRequiredRef.current || mediaHydrationCountRef.current ||
           mediaWriteCountRef.current || fromIndex === toIndex || toIndex < 0 ||
@@ -3683,14 +3684,15 @@ const EditProduct: React.FC = () => {
                 <section aria-label="Saved image order" className="mt-4">
                   <p className="text-sm font-medium text-theme-primary">Image order</p>
                   <p className="text-xs text-theme-secondary">Move other images earlier or later. The cover stays first.</p>
+                  {draftMediaSlotEditRef.current?.productId === productId && <p role="status" className="text-xs text-theme-secondary">Save your view-slot changes before reordering.</p>}
                   {!mediaUrls[0]?.isPrimary && <p role="status" className="text-xs text-theme-secondary">Reordering is unavailable until the saved cover is first.</p>}
                   <ol className="mt-2 space-y-1">
                     {mediaUrls.map((item, index) => (
                       <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
                         <span>{index + 1}. {normalizeMediaViewSlot(item.viewSlot, index).replaceAll("_", " ")}{item.isPrimary ? " · Cover" : ""}</span>
                         <span className="flex gap-2">
-                          <button type="button" aria-label={`Move image ${index + 1} earlier`} disabled={index <= 1 || !mediaUrls[0]?.isPrimary || saving || preparingMedia || Boolean(replacementRecoveryMessage)} onClick={() => void handleReorderMedia(index, index - 1)}><ChevronUp aria-hidden="true" size={20} /></button>
-                          <button type="button" aria-label={`Move image ${index + 1} later`} disabled={index === 0 || index === mediaUrls.length - 1 || !mediaUrls[0]?.isPrimary || saving || preparingMedia || Boolean(replacementRecoveryMessage)} onClick={() => void handleReorderMedia(index, index + 1)}><ChevronDown aria-hidden="true" size={20} /></button>
+                          <button type="button" aria-label={`Move image ${index + 1} earlier`} disabled={index <= 1 || !mediaUrls[0]?.isPrimary || draftMediaSlotEditRef.current?.productId === productId || saving || preparingMedia || Boolean(replacementRecoveryMessage)} onClick={() => void handleReorderMedia(index, index - 1)}><ChevronUp aria-hidden="true" size={20} /></button>
+                          <button type="button" aria-label={`Move image ${index + 1} later`} disabled={index === 0 || index === mediaUrls.length - 1 || !mediaUrls[0]?.isPrimary || draftMediaSlotEditRef.current?.productId === productId || saving || preparingMedia || Boolean(replacementRecoveryMessage)} onClick={() => void handleReorderMedia(index, index + 1)}><ChevronDown aria-hidden="true" size={20} /></button>
                         </span>
                       </li>
                     ))}
