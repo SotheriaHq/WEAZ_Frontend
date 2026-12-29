@@ -170,6 +170,76 @@ describe('CustomOrderComposerPage', () => {
   });
 
   it('renders and submits freeform measurement keys resolved from the active configuration', async () => {
+    getById.mockResolvedValue({
+      id: 'configuration-1',
+      brandId: 'brand-1',
+      sourceType: 'PRODUCT',
+      sourceId: 'product-1',
+      title: 'Bespoke blazer',
+      buyerInstructionText: 'Add precise body measurements.',
+      requiredMeasurementKeys: ['WOMEN_WAIST'],
+      requiredFreeformPointIds: ['point-shoulder'],
+      resolvedRequiredMeasurementKeys: ['WOMEN_WAIST', 'BRAND_SHOULDER'],
+      requiredMeasurementPoints: [
+        {
+          id: 'point-shoulder',
+          key: 'BRAND_SHOULDER',
+          label: 'Shoulder',
+          description: 'Brand-specific shoulder measurement.',
+          minValueCm: 1,
+          maxValueCm: 300,
+        },
+      ],
+      baseProductionCharge: '120000',
+      fabricCostPerYard: '10000',
+      rushEnabled: false,
+      rushFee: null,
+      productionLeadDays: 7,
+      deliveryMinDays: 2,
+      deliveryMaxDays: 5,
+      deliveryScope: 'Nigeria',
+      revisionPolicy: 'One revision.',
+      returnPolicy: 'No returns.',
+      defectPolicy: 'Defects only.',
+      fabricSourcingMode: 'BRAND_SOURCED',
+      isActive: true,
+      currentVersion: 1,
+      brand: { id: 'brand-1', name: 'Ada Atelier' },
+      rules: [],
+      versions: [{ id: 'version-1', version: 1, createdAt: '2026-03-12T00:00:00.000Z' }],
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/custom-orders/new?configurationId=configuration-1']}>
+        <Routes>
+          <Route path="/custom-orders/new" element={<CustomOrderComposerPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Bespoke blazer')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getAllByPlaceholderText('0')[0], { target: { value: '70' } });
+    fireEvent.change(screen.getAllByPlaceholderText('0')[1], { target: { value: '40' } });
+    fireEvent.click(screen.getByText(/I confirm these measurement values/i).closest('label')!.querySelector('input')!);
+    fireEvent.click(screen.getByText(/I confirm these measurements were reviewed/i).closest('label')!.querySelector('input')!);
+    fireEvent.click(screen.getByRole('button', { name: /Lock price preview/i }));
+
+    await waitFor(() => {
+      expect(previewPrice).toHaveBeenCalledWith(
+        expect.objectContaining({
+          measurementValues: expect.objectContaining({
+            WOMEN_WAIST: 70,
+            BRAND_SHOULDER: 40,
+          }),
+        }),
+      );
+    });
+  });
+
+  it('uses the canonical monetary role for all quoted charges, including zero values and rush', async () => {
     previewPrice.mockResolvedValue({ quoteStatus: 'AUTO_PRICED', configurationVersionId: 'version-1', checkoutIntentId: 'intent-1', currency: 'NGN', buyerPriceSummary: { grandTotal: 160000, currency: 'NGN', subtotal: 150000, fabricCharge: 20000, rushFee: 10000, queueJumpFee: 0, vatAmount: 0, shippingFee: 10000 } });
     getById.mockResolvedValue({
       id: 'configuration-1',
