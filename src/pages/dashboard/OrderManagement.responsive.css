@@ -47,3 +47,10 @@
 .aru-studio-order-list.wiez-card-base:is(:hover, :focus, :active) {
   transform: none;
 }
+
+/* The shared focus reset clears Tailwind ring variables. Use the themed ring
+   directly so keyboard focus remains visible on these borderless controls. */
+.aru-studio-order-category:focus-visible,
+.aru-studio-order-search:focus-visible {
+  box-shadow: 0 0 0 2px var(--wiez-ring);
+}
