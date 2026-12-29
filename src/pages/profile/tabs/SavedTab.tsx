@@ -245,36 +245,39 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
       {savedItems.map((item, index) => {
         const unavailable = item.isContentAvailable === false;
         const title = unavailable ? 'Unavailable item' : item.title;
+        const actions = (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              void unclip(item);
+            }}
+            aria-label={`${UNCLIP_LABEL} ${title}`}
+            title={UNCLIP_LABEL}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-black/45 text-base leading-none text-white backdrop-blur-sm transition hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <span className="inline-flex items-center justify-center" aria-hidden="true">
+              <AruIcon name="clip" size={17} active theme="dark" />
+            </span>
+          </button>
+        );
+        if (unavailable) {
+          return <ContentTile key={item.id} className="mb-3 sm:mb-6" title={title} disabled actions={actions} />;
+        }
         return <ContentTile
           key={item.id}
           className="mb-3 sm:mb-6"
-          title={title}
-          subtitle={unavailable ? null : item.brand.label}
-          priceLabel={unavailable ? null : formatClipsPrice(item)}
-          mediaUrl={unavailable ? null : item.thumbnail ?? null}
-          mediaAlt={title}
-          intrinsicMedia={!unavailable}
-          mediaWidth={unavailable ? undefined : item.thumbnailWidth}
-          mediaHeight={unavailable ? undefined : item.thumbnailHeight}
-          priority={!unavailable && index < 2}
-          onOpen={unavailable ? undefined : () => openItem(item)}
-          disabled={unavailable}
-          actions={
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                void unclip(item);
-              }}
-              aria-label={`${UNCLIP_LABEL} ${title}`}
-              title={UNCLIP_LABEL}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-black/45 text-base leading-none text-white backdrop-blur-sm transition hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <span className="inline-flex items-center justify-center" aria-hidden="true">
-                <AruIcon name="clip" size={17} active theme="dark" />
-              </span>
-            </button>
-          }
+          title={item.title}
+          subtitle={item.brand.label}
+          priceLabel={formatClipsPrice(item)}
+          mediaUrl={item.thumbnail ?? null}
+          mediaAlt={item.title}
+          intrinsicMedia
+          mediaWidth={item.thumbnailWidth}
+          mediaHeight={item.thumbnailHeight}
+          priority={index < 2}
+          onOpen={() => openItem(item)}
+          actions={actions}
         />;
       })}
       </Masonry>
