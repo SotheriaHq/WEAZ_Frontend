@@ -51,6 +51,9 @@ jobs:
       - name: Runway Stage restoration isolated browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'the Stage view control restores the selected design and panel geometry after Gallery'
 
+      - name: Isolated persisted product image sequence browser regression
+        run: npx playwright test --config playwright.studio-create-product.config.ts --grep 'persisted sequence reorder|unsaved view-slot swap defers sequence reorder'
+
       - name: Compact Studio Reviews
         run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx src/components/reviews/reviewDisplay.test.ts src/pages/account/MyReviewsPage.test.tsx src/pages/account/myReviewPresentation.test.ts
 
