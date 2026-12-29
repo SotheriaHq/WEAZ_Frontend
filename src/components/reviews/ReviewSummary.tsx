@@ -7,6 +7,7 @@ type ReviewSummaryProps = {
 
 export default function ReviewSummary({ summary }: ReviewSummaryProps) {
   const total = summary.reviewCount;
+  if (!Number.isInteger(total) || total <= 0 || !Number.isFinite(summary.averageRating) || summary.averageRating < 1 || summary.averageRating > 5) return null;
   const ratingRows = [5, 4, 3, 2, 1].map((rating) => {
     const count = summary.ratingBreakdown[rating as 1 | 2 | 3 | 4 | 5] ?? 0;
     return {
@@ -27,7 +28,7 @@ export default function ReviewSummary({ summary }: ReviewSummaryProps) {
             {'★'.repeat(Math.round(summary.averageRating || 0)).padEnd(5, '☆')}
           </div>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {total} verified review{total === 1 ? '' : 's'}
+            {total} review{total === 1 ? '' : 's'}
           </p>
         </div>
 

@@ -26,8 +26,7 @@ const emptySummary: ReviewSummaryDto = {
   },
 };
 
-const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ productId }) => {
-  const currentUserId = useSelector((state: RootState) => state.user.profile?.id ?? null);
+const ProductReviewSectionContent: React.FC<ProductReviewSectionProps & { currentUserId: string | null }> = ({ productId, currentUserId }) => {
   const [items, setItems] = useState<ReviewDto[]>([]);
   const [summary, setSummary] = useState<ReviewSummaryDto>(emptySummary);
   const [loading, setLoading] = useState(true);
@@ -76,6 +75,7 @@ const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ productId }
     if (!editingReview) return;
     const updated = await reviewApi.updateReview(editingReview.id, payload);
     setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+    void loadReviews();
     setEditingReview(null);
     toast.success('Review updated');
   };
@@ -86,7 +86,7 @@ const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ productId }
     try {
       await reviewApi.deleteReview(deleteReview.id);
       setItems((current) => current.filter((item) => item.id !== deleteReview.id));
-      setSummary((current) => ({ ...current, reviewCount: Math.max(0, current.reviewCount - 1) }));
+      void loadReviews();
       toast.success('Review deleted');
       setDeleteReview(null);
     } catch (nextError) {
@@ -107,7 +107,7 @@ const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ productId }
           Reviews
         </div>
         <h2 className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
-          Verified buyer feedback
+          Buyer feedback
         </h2>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           Reviews come from completed ARU orders and are optional for buyers.
@@ -137,10 +137,10 @@ const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ productId }
 
           {sortedItems.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-gray-300 p-8 text-center dark:border-white/15">
-              <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">No verified reviews yet.</p>
-              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{summary.reviewCount === 0 ? 'No reviews yet.' : 'Review list unavailable.'}</p>
+              {summary.reviewCount === 0 && <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
                 The first completed-order review for this product will appear here.
-              </p>
+              </p>}
             </div>
           ) : (
             <div className="space-y-3">
@@ -173,6 +173,11 @@ const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ productId }
       />
     </section>
   );
+};
+
+const ProductReviewSection: React.FC<ProductReviewSectionProps> = ({ productId }) => {
+  const currentUserId = useSelector((state: RootState) => state.user.profile?.id ?? null);
+  return <ProductReviewSectionContent key={JSON.stringify([productId, currentUserId])} productId={productId} currentUserId={currentUserId} />;
 };
 
 export default ProductReviewSection;

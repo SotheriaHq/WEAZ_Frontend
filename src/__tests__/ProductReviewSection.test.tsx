@@ -44,8 +44,29 @@ describe('ProductReviewSection', () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByText('Verified buyer feedback')).not.toBeInTheDocument();
+      expect(screen.queryByText('Buyer feedback')).not.toBeInTheDocument();
     });
+  });
+
+  it('shows an actual empty state without a zero-star score', async () => {
+    vi.mocked(reviewApi.getProductReviews).mockResolvedValue({ items: [], summary: {
+      averageRating:0, reviewCount:0, ratingBreakdown:{1:0,2:0,3:0,4:0,5:0}, satisfactionDistribution:{NONE:0,ANGRY:0,SAD:0,OKAY:0,HAPPY:0,EXCITED:0}
+    }, nextCursor:null });
+    render(<ProductReviewSection productId="product-1" />);
+    expect(await screen.findByText('No reviews yet.')).toBeVisible();
+    expect(screen.queryByText('0.0')).not.toBeInTheDocument();
+    expect(screen.queryByText('0 verified reviews')).not.toBeInTheDocument();
+  });
+
+  it('renders the true aggregate but calls an empty partial list unavailable', async () => {
+    vi.mocked(reviewApi.getProductReviews).mockResolvedValue({ items: [], summary: {
+      averageRating:4, reviewCount:2, ratingBreakdown:{1:0,2:0,3:0,4:2,5:0}, satisfactionDistribution:{NONE:0,ANGRY:0,SAD:0,OKAY:0,HAPPY:2,EXCITED:0}
+    }, nextCursor:null });
+    render(<ProductReviewSection productId="product-1" />);
+    expect(await screen.findByText('4.0')).toBeVisible();
+    expect(screen.getByText('2 reviews')).toBeVisible();
+    expect(screen.getByText('Review list unavailable.')).toBeVisible();
+    expect(screen.queryByText('2 verified reviews')).not.toBeInTheDocument();
   });
 
   it('shows a recoverable error when the reviews request fails', async () => {
