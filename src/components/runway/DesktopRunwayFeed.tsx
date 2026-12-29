@@ -216,8 +216,8 @@ export default function DesktopRunwayFeed({items, initialDesignId, initialMediaI
         <RunwayGuide key={accountId ?? "guest"} actorId={accountId} auto={!focusComments}>
           {/* Reels, not a gallery: no position counter (a feed can hold
               millions of looks), only up and down cues on the media itself. */}
-          <button type="button" onClick={() => move(index - 1)} onKeyDown={handleStageKey} aria-disabled={index === 0} aria-label="Previous design">↑</button>
-          <button type="button" onClick={() => move(index + 1)} onKeyDown={handleStageKey} aria-disabled={index === source.length - 1} aria-label="Next design">↓</button>
+          <button type="button" onClick={() => step(-1)} onKeyDown={handleStageKey} aria-disabled={index === 0} aria-label="Previous design">↑</button>
+          <button type="button" onClick={() => step(1)} onKeyDown={handleStageKey} aria-disabled={index === source.length - 1} aria-label="Next design">↓</button>
         </RunwayGuide>
         {!hasExplored && source.length > 1 ? <span className="desktop-runway-scroll-cue">Scroll to explore <span aria-hidden="true" className="desktop-runway-scroll-chevron">⌄</span></span> : null}
         <div ref={viewport} className="desktop-runway-viewport" role="region" aria-label="Scroll through designs" tabIndex={0}

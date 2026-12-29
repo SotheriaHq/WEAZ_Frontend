@@ -29,6 +29,7 @@ export const hasSeenTour = (
   userId?: string | null,
 ): boolean => {
   const scoped = userScopedKey(tourKey, userId);
+  if (tourKey === 'wiez_tour_runway_web' && scoped) return readFlag(scoped);
   if (scoped && readFlag(scoped)) return true;
   return readFlag(tourKey);
 };

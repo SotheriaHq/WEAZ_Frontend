@@ -19,33 +19,48 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false) {
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }, hydration?: { detailGate: Promise<void>; mediaGate: Promise<void>; detailRequested: number; mediaRequested: number }) {
+  const themedImage = (index:number) => theme==='dark' ? 'data:image/svg+xml;utf8,'+encodeURIComponent(decodeURIComponent(image(index).split(',')[1]).replaceAll('#eee5d8','#10131b').replaceAll('#b9a999','#202736')) : image(index);
   let oldRequested = false;
   let releaseOld = () => {};
   const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
   let currentRequests = 0;
   const conversationReads:string[]=[];
   const attemptedSends:string[]=[];
-  const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN'}:null;
-  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId})).toString('base64url')+'.sig';
+  const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN',themePreference:theme}:null;
+  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId,sid:'44444444-4444-4444-8444-444444444444',authVersion:0,role:'User'})).toString('base64url')+'.sig';
   if(profile) await page.addInitScript(({profile,token})=>{localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile,token});
 
-  await page.addInitScript(() => {
+  await page.addInitScript((theme) => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
     localStorage.setItem('wiez.consent',consent);
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  });
+    localStorage.setItem('theme',theme);
+    localStorage.setItem('wiez.theme',theme);
+  }, theme);
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
+    if (hydration && url.origin === origin && path.startsWith('/__runway_fixture_media/')) {
+      hydration.mediaRequested++;
+      await hydration.mediaGate;
+      const index = Number(path.split('/').pop()?.replace('.svg',''));
+      return route.fulfill({status:200,contentType:'image/svg+xml',body:decodeURIComponent(image(index).split(',')[1])});
+    }
     if (url.protocol === 'data:' || (url.origin === origin && ['document','script','stylesheet','font','image','media'].includes(req.resourceType()))) return route.continue();
     const headers = {'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers'] ?? 'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
-    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')) return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')||path.endsWith('/users/me/profile')) return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+    if(path.endsWith('/users/me/runway-guide/mark') && req.method()==='POST') {
+      if (!profile || !guideState) return ok({});
+      guideState.requests += 1;
+      if (guideState.unavailable) return route.fulfill({status:503,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic guide unavailable'})});
+      const claimed = !guideState.seen;
+      guideState.seen = true;
+      return ok({seen:true,claimed});
+    }
     if(path.endsWith('/custom-order-configuration')) return auth?ok({id:'fixture-configuration'}):ok({});
     if(path.endsWith('/messaging/conversations/resolve')) {
       conversationReads.push(url.searchParams.get('brandId')??'');
@@ -69,13 +84,18 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
       const pinned=url.searchParams.get('feedMode')==='searchPinned';
       const tag=url.searchParams.get('tag');
       const items=pinned&&anchor ? raw.filter(item=>item.collectionId===anchor) : tag==='adire' ? raw.slice(0,1) : raw;
-      const visible=longDescription ? items.map(item => item.designId === 'col-1' ? {...item,collection:{...item.collection,description:'A detailed construction note. '.repeat(70)+'The final full sentence.'}} : item) : items;
+      const delayed = hydration ? items.map(item => ({...item,mediaUrl:origin+'/__runway_fixture_media/'+raw.indexOf(item)+'.svg'})) : theme==='dark' ? items.map(item => ({...item,mediaUrl:themedImage(raw.indexOf(item))})) : items;
+      const visible=longDescription ? delayed.map(item => item.designId === 'col-1' ? {...item,collection:{...item.collection,description:'A detailed construction note. '.repeat(70)+'The final full sentence.'}} : item) : delayed;
       return ok({items:mobileRail ? visible.map(item=>({...item,customAvailable:true,acceptsOrders:true,threadsCount:3,commentsCount:5})) : visible,hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:Boolean(anchor&&items.length),exhaustedReason:'NONE'});
     }
     const detail=path.match(/\/(?:designs|collections)\/(col-\d+)$/);
     if(detail){
       const index=raw.findIndex(item=>item.collectionId===detail[1]);
-      if(index>=0)return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:image(index)}},...(index===0?[{id:'media-1-angle',mediaType:'POST_IMAGE',file:{url:image(1)}}]:[])]});
+      if (index >= 0) {
+        if (hydration) { hydration.detailRequested++; await hydration.detailGate; }
+        const mediaUrl = (i:number) => hydration ? origin+'/__runway_fixture_media/'+i+'.svg' : themedImage(i);
+        return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:mediaUrl(index)}},...(index===0?[{id:'media-1-angle',mediaType:'POST_IMAGE',file:{url:mediaUrl(1)}}]:[])]});
+      }
     }
     if(path.endsWith('/comments-unified')){
       if(commentScenario && path.includes('/col-1/')){
@@ -421,14 +441,28 @@ test('real Runway current comments recover and an outgoing failure cannot replac
 });
 
 
-test('homepage desktop Gallery and skippable guide are available without removing stage interaction', async({page})=>{
+for (const theme of ['light','dark'] as const) test(`homepage desktop Gallery and skippable guide are available without removing stage interaction (${theme})`, async({page})=>{
   await page.setViewportSize({width:1363,height:850});
-  await installMocks(page);
+  await installMocks(page,false,false,theme==='dark'?{type:'REGULAR',existing:true}:undefined,false,theme,theme==='dark'?{seen:false,requests:0}:undefined);
   await page.goto('/');
   await dismissFixtureConsent(page);
   const stage=page.getByRole('region',{name:'Scroll through designs'});
   const guide=page.getByRole('region',{name:'Runway guide'});
   await expect(guide).toBeVisible();
+  await expect(page.getByRole('button',{name:'Runway help'})).toHaveCount(0);
+  await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+  await expect(page.locator('.desktop-runway-stage-controls')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  const controls = page.locator('.desktop-runway-media-rail');
+  await expect(controls).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  const railLabels=controls.locator('.thread-runway-count,.desktop-runway-media-rail-label');
+  await expect(railLabels).toHaveCount(2);
+  for(const label of await railLabels.all()) {
+    await expect(label).toBeVisible();
+    const style=await label.evaluate(el=>{const c=getComputedStyle(el);return {color:c.color,background:c.backgroundColor,shadow:c.textShadow};});
+    expect(style.color).toBe('rgb(255, 255, 255)');
+    expect(style.background).toBe('rgba(0, 0, 0, 0)');
+    expect(style.shadow).not.toBe('none');
+  }
   const stageWithGuide=await stage.boundingBox();
   expect(stageWithGuide).not.toBeNull();
   await expect(guide).toHaveCSS('position','fixed');
@@ -436,7 +470,30 @@ test('homepage desktop Gallery and skippable guide are available without removin
   expect(await stage.boundingBox()).toEqual(stageWithGuide);
   await guide.getByRole('button',{name:'Back'}).click();
   expect(await stage.boundingBox()).toEqual(stageWithGuide);
-  await stage.focus(); await stage.press('ArrowDown');
+  await stage.focus();
+  const samples = await stage.evaluate(async element => {
+    const before = element.getBoundingClientRect();
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    const snapshots: { stageY: number; stageH: number; slideY: number; slideH: number; transform: string; scroll: number }[] = [];
+    for (let i = 0; i < 25; i++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const slide = element.querySelector<HTMLElement>('.desktop-runway-slide');
+      if (!slide) continue;
+      const next = element.getBoundingClientRect();
+      const rect = slide.getBoundingClientRect();
+      snapshots.push({ stageY: next.y-before.y, stageH: next.height-before.height, slideY: rect.y-next.y, slideH: rect.height-next.height, transform: getComputedStyle(slide).transform, scroll: window.scrollY });
+    }
+    return snapshots;
+  });
+  expect(samples.length).toBeGreaterThan(0);
+  for(const frame of samples) {
+    expect(Math.abs(frame.stageY)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.stageH)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.slideY)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.slideH)).toBeLessThanOrEqual(2);
+    expect(frame.transform).toBe('none');
+    expect(frame.scroll).toBe(0);
+  }
   await expect(page.getByRole('complementary',{name:'Design information'}).getByRole('heading',{name:'Buba Set'})).toBeVisible();
   await guide.getByRole('button',{name:'Skip tour'}).click();
   await expect(guide).toHaveCount(0);
@@ -462,9 +519,7 @@ test('homepage desktop Gallery and skippable guide are available without removin
   await page.reload();
   await expect(page.getByRole('region',{name:'Scroll through designs'})).toBeVisible();
   await expect(guide).toHaveCount(0);
-  await page.getByRole('button',{name:'Runway help'}).click();
-  await expect(guide).toBeVisible();
-  await guide.getByRole('button',{name:'Skip tour'}).click();
+  await expect(page.getByRole('button',{name:'Runway help'})).toHaveCount(0);
   await page.locator('nav').getByRole('button',{name:'Gallery view'}).click();
   await expect(page).toHaveURL(/runwayView=gallery/);
   await expect(page.locator('nav').getByRole('button',{name:'Stage view'})).toBeVisible();
@@ -592,7 +647,12 @@ test.describe('Mobile Runway tap keeps the photo stationary', () => {
       await stationary();
       await expect(price).toBeVisible();
       const labels=stage.locator('.runway-reel-rail-label,.thread-runway-count');
-      await expect(labels).toHaveCount(3);
+      await expect(labels).toHaveCount(4);
+      await expect(stage.getByRole('button',{name:'Clip',exact:true})).toBeVisible();
+      const clipBounds = await stage.getByRole('button',{name:'Clip',exact:true}).boundingBox();
+      expect(clipBounds).not.toBeNull();
+      expect(clipBounds!.y).toBeGreaterThanOrEqual(0);
+      expect(clipBounds!.y + clipBounds!.height).toBeLessThanOrEqual(height);
       await expect(stage.getByText('Bag It',{exact:true})).toBeVisible();
       await expect(stage.getByText('5 Comments',{exact:true})).toBeVisible();
       for(const label of await labels.all()) {
@@ -695,4 +755,72 @@ test('the Stage view control restores the selected design and panel geometry aft
   }).toBeLessThanOrEqual(2);
   expect(await stage.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight)).toBeLessThanOrEqual(3);
+});
+
+test('signed-in Runway guide is claimed once across separate browser storage', async ({browser}) => {
+  const state = { seen:false, requests:0 };
+  const first = await browser.newContext({ baseURL:origin, serviceWorkers:'block', viewport:{width:1363,height:850} });
+  const other = await browser.newContext({ baseURL:origin, serviceWorkers:'block', viewport:{width:1363,height:850} });
+  try {
+    const a = await first.newPage(), b = await other.newPage();
+    await installMocks(a,false,false,{type:'REGULAR',existing:true},false,'light',state);
+    await installMocks(b,false,false,{type:'REGULAR',existing:true},false,'light',state);
+    await a.goto('/runway');
+    await dismissFixtureConsent(a);
+    const guideA = a.getByRole('region',{name:'Runway guide'});
+    await expect(guideA).toBeVisible();
+    await guideA.getByRole('button',{name:'Skip tour'}).click();
+    await b.goto('/runway');
+    await dismissFixtureConsent(b);
+    await expect.poll(()=>state.requests).toBeGreaterThanOrEqual(2);
+    await expect(b.getByRole('region',{name:'Scroll through designs'})).toBeVisible();
+    await expect(b.getByRole('region',{name:'Runway guide'})).toHaveCount(0);
+    await expect(b.getByRole('button',{name:'Runway help'})).toHaveCount(0);
+  } finally { await first.close(); await other.close(); }
+});
+
+
+test('first Runway stage frame stays fixed while detail and media hydrate', async ({page}) => {
+  await page.setViewportSize({width:1363,height:850});
+  let releaseDetail!:()=>void, releaseMedia!:()=>void;
+  const hydration={detailGate:new Promise<void>(resolve=>{releaseDetail=resolve;}),mediaGate:new Promise<void>(resolve=>{releaseMedia=resolve;}),detailRequested:0,mediaRequested:0};
+  await installMocks(page,false,false,undefined,false,'light',undefined,hydration);
+  await page.addInitScript(()=>{
+    type Frame = {stage:number[];slide:number[];scroll:number;overflow:number};
+    const target=window as typeof window & {runwayMountFrames?:Frame[]};
+    target.runwayMountFrames=[];
+    const sample=()=>{
+      const stage=document.querySelector('.desktop-runway-viewport');
+      const slide=stage?.querySelector('.desktop-runway-slide');
+      if(stage && slide){
+        const box=(el:Element)=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+        const bounds=box(stage);
+        if(bounds[2]>0&&bounds[3]>0)target.runwayMountFrames!.push({stage:bounds,slide:box(slide),scroll:window.scrollY,overflow:document.documentElement.scrollHeight-window.innerHeight});
+      }
+      if(target.runwayMountFrames!.length<240)requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  try {
+    await page.goto('/runway',{waitUntil:'domcontentloaded'});
+    const stage=page.getByRole('region',{name:'Scroll through designs'});
+    await expect(stage).toBeVisible();
+    await expect.poll(()=>hydration.detailRequested).toBeGreaterThan(0);
+    const frames=()=>page.evaluate(()=> (window as typeof window & {runwayMountFrames?:{stage:number[];slide:number[];scroll:number;overflow:number}[]}).runwayMountFrames??[]);
+    await expect.poll(async()=>(await frames()).length).toBeGreaterThanOrEqual(5);
+    const before=await frames();
+    releaseDetail();
+    await expect.poll(()=>hydration.mediaRequested).toBeGreaterThan(0);
+    await expect.poll(async()=>(await frames()).length).toBeGreaterThan(before.length+5);
+    const beforeMedia=await frames();
+    releaseMedia();
+    await expect(stage.locator('.desktop-runway-gallery-frame img').first()).toBeVisible();
+    await expect.poll(()=>stage.locator('.desktop-runway-gallery-frame img').first().evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
+    await expect.poll(async()=>(await frames()).length).toBeGreaterThan(beforeMedia.length+5);
+    const all=await frames();
+    for (const frame of all) {
+      for(const key of ['stage','slide'] as const) frame[key].forEach((value,index)=>expect(Math.abs(value-all[0][key][index])).toBeLessThanOrEqual(2));
+      expect(frame.scroll).toBe(0); expect(frame.overflow).toBeLessThanOrEqual(3);
+    }
+  } finally { releaseDetail(); releaseMedia(); }
 });
