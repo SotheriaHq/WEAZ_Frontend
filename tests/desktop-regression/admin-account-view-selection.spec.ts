@@ -84,3 +84,54 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [390, 1363]) {
+    test(`Admin settings area selection is neutral and preserves panel identity (${width}, ${theme})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 936 });
+      const writes = await installMocks(page, theme);
+      await page.goto('/admin/settings');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const group = page.getByRole('group', { name: 'Settings areas', exact: true });
+      const sla = group.getByRole('button', { name: 'SLA Config', exact: true });
+      const flags = group.getByRole('button', { name: 'Feature Flags', exact: true });
+      const slaPanel = page.getByRole('heading', { name: 'SLA Configurations', exact: true });
+      const flagsPanel = page.getByRole('heading', { name: 'Feature Flags', exact: true });
+      await expect(slaPanel).toBeVisible();
+      const geometry = async () => group.getByRole('button').evaluateAll(nodes => nodes.map(n => {
+        const e = n as HTMLElement;
+        return [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight];
+      }));
+      const initial = await geometry();
+      const verify = async (chosen: typeof sla, other: typeof sla) => {
+        await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+        await expect(other).toHaveAttribute('aria-pressed', 'false');
+        await expect(group.locator('button[aria-pressed=true]')).toHaveCount(1);
+        for (const button of [chosen, other]) {
+          await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+          await expect(button).toHaveCSS('box-shadow', 'none');
+        }
+        await expect.poll(() => chosen.evaluate(el => parseFloat(getComputedStyle(el).webkitTextStrokeWidth))).toBeGreaterThan(0);
+        await expect.poll(() => other.evaluate(el => parseFloat(getComputedStyle(el).webkitTextStrokeWidth))).toBe(0);
+        await expect(chosen).toHaveCSS('scale', '1.04');
+        expect(await geometry()).toEqual(initial);
+      };
+      await verify(sla, flags);
+      await flags.focus();
+      await expect(flags).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(flagsPanel).toBeVisible();
+      await expect(slaPanel).toHaveCount(0);
+      await flags.evaluate(el => (el as HTMLElement).blur());
+      await verify(flags, sla);
+      await sla.focus();
+      await expect(sla).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(slaPanel).toBeVisible();
+      await expect(flagsPanel).toHaveCount(0);
+      await sla.evaluate(el => (el as HTMLElement).blur());
+      await verify(sla, flags);
+      expect(writes).toEqual([]);
+    });
+  }
+}
