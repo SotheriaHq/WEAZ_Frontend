@@ -63,7 +63,7 @@ describe('store social links check syntax only',()=>{
     expect(normalizeStoreSocialProfile('instagram','https://www.instagram.com/atelier.one/?igsh=fixture#bio')).toBe('https://instagram.com/atelier.one');
     expect(normalizeStoreSocialProfile('twitter','twitter.com/atelier_one?s=20')).toBe('https://x.com/atelier_one');
     expect(normalizeStoreSocialProfile('tiktok','https://www.tiktok.com/@atelier.one?lang=en')).toBe('https://tiktok.com/@atelier.one');
-    for(const value of ['https://x.com/atelier','https://instagram.com/p/123','https://instagram.com/reel','https://instagram.com/one/../two','https://instagram.com/%61telier','https://instagram.com@evil.com/atelier','https://instagram.com.evil.com/atelier','https://instagram.com:443/atelier','https://іnstagram.com/atelier','atelier..one','@facebook.com'])expect(normalizeStoreSocialProfile('instagram',value)).toBeNull();
+    for(const value of ['https://x.com/atelier','https://instagram.com/p/123','https://instagram.com/reel','https://instagram.com/one/../two','https://instagram.com/%61telier','https://instagram.com@evil.com/atelier','https://instagram.com.evil.com/atelier','https://instagram.com:443/atelier','https://іnstagram.com/atelier','atelier..one','facebook.com','instagram.com'])expect(normalizeStoreSocialProfile('instagram',value)).toBeNull();
     expect(normalizeStoreSocialProfile('tiktok','https://tiktok.com/@atelier/video/123')).toBeNull();
     expect(normalizeStoreSocialProfile('tiktok','https://tiktok.com/atelier')).toBeNull();
     expect(normalizeStoreSocialProfile('twitter','https://x.com/atelier/status/123')).toBeNull();
@@ -91,6 +91,39 @@ describe('store social links check syntax only',()=>{
       expect(next).toBeEnabled();
       fireEvent.click(next);
       expect(onChange).toHaveBeenLastCalledWith({tiktok:'https://tiktok.com/@atelier.qa'});
+      expect(onContinue).toHaveBeenCalledOnce();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    }finally{fetchSpy.mockRestore();}
+  });
+  it.each(['@facebook.com','@instagram.com'])('accepts a valid explicit Instagram handle without inferring platform ownership: %s',(value)=>{
+    const fetchSpy=vi.spyOn(globalThis,'fetch').mockImplementation(()=>{throw new Error('Unexpected external fetch');});
+    try{
+      const canonical='https://instagram.com/'+value.slice(1);
+      expect(normalizeStoreSocialProfile('instagram',value)).toBe(canonical);
+      expect(normalizeStoreSocialProfile('instagram',value.slice(1))).toBeNull();
+      expect(normalizeStoreSocialProfile('tiktok','@instagram.com')).toBe('https://tiktok.com/@instagram.com');
+      expect(normalizeStoreSocialProfile('tiktok','instagram.com')).toBeNull();
+      expect(normalizeStoreSocialProfile('twitter','@instagram.com')).toBeNull();
+      const onContinue=vi.fn(),onSkip=vi.fn(),onChange=vi.fn();
+      render(<Fixture onContinue={onContinue} onSkip={onSkip} onChange={onChange}/>);
+      const field=screen.getByRole('textbox',{name:'Instagram handle or profile link'});
+      const next=screen.getByRole('button',{name:'Continue'});
+      for(const invalid of ['https://x.com/atelierqa',value.slice(1),'https://instagram.com/p/fixture']){
+        fireEvent.change(field,{target:{value:invalid}});
+        expect(field).toHaveValue(invalid);
+        expect(field).toHaveAttribute('aria-invalid','true');
+        expect(screen.getByRole('alert')).toHaveTextContent('not a post or share link');
+        expect(next).toBeDisabled();
+        fireEvent.click(next);
+        expect(onContinue).not.toHaveBeenCalled();
+      }
+      fireEvent.change(field,{target:{value}});
+      expect(field).toHaveAttribute('aria-invalid','false');
+      expect(screen.getByText('Link format valid')).toBeVisible();
+      expect(screen.queryByText('Handles Verified')).not.toBeInTheDocument();
+      expect(next).toBeEnabled();
+      fireEvent.click(next);
+      expect(onChange).toHaveBeenLastCalledWith({instagram:canonical});
       expect(onContinue).toHaveBeenCalledOnce();
       expect(fetchSpy).not.toHaveBeenCalled();
     }finally{fetchSpy.mockRestore();}

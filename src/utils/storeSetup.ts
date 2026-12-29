@@ -41,7 +41,7 @@ export function normalizeStoreSocialProfile(platform: StoreSocialLinkField, inpu
   if (!value) return '';
   if (value.length > STORE_SOCIAL_INPUT_MAX_LENGTH || unsafeLinkCharacters.test(value)) return null;
   let handle:string;
-  if (/^@?[A-Za-z0-9._]+$/.test(value) && !allSocialHosts.includes(value.replace(/^@/,'').toLowerCase())) {
+  if (/^@?[A-Za-z0-9._]+$/.test(value) && (value.startsWith('@') || !allSocialHosts.includes(value.toLowerCase()))) {
     handle = value.replace(/^@/,'');
   } else {
     // Validate the raw path, not URL-normalized traversal or encoded path segments.
