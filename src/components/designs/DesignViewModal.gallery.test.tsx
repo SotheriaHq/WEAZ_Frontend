@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   privateUrl: vi.fn(),
   sourceUrl: vi.fn(),
   ensurePatch: vi.fn(),
+  resolveConversation: vi.fn(),
 }));
 
 vi.mock('react-redux', () => ({
@@ -33,7 +34,7 @@ vi.mock('@/api/BrandApi', () => ({ brandApi: {
 } }));
 vi.mock('@/api/CommentsApi', () => ({ CommentsApi: {} }));
 vi.mock('@/api/MessagingApi', () => ({ messagingApi: {} }));
-vi.mock('@/lib/resolveExistingBrandConversation', () => ({ resolveExistingBrandConversation: vi.fn() }));
+vi.mock('@/lib/resolveExistingBrandConversation', () => ({ resolveExistingBrandConversation: mocks.resolveConversation }));
 vi.mock('@/features/clipping/useClipTarget', () => ({ default: () => ({ toggleClip: vi.fn() }) }));
 vi.mock('@/components/designs/DesignCommentsPanel', () => ({ default: () => null }));
 vi.mock('@/features/bagging/BagFlowProvider', () => ({ useBagFlow: () => ({}) }));
@@ -72,13 +73,13 @@ const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next imag
 const prev = () => fireEvent.click(screen.getByRole('button', { name: 'Previous image' }));
 const loadedSrc = () => gallery().querySelector('img')?.getAttribute('src');
 
-function mount(item = fixture, preferredMediaId?: string) {
+function mount(item = fixture, preferredMediaId?: string, actionsExpanded = false) {
   const target = document.createElement('div');
   document.body.appendChild(target);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = (selected: MarketItem = item) => <QueryClientProvider client={client}><MemoryRouter>
     <DesignViewModalContent open item={selected} onClose={() => {}} preferredMediaId={preferredMediaId}
-      embeddedPanel={{ target, commentsExpanded: false, actionsExpanded: false, detailsExpanded: false }} />
+      embeddedPanel={{ target, commentsExpanded: false, actionsExpanded, detailsExpanded: false }} />
   </MemoryRouter></QueryClientProvider>;
   const rendered = render(view());
   return { ...rendered, change: (nextItem: MarketItem = item) => rendered.rerender(view(nextItem)), target };
@@ -245,4 +246,28 @@ describe('desktop Runway gallery exact-slot rendering', () => {
     view.target.remove();
   });
 
+
+  it('opens and dismisses the real guest Message Brand sign-in prompt without conversation lookup', async () => {
+    mocks.publicUrl.mockResolvedValue(second);
+    mocks.resolveConversation.mockClear();
+    const view = mount(fixture, undefined, true);
+    try {
+      const message = screen.getByRole('button', { name: 'Message Brand' });
+      expect(message).toBeEnabled();
+      expect(screen.queryByRole('dialog', { name: 'Sign in to message this brand' })).toBeNull();
+      message.focus();
+      fireEvent.click(message);
+      const prompt = await screen.findByRole('dialog', { name: 'Sign in to message this brand' }, { timeout: 5000 });
+      expect(within(prompt).getByRole('button', { name: 'Sign In' })).toBeVisible();
+      expect(within(prompt).getByRole('button', { name: 'Create Account' })).toBeVisible();
+      expect(mocks.resolveConversation).not.toHaveBeenCalled();
+      fireEvent.click(within(prompt).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sign in to message this brand' })).toBeNull());
+      expect(message).toBeEnabled();
+      expect(mocks.resolveConversation).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      view.target.remove();
+    }
+  }, 10_000);
 });
