@@ -134,3 +134,31 @@ describe('Studio navbar surface', () => {
     expect(css).toContain('backdrop-filter: blur(var(--wiez-lg-blur-regular))');
   });
 });
+
+
+describe('Studio standard Orders status and search surfaces', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/pages/dashboard/OrderManagement.tsx'), 'utf8');
+  const orderCss = readFileSync(resolve(process.cwd(), 'src/pages/dashboard/OrderManagement.responsive.css'), 'utf8');
+  const filters = source.match(/<nav aria-label="Standard order categories"[\s\S]*?<\/nav>/)?.[0] ?? '';
+  const search = source.match(/<input[\s\S]*?aria-label="Search order ID or customer"[\s\S]*?\/>/)?.[0] ?? '';
+  it('keeps status categories neutral and scales only the selected text without underline', () => {
+    expect(filters).toContain("active ? 'scale-[1.08]' : ''");
+    expect(filters).toContain("aria-pressed={active}");
+    expect(filters).toContain('handleStatusChipClick(tab.value)');
+    expect(filters).toContain('motion-reduce:transition-none');
+    expect(filters).toContain('aru-studio-order-category');
+    expect(orderCss).toContain('.aru-studio-order-category:focus-visible');
+    expect(orderCss).toContain('filter: var(--aru-focus-lift)');
+    expect(filters).not.toMatch(/border-b|border-orange|text-orange/);
+  });
+  it('keeps the standard order search borderless, with visible focus and the existing search handler', () => {
+    expect(search).toContain('border-0 bg-transparent');
+    expect(search).toContain('aru-studio-order-search');
+    expect(orderCss).toContain('.aru-studio-order-search:focus-visible');
+    expect(orderCss).toContain('scale: var(--aru-scale-field)');
+    expect(orderCss).toContain('filter: var(--aru-focus-lift)');
+    expect(search).toContain('value={searchQuery}');
+    expect(search).toContain('setSearchQuery(event.target.value)');
+    expect(search).not.toMatch(/border-slate|dark:border|ring-orange/);
+  });
+});

@@ -606,7 +606,7 @@ const OrderManagement: React.FC = () => {
           are still too long at that size. `sm:flex-none` hands the row back to
           natural widths as soon as there is room for them.
         */}
-        <nav aria-label="Standard order categories" className="flex gap-0.5 border-b border-slate-200 dark:border-white/10 sm:gap-1">
+        <nav aria-label="Standard order categories" className="flex gap-0.5 sm:gap-1">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;
             return (
@@ -616,14 +616,16 @@ const OrderManagement: React.FC = () => {
                 onClick={() => handleStatusChipClick(tab.value)}
                 aria-pressed={active}
                 title={tab.label}
-                className={`min-w-0 flex-1 break-words border-b-2 px-1 py-2 text-[10px] font-bold uppercase tracking-tight transition sm:flex-none sm:px-3 sm:text-xs sm:tracking-wider ${
+                className={`min-w-0 flex-1 break-words aru-studio-order-category rounded-lg px-1 py-2 text-[10px] font-bold uppercase tracking-tight sm:flex-none sm:px-3 sm:text-xs sm:tracking-wider ${
                   active
-                    ? 'border-orange-500 text-orange-600 dark:text-orange-400'
-                    : 'border-transparent text-slate-400 hover:text-slate-700 dark:hover:text-white'
+                    ? 'text-theme'
+                    : 'text-theme-secondary hover:text-theme'
                 }`}
               >
-                <span className="sm:hidden">{tab.shortLabel}</span>
-                <span className="hidden sm:inline">{tab.label}</span>
+                <span className={`inline-block transition-transform motion-reduce:transition-none ${active ? 'scale-[1.08]' : ''}`}>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </span>
               </button>
             );
           })}
@@ -635,7 +637,7 @@ const OrderManagement: React.FC = () => {
             type="text"
             placeholder="Search order ID or customer"
             aria-label="Search order ID or customer"
-            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-orange-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            className="aru-studio-order-search min-w-0 flex-1 rounded-xl border-0 bg-transparent px-3.5 py-2 text-xs sm:text-sm text-theme outline-none placeholder:text-theme-secondary"
             value={searchQuery}
             onChange={(event) => {
               setSearchQuery(event.target.value);
