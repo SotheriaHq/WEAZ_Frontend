@@ -6,19 +6,26 @@ for (const theme of ['light', 'dark'] as const) {
     test(`Measurement guide selectors are neutral with stable hit areas (${width}, ${theme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 936 });
       const writes: string[] = [];
-      await page.addInitScript(theme => {
-        localStorage.setItem('theme', theme);
-        localStorage.setItem('wiez.theme', theme);
+      const actorId = '11111111-1111-4111-8111-111111111111';
+      const profile = { id: actorId, type: 'REGULAR', role: 'User', firstName: 'Synthetic', lastName: 'Shopper', username: 'fixture-shopper', email: 'shopper@example.test', isEmailVerified: true, themePreference: theme };
+      const token = 'eyJhbGciOiJub25lIn0.' + Buffer.from(JSON.stringify({ sub: actorId })).toString('base64url') + '.sig';
+      await page.addInitScript(({ profile, token }) => {
+        localStorage.setItem('ARU_ACCESS_TOKEN', token);
+        localStorage.setItem('ARU_USER', JSON.stringify(profile));
         localStorage.setItem('aru.consent', JSON.stringify({ version: 1, decidedAt: new Date().toISOString(), analytics: false, thirdPartySignIn: false }));
-      }, theme);
+      }, { profile, token });
       await page.route('**/*', async route => {
         const request = route.request();
         const url = new URL(request.url());
         if (url.protocol === 'data:' || (url.origin === origin && ['document', 'script', 'stylesheet', 'font', 'image', 'media'].includes(request.resourceType()))) return route.continue();
-        const headers = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET,OPTIONS', 'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? 'authorization,content-type' };
+        const headers = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? 'authorization,content-type' };
         if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-        if (url.pathname.endsWith('/auth/refresh')) return route.fulfill({ status: 401, headers, contentType: 'application/json', body: '{}' });
+        const ok = (data: unknown) => route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({ success: true, statusCode: 200, message: 'OK', data }) });
+        if (url.pathname.endsWith('/auth/refresh') && request.method() === 'POST') return ok({ accessToken: token, user: profile });
         if (!['GET', 'HEAD'].includes(request.method())) { writes.push(request.method() + ' ' + url.pathname); return route.abort(); }
+        if (url.pathname.includes('/auth/profile') || url.pathname.endsWith('/users/me')) return ok({ user: profile, ...profile });
+        if (url.pathname.endsWith('/notifications/unread-count')) return ok({ count: 0 });
+        if (url.pathname.endsWith('/notifications')) return ok({ items: [], hasNextPage: false });
         return route.fulfill({ status: url.pathname.includes('/auth/') ? 401 : 200, headers, contentType: 'application/json', body: JSON.stringify({ data: { displayChartFamily: 'UK' } }) });
       });
       await page.goto('/size-charts');
