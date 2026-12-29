@@ -115,7 +115,10 @@ describe('owner Clips unavailable audience response', () => {
     await waitFor(() => expect(client.getQueryData(['saved', 'me', 2, 'actor-b'])).toEqual([expect.objectContaining({ id: 'saved-b', targetId: 'opaque-product' })]));
     client.setQueryData(['saved', 'status', 'PRODUCT', 'opaque-product'], true);
     const reads = api.get.mock.calls.length;
-    await act(async () => { outcome === 'success' ? resolve({ data: {} }) : reject(new Error('old actor failure')); });
+    await act(async () => {
+      if (outcome === 'success') resolve({ data: {} });
+      else reject(new Error('old actor failure'));
+    });
     expect(client.getQueryData(['saved', 'me', 2, 'actor-b'])).toEqual([expect.objectContaining({ id: 'saved-b' })]);
     expect(client.getQueryData(['saved', 'status', 'PRODUCT', 'opaque-product'])).toBe(true);
     expect(api.get).toHaveBeenCalledTimes(reads);
