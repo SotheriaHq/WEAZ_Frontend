@@ -48,6 +48,9 @@ jobs:
       - name: ORDER-06 isolated overdue browser regression
         run: npx playwright test --config playwright.order06-overdue.config.ts
 
+      - name: Admin finance dates and responsive containment regression
+        run: npx playwright test --config playwright.admin-finance-presentation.config.ts
+
       - name: Runway Stage restoration isolated browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'the Stage view control restores the selected design and panel geometry after Gallery'
 
