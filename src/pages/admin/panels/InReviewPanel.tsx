@@ -234,18 +234,22 @@ const InReviewPanel: React.FC = () => {
               >
                 Reset
               </button>
-              <div className="inline-flex items-center rounded-xl border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
+              <div role="group" aria-label="Verification queue view" className="inline-flex items-center rounded-xl border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
                 <button
                   type="button"
                   onClick={() => setViewMode('table')}
-                  className={`rounded-lg px-2 py-1 transition ${viewMode === 'table' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                  aria-label="Table view"
+                  aria-pressed={viewMode === 'table'}
+                  className={`rounded-lg bg-transparent px-2 py-1 transition ${viewMode === 'table' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
                 >
                   📋
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode('cards')}
-                  className={`rounded-lg px-2 py-1 transition ${viewMode === 'cards' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                  aria-label="Card view"
+                  aria-pressed={viewMode === 'cards'}
+                  className={`rounded-lg bg-transparent px-2 py-1 transition ${viewMode === 'cards' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
                 >
                   ⊞
                 </button>
