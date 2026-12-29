@@ -1249,7 +1249,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     ) : null}
                   </div>
                   {item.customAvailable ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-pink-400/25 bg-pink-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-pink-600 dark:text-pink-400">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-theme-secondary">
                       <span className="inline-flex items-center" aria-hidden="true">
                         <AruIcon name="custom-made" size={13} active />
                       </span>

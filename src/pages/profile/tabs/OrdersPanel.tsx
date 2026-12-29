@@ -407,7 +407,7 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
 
               <div className="flex flex-col items-end text-right">
                 <p className="text-sm text-gray-500 dark:text-gray-400">Total</p>
-                <p className="money text-2xl font-extrabold tracking-tight text-[color:var(--wiez-action-brand)] sm:text-3xl">
+                <p className="money text-2xl font-extrabold tracking-tight aru-price-current sm:text-3xl">
                   {formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}
                 </p>
               </div>

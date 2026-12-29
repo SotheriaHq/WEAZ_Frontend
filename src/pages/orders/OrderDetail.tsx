@@ -253,7 +253,7 @@ const OrderDetail: React.FC = () => {
 
               <div className="ml-auto text-right">
                 <p className="text-sm text-gray-500">Total</p>
-                <p className="money text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
+                <p className="money text-2xl font-extrabold tracking-tight aru-price-current sm:text-3xl">
                   {formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}
                 </p>
                 {Number(order.shippingCost) > 0 ? (
