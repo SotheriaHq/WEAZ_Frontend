@@ -15,15 +15,16 @@ const collections=names.map((title,i)=>({
 }));
 const namesForOrders=Array.from({length:10},(_,i)=>'Synthetic customer with a deliberately long family name '+(i+1));
 const orderRows=namesForOrders.map((customerName,i)=>({id:'synthetic-order-'+i,customerName,customerEmail:'customer@example.test',createdAt:'2026-12-20T08:00:00Z',totalAmount:150000+i*28000,currency:'NGN',status:['PENDING','PROCESSING','SHIPPED','DELIVERED'][i%4],paymentStatus:'PAID',orderItems:[{id:'line-'+i,quantity:1,name:'Handwoven ceremonial apparel made to fit with a complete long product title '+(i+1),unitPrice:150000+i*28000,totalPrice:150000+i*28000,selectedSize:'M',selectedColor:'Indigo',thumbnail:cover}]}));
-async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded"){
+async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded", theme: "light" | "dark" = "light"){
   let mode = initialMode;
+  const ownerProfile = {...user, themePreference:theme};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
-  await page.addInitScript(({profile,tokenValue})=>{
+  await page.addInitScript(({profile,tokenValue,theme})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  },{profile:user,tokenValue:token});
+    localStorage.setItem('theme',theme);
+    localStorage.setItem('wiez.theme',theme);
+  },{profile:ownerProfile,tokenValue:token,theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -36,7 +37,8 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(path.endsWith('/messages/summaries')&&req.method()==='POST')return ok({items:[]});
     if(!['GET','HEAD'].includes(req.method())&&!path.endsWith('/auth/refresh'))return route.abort();
-    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:ownerProfile,...ownerProfile});
+    if(path.endsWith('/users/me/preferences'))return ok({themePreference:theme});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/brands/'+brandId+'/verification'))return ok({verificationStatus:'APPROVED'});
     if(path.endsWith('/store-collections/user/'+brandId)){
@@ -111,3 +113,59 @@ for(const viewport of sizes) test('complete Studio order identity and Details at
   expect(await list.evaluate(el=>el.scrollTop)).toBe(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
 });
+
+
+for (const fixture of [{ width: 620, height: 583, theme: 'dark' }, { width: 1280, height: 800, theme: 'light' }] as const) {
+  test('standard Orders neutral category and borderless keyboard search at '+fixture.width+' '+fixture.theme, async ({page}) => {
+    await page.setViewportSize({width:fixture.width,height:fixture.height});
+    await fenceExternal(page);
+    await installOwnerMocks(page, 'loaded', fixture.theme);
+    await page.goto('/studio?tab=orders');
+    await dismiss(page);
+    await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(fixture.theme==='dark');
+    const categories = page.getByRole('navigation',{name:'Standard order categories'});
+    const active = categories.getByRole('button',{pressed:true});
+    const pending = categories.getByRole('button',{name:'Pending',exact:true});
+    await expect(active).toHaveCount(1);
+    await expect(active).toBeVisible();
+    const readStyle = (el: Element, selected: boolean) => {
+      const css = getComputedStyle(el);
+      const marker = document.createElement('span');
+      marker.style.color = selected ? 'var(--text-primary)' : 'var(--text-secondary)';
+      el.append(marker);
+      const expectedColor = getComputedStyle(marker).color;
+      marker.remove();
+      const child = el.firstElementChild!;
+      const transform = getComputedStyle(child).transform;
+      const scale = transform === 'none' ? 1 : new DOMMatrix(transform).a;
+      return { color: css.color, expectedColor, borders: [css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth],
+        scale, buttonTransform: css.transform };
+    };
+    await expect.poll(async () => {
+      const result = await active.evaluate(readStyle,true);
+      return { neutral: result.color===result.expectedColor, borders:result.borders, scale:Math.round(result.scale*100), buttonTransform:result.buttonTransform };
+    }).toEqual({neutral:true,borders:['0px','0px','0px','0px'],scale:108,buttonTransform:'none'});
+    const inactive = await pending.evaluate(readStyle,false);
+    expect(inactive.color).toBe(inactive.expectedColor);
+    expect(inactive.scale).toBeCloseTo(1,2);
+    expect(inactive.borders).toEqual(['0px','0px','0px','0px']);
+    expect(await categories.evaluate(el=>getComputedStyle(el).borderBottomWidth)).toBe('0px');
+    await pending.click();
+    await expect(pending).toHaveAttribute('aria-pressed','true');
+    await expect.poll(async () => Math.round((await pending.evaluate(readStyle,true)).scale*100)).toBe(108);
+    expect((await pending.evaluate(readStyle,true)).color).toBe((await pending.evaluate(readStyle,true)).expectedColor);
+    const search = page.getByRole('textbox',{name:'Search order ID or customer'});
+    const normal = await search.evaluate(el=>{const c=getComputedStyle(el);return {borders:[c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth],shadow:c.boxShadow};});
+    expect(normal.borders).toEqual(['0px','0px','0px','0px']);
+    await search.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(search).toBeFocused();
+    await expect.poll(async()=>search.evaluate(el=>({visible:el.matches(':focus-visible'),shadow:getComputedStyle(el).boxShadow}))).toMatchObject({visible:true});
+    const focused = await search.evaluate(el=>{const c=getComputedStyle(el);return {shadow:c.boxShadow,borders:[c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth]};});
+    expect(focused.shadow).not.toBe('none');
+    expect(focused.shadow).not.toBe(normal.shadow);
+    expect(focused.borders).toEqual(['0px','0px','0px','0px']);
+    await noHorizontalOverflow(page);
+  });
+}
