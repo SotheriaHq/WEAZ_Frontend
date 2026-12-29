@@ -98,9 +98,8 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({ text, className = '' }) => {
           setVisible((prev) => !prev);
         }}
         className="inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold leading-none
-          bg-gray-200/80 dark:bg-white/10 text-gray-500 dark:text-gray-400
-          hover:bg-purple-100 dark:hover:bg-purple-500/20 hover:text-purple-600 dark:hover:text-purple-300
-          transition-all duration-150 cursor-help focus:outline-none focus:ring-1 focus:ring-purple-400/40"
+          bg-transparent text-theme-secondary hover:text-theme
+          transition-colors duration-150 cursor-help focus:outline-none focus-visible:[filter:var(--aru-focus-lift)]"
       >
         i
       </span>
