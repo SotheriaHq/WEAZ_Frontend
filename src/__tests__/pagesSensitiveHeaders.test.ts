@@ -3,7 +3,7 @@ import { onRequest } from '../../functions/_middleware';
 import { onRequestGet } from '../../functions/api/location';
 
 describe('Pages sensitive response headers', () => {
-  it.each(['/email/verify', '/change-email/confirm', '/studio/store', '/admin', '/orders/one'])(
+  it.each(['/email/verify', '/email/sign-in', '/email/reset', '/change-email/confirm', '/studio/store', '/admin', '/orders/one'])(
     'protects the response on %s without changing its status, body or CSP',
     async (path) => {
       const next = vi.fn().mockResolvedValue(new Response('fixture', {

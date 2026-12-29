@@ -1,10 +1,10 @@
-# WIEZ (weaz.me)
+# ARU (weaz.me)
 
 > African fashion social commerce marketplace — discover designs, shop brands, commission custom pieces.
 
 ## About
 
-WIEZ is a social commerce platform for fashion and design. Public content includes brand storefronts, product listings, runway designs, and collections.
+ARU is a social commerce platform for fashion and design. Public content includes brand storefronts, product listings, runway designs, and collections.
 
 ## Canonical public URLs
 
@@ -23,4 +23,4 @@ WIEZ is a social commerce platform for fashion and design. Public content includ
 
 ## Contact
 
-- Support: support@wiez.me
+- Support: support@weaz.me
