@@ -19,7 +19,7 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: 'light'|'dark' = 'light') {
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }) {
   let oldRequested = false;
   let releaseOld = () => {};
   const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
@@ -27,7 +27,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
   const conversationReads:string[]=[];
   const attemptedSends:string[]=[];
   const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN'}:null;
-  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId})).toString('base64url')+'.sig';
+  const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId,sid:'44444444-4444-4444-8444-444444444444',authVersion:0,role:'User'})).toString('base64url')+'.sig';
   if(profile) await page.addInitScript(({profile,token})=>{localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile,token});
 
   await page.addInitScript((theme) => {
@@ -46,6 +46,14 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')) return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+    if(path.endsWith('/users/me/runway-guide/mark') && req.method()==='POST') {
+      if (!profile || !guideState) return ok({});
+      guideState.requests += 1;
+      if (guideState.unavailable) return route.fulfill({status:503,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic guide unavailable'})});
+      const claimed = !guideState.seen;
+      guideState.seen = true;
+      return ok({seen:true,claimed});
+    }
     if(path.endsWith('/custom-order-configuration')) return auth?ok({id:'fixture-configuration'}):ok({});
     if(path.endsWith('/messaging/conversations/resolve')) {
       conversationReads.push(url.searchParams.get('brandId')??'');
@@ -720,4 +728,26 @@ test('the Stage view control restores the selected design and panel geometry aft
   }).toBeLessThanOrEqual(2);
   expect(await stage.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight)).toBeLessThanOrEqual(3);
+});
+
+test('signed-in Runway guide is claimed once across separate browser storage', async ({browser}) => {
+  const state = { seen:false, requests:0 };
+  const first = await browser.newContext({ viewport:{width:1363,height:850} });
+  const other = await browser.newContext({ viewport:{width:1363,height:850} });
+  try {
+    const a = await first.newPage(), b = await other.newPage();
+    await installMocks(a,false,false,{type:'REGULAR',existing:true},false,'light',state);
+    await installMocks(b,false,false,{type:'REGULAR',existing:true},false,'light',state);
+    await a.goto('/runway');
+    await dismissFixtureConsent(a);
+    const guideA = a.getByRole('region',{name:'Runway guide'});
+    await expect(guideA).toBeVisible();
+    await guideA.getByRole('button',{name:'Skip tour'}).click();
+    await b.goto('/runway');
+    await dismissFixtureConsent(b);
+    await expect.poll(()=>state.requests).toBeGreaterThanOrEqual(2);
+    await expect(b.getByRole('region',{name:'Scroll through designs'})).toBeVisible();
+    await expect(b.getByRole('region',{name:'Runway guide'})).toHaveCount(0);
+    await expect(b.getByRole('button',{name:'Runway help'})).toHaveCount(0);
+  } finally { await first.close(); await other.close(); }
 });

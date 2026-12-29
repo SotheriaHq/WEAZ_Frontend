@@ -9,6 +9,7 @@ import { hasSeenTour, markTourSeen } from '@/utils/tourPreferences';
 import DesktopRunwayFeed, { requiresRunwayDesignRestore, seededRunwayRank, uniqueRunwayDesigns } from './DesktopRunwayFeed';
 
 const mocks = vi.hoisted(() => ({ fetchDiscovery: vi.fn(), mediaKey: vi.fn() }));
+vi.mock('@/api/RunwayGuideApi', () => ({ claimRunwayGuide: vi.fn(async () => ({seen:true,claimed:true})), hasCurrentRunwaySession: () => false }));
 vi.mock('@/api/MarketApi', () => ({ getDesktopRunwayDiscovery: mocks.fetchDiscovery }));
 vi.mock('react-redux', () => ({useSelector: () => 'fixture-viewer'}));
 const render = (child: React.ReactElement) => {
@@ -289,10 +290,10 @@ describe('single-design stage input', () => {
     expect(hasSeenTour(key, 'fixture-another')).toBe(true);
     for (const actor of ['guest', 'fixture-another']) localStorage.removeItem(key + ':' + actor);
   });
-  it('shows a first-use guide once for the active actor, keeps stage navigation available, with no manual replay', () => {
+  it('shows a first-use guide once for the active actor, keeps stage navigation available, with no manual replay', async () => {
     localStorage.removeItem('wiez_tour_runway_web:fixture-viewer');
     const view=render(<DesktopRunwayFeed items={[a,b]}/>);
-    const guide=screen.getByRole('region',{name:'Runway guide'});
+    const guide=await screen.findByRole('region',{name:'Runway guide'});
     expect(guide).toHaveTextContent('1/3 · Explore looks');
     expect(view.container.contains(guide)).toBe(false);
     expect(guide.closest('.desktop-runway-stage')).toBeNull();

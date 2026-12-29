@@ -1,8 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { hasSeenTour, markTourSeen } from '@/utils/tourPreferences';
+import { claimRunwayGuide, hasCurrentRunwaySession } from '@/api/RunwayGuideApi';
 
 const KEY = 'wiez_tour_runway_web';
+const seenThisSession = new Set<string>();
 const steps = [
   { target: '.desktop-runway-stage-controls', title: 'Explore looks', body: 'Scroll or swipe up and down to move between looks, or use the up and down buttons on the photo. Use the left and right arrows to browse photos within a look.' },
   { target: '.desktop-runway-comment-composer', title: 'Join the conversation', body: 'Read comments in the details panel and write a comment without leaving the look. Comments scroll independently.' },
@@ -16,10 +18,30 @@ export default function RunwayGuide({actorId, auto, children}: {actorId?: string
   const panelId = useId();
   const controls = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const [step, setStep] = useState<number|null>(() => auto && !hasSeenTour(KEY, actor) ? 0 : null);
+  const [step, setStep] = useState<number|null>(null);
   const [rect, setRect] = useState<Rect|null>(null);
   const open = step !== null;
-  useEffect(() => { if (open) markTourSeen(KEY,actor); },[actor,open]);
+  useEffect(() => {
+    if (!auto) return;
+    let active = true;
+    if (!actorId) {
+      // Do not show the guest tour while a signed-in profile is hydrating.
+      if (!hasCurrentRunwaySession() && !hasSeenTour(KEY, actor) && !seenThisSession.has(actor)) {
+        seenThisSession.add(actor);
+        markTourSeen(KEY, actor);
+        setStep(0);
+      }
+    } else {
+      void claimRunwayGuide(actorId).then(result => {
+        if (!active || !result) return;
+        const alreadySeenHere = hasSeenTour(KEY, actor);
+        // Migrate only an existing per-actor marker; guest is unrelated.
+        markTourSeen(KEY, actor);
+        if (result.claimed && !alreadySeenHere) setStep(0);
+      });
+    }
+    return () => { active = false; };
+  }, [actor, actorId, auto]);
   const close = () => { markTourSeen(KEY,actor); setStep(null); };
   useLayoutEffect(() => {
     if (step === null) return;
