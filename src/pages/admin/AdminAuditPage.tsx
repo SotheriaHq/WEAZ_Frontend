@@ -281,7 +281,7 @@ const AdminAuditPage: React.FC = () => {
                       )}
                       {log.targetId && !targetName && (
                         <span className="text-gray-400 dark:text-gray-500 text-[11px] ml-1">
-                          ({log.targetId.slice(0, 8)})
+                          {log.targetType?.trim().toLowerCase() === 'user' ? 'Account reference hidden' : 'Reference unavailable'}
                         </span>
                       )}
                     </p>
