@@ -32,7 +32,7 @@ Paystack is currently the only gateway processing live payments on ARU. Where th
 ARU operates on a **zero-knowledge cardholder architecture**:
 * ARU servers, databases, and client applications **never capture, process, transmit, or store raw Primary Account Numbers (PAN), CVV security codes, or card PINs**;
 * All card entry forms are rendered in secure, sandboxed iframes or mobile WebBrowser SDK containers hosted directly by our PCI-DSS Level 1 certified gateways;
-* ARU retains only non-sensitive tokenized authorization references (`SavedPaymentMethod`), issuing bank identifiers, card brand labels, and masked display strings (e.g., `**** **** **** 4242`).
+* ARU retains only non-sensitive tokenized authorization references, issuing bank identifiers, card brand labels, and masked display strings (e.g., `**** **** **** 4242`).
 
 ### 2A. Payment Failure, Retry, and Order Expiration Logic
 * **Automated Gateway Retry Safeguards**: If an initial card authorization attempt fails due to transient issuer timeouts or 3D-Secure dropouts, our checkout engine permits up to three (3) re-authorization attempts within the active session.
@@ -63,7 +63,7 @@ ARU accepts payments globally. Supported checkout display currencies include Nig
 
 ### 4.2. Cryptographic Exchange Rate Snapshots
 To protect buyers and sellers from intra-session foreign exchange volatility:
-* When a buyer selects an international currency, ARU generates a cryptographically signed **Exchange Rate Snapshot (`ExchangeRateSnapshot`)** locked to real-time interbank mid-market rates;
+* When a buyer selects an international currency, ARU generates a cryptographically signed **Exchange Rate Snapshot** locked to real-time interbank mid-market rates;
 * The exchange rate is guaranteed and **locked for exactly 15 minutes** from checkout session initialization;
 * If the checkout session is not completed within 15 minutes, the snapshot expires and the basket total recalibrates to prevailing live market rates prior to final card authorization.
 
@@ -114,7 +114,7 @@ Brands manage accrued earnings via the ARU Brand Dashboard:
 1. **Minimum Payout Threshold**: The minimum requestable payout amount is **₦5,000 NGN** (or foreign currency equivalent);
 2. **Payout Methods**: Direct automated clearing house (ACH/NIP) bank transfer to verified Nigerian bank accounts; international payouts for global brands are not currently supported;
 3. **Processing Timelines**: Payout requests initiated before 12:00 PM WAT on business days are processed within **24 to 48 banking hours**;
-4. **Pre-Payout Verification**: Brands must possess `APPROVED` KYC verification status and valid tax information before payout requests are disbursed.
+4. **Pre-Payout Verification**: Brands must possess approved KYC verification status and valid tax information before payout requests are disbursed.
 
 ---
 
@@ -161,7 +161,7 @@ ARU offers the recurring monthly brand custom-order subscriptions described belo
 ## 11. Security, Webhook Verification, and Idempotency
 
 1. **Cryptographic Webhook Signatures**: All communication between external payment gateways (Paystack) and ARU backend servers is authenticated via HMAC-SHA512 cryptographic signature verification to prevent spoofing;
-2. **Idempotency Safeguards**: All checkout initializations and payment capture requests utilize unique UUID v4 idempotency keys (`IdempotencyKey`) to prevent double-charging in the event of network dropouts, app restarts, or duplicate button taps.
+2. **Idempotency Safeguards**: All checkout initializations and payment capture requests utilize unique UUID v4 idempotency keys to prevent double-charging in the event of network dropouts, app restarts, or duplicate button taps.
 
 ---
 
