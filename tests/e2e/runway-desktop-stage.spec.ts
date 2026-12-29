@@ -625,7 +625,12 @@ test.describe('Mobile Runway tap keeps the photo stationary', () => {
       await stationary();
       await expect(price).toBeVisible();
       const labels=stage.locator('.runway-reel-rail-label,.thread-runway-count');
-      await expect(labels).toHaveCount(3);
+      await expect(labels).toHaveCount(4);
+      await expect(stage.getByRole('button',{name:'Clip',exact:true})).toBeVisible();
+      const clipBounds = await stage.getByRole('button',{name:'Clip',exact:true}).boundingBox();
+      expect(clipBounds).not.toBeNull();
+      expect(clipBounds!.y).toBeGreaterThanOrEqual(0);
+      expect(clipBounds!.y + clipBounds!.height).toBeLessThanOrEqual(height);
       await expect(stage.getByText('Bag It',{exact:true})).toBeVisible();
       await expect(stage.getByText('5 Comments',{exact:true})).toBeVisible();
       for(const label of await labels.all()) {
