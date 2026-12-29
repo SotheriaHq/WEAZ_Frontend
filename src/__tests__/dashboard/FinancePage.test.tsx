@@ -171,6 +171,25 @@ describe('FinancePage', () => {
     expect(api.requestPayout).not.toHaveBeenCalled();
   });
 
+  it.each([0, 1250])('styles the held priority fee without colouring the queue label (%s)', async (fee) => {
+    api.getHeldFunds.mockResolvedValue({ items: [{
+      id: 'priority-hold-fixture', title: 'Synthetic priority order', holdType: 'CUSTOM_ORDER',
+      currency: 'NGN', grossAmount: 10000, releasedNetAmount: 0, heldNetAmount: 9000,
+      status: 'HELD', queueLane: 'UP_NEXT', queueJumpHeldAmount: fee,
+    }] });
+    renderPage();
+    const held = await screen.findByRole('region', { name: 'Held Funds' });
+    await waitFor(() => expect(within(held).getAllByText(/Priority fee held:/)).toHaveLength(2));
+    for (const label of within(held).getAllByText(/Priority fee held:/)) {
+      expect(label).toHaveClass('text-gray-600', 'dark:text-gray-300');
+      expect(label.className).not.toMatch(/text-violet|font-semibold|font-bold/);
+      const amount = within(label).getByText(fee === 0 ? '₦0.00' : '₦1,250.00');
+      expect(amount).toHaveClass('font-bold', 'tabular-nums', 'text-[color:var(--wiez-action-brand)]');
+      expect(label).toHaveTextContent('Queue lane: UP NEXT');
+    }
+    expect(api.requestPayout).not.toHaveBeenCalled();
+  });
+
   it('lets the brand choose an amount and review it before any payout request', async () => {
     api.requestPayout.mockResolvedValue({ emailHint: 'b***@example.com', amount: 5000 });
     renderPage();

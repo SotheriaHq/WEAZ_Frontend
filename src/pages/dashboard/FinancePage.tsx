@@ -777,8 +777,8 @@ const FinancePage: React.FC = () => {
                       {String(hold.status || 'HELD').replaceAll('_', ' ')}
                     </span>
                   </span>
-                  {hold.queueLane ? <span className="mt-1 block text-xs text-violet-700 [overflow-wrap:anywhere] dark:text-violet-200">
-                    Queue lane: {hold.queueLane.replaceAll('_', ' ')} · Priority fee held: {formatCurrency(Number(hold.queueJumpHeldAmount ?? 0), hold.currency || currency)}
+                  {hold.queueLane ? <span className="mt-1 block text-xs text-gray-600 [overflow-wrap:anywhere] dark:text-gray-300">
+                    Queue lane: {hold.queueLane.replaceAll('_', ' ')} · Priority fee held: <strong className="font-bold tabular-nums text-[color:var(--wiez-action-brand)]">{formatCurrency(Number(hold.queueJumpHeldAmount ?? 0), hold.currency || currency)}</strong>
                   </span> : null}
                   {hold.frozenReason ? <span className="mt-1 block text-xs text-rose-600 [overflow-wrap:anywhere] dark:text-rose-300">{hold.frozenReason}</span> : null}
                 </button>
@@ -818,7 +818,7 @@ const FinancePage: React.FC = () => {
                   >
                     <td className="px-3 py-2 sm:px-4">
                       <div className="font-medium text-gray-900 dark:text-white">{hold.title}</div>
-                      {hold.queueLane ? <p className="mt-1 text-xs font-semibold text-violet-700 dark:text-violet-200">Queue lane: {hold.queueLane.replaceAll('_', ' ')}. Priority fee held: {formatCurrency(Number(hold.queueJumpHeldAmount ?? 0), hold.currency || currency)}.</p> : null}
+                      {hold.queueLane ? <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">Queue lane: {hold.queueLane.replaceAll('_', ' ')}. Priority fee held: <strong className="font-bold tabular-nums text-[color:var(--wiez-action-brand)]">{formatCurrency(Number(hold.queueJumpHeldAmount ?? 0), hold.currency || currency)}</strong>.</p> : null}
                       <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {formatHoldTypeLabel(hold.holdType)} {hold.referenceId ? `• ${formatReferenceCode(hold.referenceId, hold.holdType)}` : ''}
                       </div>

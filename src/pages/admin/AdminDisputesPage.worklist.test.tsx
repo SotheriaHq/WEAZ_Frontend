@@ -5,6 +5,7 @@ import AdminDisputesPage from './AdminDisputesPage';
 
 const m = vi.hoisted(() => ({
   actor: { id: 'fixture-admin', role: 'Admin' },
+  canApproveHandover: false,
   queue: vi.fn(), generic: vi.fn(), detail: vi.fn(),
   claim: vi.fn(), reassign: vi.fn(), propose: vi.fn(), handover: vi.fn(), decide: vi.fn(),
 }));
@@ -14,8 +15,9 @@ vi.mock('react-redux', () => ({
 }));
 vi.mock('@/hooks/useAdminPermissions', () => ({
   useAdminPermissions: () => ({
-    isAdmin: true, isSuperAdmin: false, permissions: [],
-    hasPermission: (key: string) => key === 'DISPUTES_READ',
+    isAdmin: true, isSuperAdmin: m.canApproveHandover, permissions: [],
+    hasPermission: (key: string) => key === 'DISPUTES_READ' ||
+      (key === 'DISPUTES_HANDOVER_APPROVE' && m.canApproveHandover),
   }),
 }));
 vi.mock('@/auth/adminVerificationRequirement', () => ({
@@ -74,6 +76,8 @@ const counts = { unclaimed:1, mine:2, overdue:2 };
 describe('Admin dispute worklist and drawer deadline parity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    m.actor.id = 'fixture-admin';
+    m.canApproveHandover = false;
     vi.stubGlobal('ResizeObserver', class { observe(){} unobserve(){} disconnect(){} });
     m.queue.mockImplementation(async (filters: {ownership?:string}) => ({
       items: filters.ownership === 'overdue' ? overdue : all,
@@ -132,4 +136,81 @@ describe('Admin dispute worklist and drawer deadline parity', () => {
     for (const mutation of [m.claim,m.reassign,m.propose,m.handover,m.decide]) expect(mutation).not.toHaveBeenCalled();
     expect(m.detail).toHaveBeenCalledTimes(1);
   });
+
+  it('shows Mine, Other admins, and Unclaimed from their exact read requests without writes', async () => {
+    const other = { ...future, id: '10000000-0000-4000-8000-000000000005',
+      claimedByAdminId: 'fixture-colleague', claimedByAdminName: 'Fixture Colleague',
+      order: {id:'20000000-0000-4000-8000-000000000005',title:'Synthetic colleague case'} };
+    const sets: Record<string,typeof all> = {
+      '': [claimed, other, unclaimed, future],
+      mine: [claimed, future], others: [other], unclaimed: [unclaimed],
+    };
+    m.queue.mockImplementation(async ({ownership}: {ownership?:string}) => {
+      const items = sets[ownership ?? ''];
+      if (!items) throw new Error('Unexpected synthetic ownership filter');
+      return {items,total:items.length,counts};
+    });
+    render(<MemoryRouter initialEntries={['/admin/disputes']}><AdminDisputesPage/></MemoryRouter>);
+    const row = async (title:string) => (await screen.findByText(title)).closest('tr')!;
+    await row(claimed.order.title);
+    const ownership = screen.getByRole('tablist',{name:'Filter disputes by ownership'});
+    const switchTab = async (label: RegExp, value: string, expected: typeof all) => {
+      const tab = within(ownership).getByRole('tab',{name:label});
+      fireEvent.click(tab);
+      await waitFor(()=>expect(m.queue).toHaveBeenLastCalledWith({limit:50,ownership:value}));
+      for (const item of expected) await row(item.order.title);
+      await waitFor(()=> {
+        expect(screen.getAllByRole('button',{name:'Open'})).toHaveLength(expected.length);
+        for (const missing of [claimed,other,unclaimed,future].filter(item=>!expected.includes(item))) {
+          expect(screen.queryByText(missing.order.title)).toBeNull();
+        }
+      });
+      expect(tab).toHaveAttribute('aria-selected','true');
+    };
+    await switchTab(/^Mine/, 'mine', [claimed,future]);
+    expect(await row(claimed.order.title)).toHaveTextContent('Claimed by Fixture Owner');
+    expect(await row(claimed.order.title)).toHaveTextContent('Decision — overdue');
+    await switchTab(/^Other admins$/, 'others', [other]);
+    expect(await row(other.order.title)).toHaveTextContent('Claimed by Fixture Colleague');
+    await switchTab(/^Unclaimed/, 'unclaimed', [unclaimed]);
+    expect(await row(unclaimed.order.title)).toHaveTextContent('Unclaimed — overdue');
+    for (const mutation of [m.claim,m.reassign,m.propose,m.handover,m.decide]) expect(mutation).not.toHaveBeenCalled();
+    expect(m.detail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['fixture-admin', false],
+    ['fixture-colleague', true],
+  ] as const)('shows the pending handover reason to %s, but decision controls only for the independent approver', async (actorId, canDecide) => {
+    // Both actors have the mocked approval permission. Ownership alone excludes self-approval.
+    m.actor.id = actorId;
+    m.canApproveHandover = true;
+    const reason = 'Synthetic continuity handover request';
+    m.detail.mockImplementation(async (id:string) => {
+      if(id!==claimed.id) throw new Error('Unexpected synthetic detail');
+      return {...claimed,handover:{pending:true,reason}};
+    });
+    render(<MemoryRouter initialEntries={['/admin/disputes']}><AdminDisputesPage/></MemoryRouter>);
+    const ownerRow = (await screen.findByText(claimed.order.title)).closest('tr')!;
+    fireEvent.click(within(ownerRow).getByRole('button',{name:'Open'}));
+    const drawer = await screen.findByRole('dialog',{name:'Dispute detail'});
+    expect(await within(drawer).findByText(/Handover waiting on a SuperAdmin/)).toBeVisible();
+    expect(within(drawer).getByText(/Synthetic continuity handover request/)).toBeVisible();
+    const label=within(drawer).getByText('Decision due');
+    expect(label.parentElement).toHaveTextContent(new Date(due).toLocaleString());
+    expect(label.parentElement).toHaveTextContent('— overdue');
+    if (canDecide) {
+      expect(within(drawer).getByRole('button',{name:'Approve handover'})).toBeEnabled();
+      expect(within(drawer).getByRole('button',{name:/Refuse/})).toBeEnabled();
+    } else {
+      expect(within(drawer).queryByRole('button',{name:'Approve handover'})).toBeNull();
+      expect(within(drawer).queryByRole('button',{name:/Refuse/})).toBeNull();
+    }
+    expect(within(drawer).queryByRole('button',{name:'Request handover'})).toBeNull();
+    expect(within(drawer).queryByRole('button',{name:'Reassign'})).toBeNull();
+    expect(m.detail).toHaveBeenCalledOnce();
+    expect(m.detail).toHaveBeenCalledWith(claimed.id);
+    for (const mutation of [m.claim,m.reassign,m.propose,m.handover,m.decide]) expect(mutation).not.toHaveBeenCalled();
+  });
+
 });
