@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MarketItem } from '@/types/market';
 import { createPortal } from 'react-dom';
 import { createRunwayWheelGesture, runwaySwipeDirection } from './desktopRunwayGesture';
+import { hasSeenTour, markTourSeen } from '@/utils/tourPreferences';
 import DesktopRunwayFeed, { requiresRunwayDesignRestore, seededRunwayRank, uniqueRunwayDesigns } from './DesktopRunwayFeed';
 
 const mocks = vi.hoisted(() => ({ fetchDiscovery: vi.fn(), mediaKey: vi.fn() }));
@@ -277,6 +278,16 @@ describe('single-design stage input', () => {
     mocks.fetchDiscovery.mockResolvedValueOnce({items:[b],nextCursor:undefined});
     fireEvent.click(within(rail).getByRole('button',{name:'Retry'}));
     await within(rail).findByRole('button',{name:'Buba'});
+  });
+  it('keeps guest and signed-in Runway guide flags independent on this browser', () => {
+    const key = 'wiez_tour_runway_web';
+    for (const actor of ['guest', 'fixture-another']) localStorage.removeItem(key + ':' + actor);
+    markTourSeen(key, 'guest');
+    expect(hasSeenTour(key, 'guest')).toBe(true);
+    expect(hasSeenTour(key, 'fixture-another')).toBe(false);
+    markTourSeen(key, 'fixture-another');
+    expect(hasSeenTour(key, 'fixture-another')).toBe(true);
+    for (const actor of ['guest', 'fixture-another']) localStorage.removeItem(key + ':' + actor);
   });
   it('shows a first-use guide once for the active actor, keeps stage navigation available, with no manual replay', () => {
     localStorage.removeItem('wiez_tour_runway_web:fixture-viewer');
