@@ -52,6 +52,13 @@ describe('routeForSavedItem', () => {
     ).toBe('/products/product-1');
   });
 
+  it.each(['DESIGN', 'PRODUCT', 'COLLECTION', 'COLLECTION_MEDIA'])('never routes an unavailable %s even with stale route metadata', targetType => {
+    expect(routeForSavedItem({
+      targetType, targetId: 'opaque', designId: 'private-design', productId: 'private-product',
+      collectionId: 'private-collection', mediaId: 'private-media', isContentAvailable: false,
+    })).toBeNull();
+  });
+
   it('returns null when there is nothing to open', () => {
     expect(routeForSavedItem({ targetType: 'COLLECTION', targetId: '' })).toBeNull();
     expect(routeForSavedItem({ targetType: 'COLLECTION_MEDIA', targetId: 'media-2' })).toBeNull();
