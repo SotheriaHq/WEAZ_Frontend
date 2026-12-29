@@ -16,6 +16,29 @@ const cityOptions = [
 ].map((label) => ({ value: label.toLowerCase().replace(/\s+/g, '-'), label }));
 
 describe('UniversalSelect', () => {
+  it('keeps the shared trigger chevron neutral and unhighlighted when opened or closed', () => {
+    render(<UniversalSelect label="City" value="ikeja" options={cityOptions} onChange={vi.fn()} />);
+    const trigger = screen.getByRole('button', { name: 'City' });
+    const chevron = trigger.querySelector('svg');
+    expect(chevron).toBeTruthy();
+    const plate = chevron?.parentElement;
+    const assertNeutral = () => {
+      expect(plate?.className).toContain('bg-transparent');
+      expect(plate?.className).toContain('text-[color:var(--text-secondary)]');
+      expect(plate?.className).not.toMatch(/purple|violet|fuchsia|dark:bg-white/);
+    };
+    assertNeutral();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(chevron?.classList.contains('rotate-180')).toBe(true);
+    assertNeutral();
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(chevron?.classList.contains('rotate-180')).toBe(false);
+    assertNeutral();
+  });
+
   it('keeps searchable dropdowns scrollable with one stable surface border', () => {
     render(
       <UniversalSelect
