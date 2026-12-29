@@ -87,6 +87,23 @@ describe('guest Navbar Sign In return', () => {
     '/reset-password#synthetic-secret',
     '/email/sign-in?token=synthetic-secret',
     '/market/../signup',
+    '/designs/create',
+    '/products/create',
+    '/collections/create',
+    '/brand/reviews',
+    '/store/payouts?token=synthetic-secret',
+    '/STORE/PAYOUTS/?token=synthetic-secret',
+    '/store/p%61youts?token=synthetic-secret',
+    '/store/essentials',
+    '/store/create',
+    '/store/my',
+    '/store/dashboard',
+    '/profile/settings',
+    '/profile/collections',
+    '/profile/success',
+    '/designs/c%72eate/',
+    '/store/one%2Ftwo',
+    '/store/one%5Ctwo',
   ])('uses the ordinary login fallback from %s', (opener) => {
     open(opener);
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));

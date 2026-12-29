@@ -94,10 +94,29 @@ const GUEST_BROWSING_ROUTES = [
   '/profile/:id', '/u/:username', '/brand/:slug', '/store/:brandId',
 ];
 
+// React Router ranks literal routes above dynamic IDs. These real App route
+// entries must never be mistaken for public designs/products/stores/profiles.
+const GUEST_BROWSING_EXCLUDED_ROUTES = [
+  '/designs/create', '/products/create', '/collections/create', '/brand/reviews',
+  '/store/payouts', '/store/essentials', '/store/create', '/store/my', '/store/dashboard',
+  '/profile/settings', '/profile/collections', '/profile/success',
+];
+
 function guestSignInState({ pathname, search, hash }: Pick<ReturnType<typeof useLocation>, 'pathname' | 'search' | 'hash'>) {
   const current = `${pathname}${search}${hash}`;
   if (toInternalPath(current) !== current) return undefined;
-  if (!GUEST_BROWSING_ROUTES.some((path) => matchPath({ path, end: true }, pathname))) return undefined;
+  // The router decodes path segments before matching. Match that behavior for
+  // encoded literal aliases, without admitting encoded path separators.
+  let routePath: string;
+  try {
+    const segments = pathname.split('/').map((part) => decodeURIComponent(part));
+    if (segments.some((part) => part.includes('/') || part.includes('\\'))) return undefined;
+    routePath = segments.join('/');
+  } catch {
+    return undefined;
+  }
+  const matches = (path: string) => matchPath({ path, end: true, caseSensitive: false }, routePath);
+  if (GUEST_BROWSING_EXCLUDED_ROUTES.some(matches) || !GUEST_BROWSING_ROUTES.some(matches)) return undefined;
   // The existing Login and GuestRoute handlers both understand this state.
   // Keep the original query/fragment out of the login URL itself.
   return { from: { pathname, search, hash } };
