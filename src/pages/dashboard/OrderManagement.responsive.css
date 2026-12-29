@@ -48,9 +48,13 @@
   transform: none;
 }
 
-/* The shared focus reset clears Tailwind ring variables. Use the themed ring
-   directly so keyboard focus remains visible on these borderless controls. */
+/* Match the shared neutral keyboard focus policy, including transparent
+   standalone search inputs which are excluded from the global field scale. */
 .aru-studio-order-category:focus-visible,
 .aru-studio-order-search:focus-visible {
-  box-shadow: 0 0 0 2px var(--wiez-ring);
+  filter: var(--aru-focus-lift);
+}
+
+.aru-studio-order-search:focus-visible {
+  scale: var(--aru-scale-field);
 }
