@@ -47,6 +47,9 @@ jobs:
 
       - name: ORDER-06 isolated overdue browser regression
         run: npx playwright test --config playwright.order06-overdue.config.ts
+
+      - name: Runway Stage restoration isolated browser regression
+        run: npx playwright test --config playwright.runway.config.ts --grep 'the Stage view control restores the selected design and panel geometry after Gallery'
       - name: Runway guide and integrated controls browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'homepage desktop Gallery and skippable guide are available without removing stage interaction'
 
