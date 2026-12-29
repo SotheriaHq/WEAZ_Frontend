@@ -19,7 +19,8 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }) {
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }, hydration?: { gate: Promise<void>; detailRequested: number; mediaRequested: number }) {
+  const themedImage = (index:number) => theme==='dark' ? 'data:image/svg+xml;utf8,'+encodeURIComponent(decodeURIComponent(image(index).split(',')[1]).replaceAll('#eee5d8','#10131b').replaceAll('#b9a999','#202736')) : image(index);
   let oldRequested = false;
   let releaseOld = () => {};
   const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
@@ -41,6 +42,12 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
+    if (hydration && url.origin === origin && path.startsWith('/__runway_fixture_media/')) {
+      hydration.mediaRequested++;
+      await hydration.gate;
+      const index = Number(path.split('/').pop()?.replace('.svg',''));
+      return route.fulfill({status:200,contentType:'image/svg+xml',body:decodeURIComponent(image(index).split(',')[1])});
+    }
     if (url.protocol === 'data:' || (url.origin === origin && ['document','script','stylesheet','font','image','media'].includes(req.resourceType()))) return route.continue();
     const headers = {'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers'] ?? 'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
@@ -77,13 +84,18 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
       const pinned=url.searchParams.get('feedMode')==='searchPinned';
       const tag=url.searchParams.get('tag');
       const items=pinned&&anchor ? raw.filter(item=>item.collectionId===anchor) : tag==='adire' ? raw.slice(0,1) : raw;
-      const visible=longDescription ? items.map(item => item.designId === 'col-1' ? {...item,collection:{...item.collection,description:'A detailed construction note. '.repeat(70)+'The final full sentence.'}} : item) : items;
+      const delayed = hydration ? items.map(item => ({...item,mediaUrl:origin+'/__runway_fixture_media/'+raw.indexOf(item)+'.svg'})) : theme==='dark' ? items.map(item => ({...item,mediaUrl:themedImage(raw.indexOf(item))})) : items;
+      const visible=longDescription ? delayed.map(item => item.designId === 'col-1' ? {...item,collection:{...item.collection,description:'A detailed construction note. '.repeat(70)+'The final full sentence.'}} : item) : delayed;
       return ok({items:mobileRail ? visible.map(item=>({...item,customAvailable:true,acceptsOrders:true,threadsCount:3,commentsCount:5})) : visible,hasNextPage:false,hasMore:false,nextCursor:null,anchorIncluded:Boolean(anchor&&items.length),exhaustedReason:'NONE'});
     }
     const detail=path.match(/\/(?:designs|collections)\/(col-\d+)$/);
     if(detail){
       const index=raw.findIndex(item=>item.collectionId===detail[1]);
-      if(index>=0)return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:image(index)}},...(index===0?[{id:'media-1-angle',mediaType:'POST_IMAGE',file:{url:image(1)}}]:[])]});
+      if (index >= 0) {
+        if (hydration) { hydration.detailRequested++; await hydration.gate; }
+        const mediaUrl = (i:number) => hydration ? origin+'/__runway_fixture_media/'+i+'.svg' : themedImage(i);
+        return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:mediaUrl(index)}},...(index===0?[{id:'media-1-angle',mediaType:'POST_IMAGE',file:{url:mediaUrl(1)}}]:[])]});
+      }
     }
     if(path.endsWith('/comments-unified')){
       if(commentScenario && path.includes('/col-1/')){
@@ -440,7 +452,17 @@ for (const theme of ['light','dark'] as const) test(`homepage desktop Gallery an
   await expect(page.getByRole('button',{name:'Runway help'})).toHaveCount(0);
   await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
   await expect(page.locator('.desktop-runway-stage-controls')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await expect(page.locator('.desktop-runway-media-rail')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  const controls = page.locator('.desktop-runway-media-rail');
+  await expect(controls).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  const railLabels=controls.locator('.thread-runway-count,.desktop-runway-media-rail-label');
+  await expect(railLabels).toHaveCount(2);
+  for(const label of await railLabels.all()) {
+    await expect(label).toBeVisible();
+    const style=await label.evaluate(el=>{const c=getComputedStyle(el);return {color:c.color,background:c.backgroundColor,shadow:c.textShadow};});
+    expect(style.color).toBe('rgb(255, 255, 255)');
+    expect(style.background).toBe('rgba(0, 0, 0, 0)');
+    expect(style.shadow).not.toBe('none');
+  }
   const stageWithGuide=await stage.boundingBox();
   expect(stageWithGuide).not.toBeNull();
   await expect(guide).toHaveCSS('position','fixed');
@@ -737,8 +759,8 @@ test('the Stage view control restores the selected design and panel geometry aft
 
 test('signed-in Runway guide is claimed once across separate browser storage', async ({browser}) => {
   const state = { seen:false, requests:0 };
-  const first = await browser.newContext({ viewport:{width:1363,height:850} });
-  const other = await browser.newContext({ viewport:{width:1363,height:850} });
+  const first = await browser.newContext({ baseURL:origin, serviceWorkers:'block', viewport:{width:1363,height:850} });
+  const other = await browser.newContext({ baseURL:origin, serviceWorkers:'block', viewport:{width:1363,height:850} });
   try {
     const a = await first.newPage(), b = await other.newPage();
     await installMocks(a,false,false,{type:'REGULAR',existing:true},false,'light',state);
@@ -755,4 +777,47 @@ test('signed-in Runway guide is claimed once across separate browser storage', a
     await expect(b.getByRole('region',{name:'Runway guide'})).toHaveCount(0);
     await expect(b.getByRole('button',{name:'Runway help'})).toHaveCount(0);
   } finally { await first.close(); await other.close(); }
+});
+
+
+test('first Runway stage frame stays fixed while detail and media hydrate', async ({page}) => {
+  await page.setViewportSize({width:1363,height:850});
+  let release!:()=>void;
+  const hydration={gate:new Promise<void>(resolve=>{release=resolve;}),detailRequested:0,mediaRequested:0};
+  await installMocks(page,false,false,undefined,false,'light',undefined,hydration);
+  await page.addInitScript(()=>{
+    type Frame = {stage:number[];slide:number[];scroll:number;overflow:number};
+    const target=window as typeof window & {runwayMountFrames?:Frame[]};
+    target.runwayMountFrames=[];
+    const sample=()=>{
+      const stage=document.querySelector('.desktop-runway-viewport');
+      const slide=stage?.querySelector('.desktop-runway-slide');
+      if(stage && slide){
+        const box=(el:Element)=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+        const bounds=box(stage);
+        if(bounds[2]>0&&bounds[3]>0)target.runwayMountFrames!.push({stage:bounds,slide:box(slide),scroll:window.scrollY,overflow:document.documentElement.scrollHeight-window.innerHeight});
+      }
+      if(target.runwayMountFrames!.length<240)requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  try {
+    await page.goto('/runway',{waitUntil:'domcontentloaded'});
+    const stage=page.getByRole('region',{name:'Scroll through designs'});
+    await expect(stage).toBeVisible();
+    await expect.poll(()=>hydration.detailRequested).toBeGreaterThan(0);
+    await expect.poll(()=>hydration.mediaRequested).toBeGreaterThan(0);
+    const frames=()=>page.evaluate(()=> (window as typeof window & {runwayMountFrames?:{stage:number[];slide:number[];scroll:number;overflow:number}[]}).runwayMountFrames??[]);
+    await expect.poll(async()=>(await frames()).length).toBeGreaterThanOrEqual(5);
+    const before=await frames();
+    release();
+    await expect(stage.locator('.desktop-runway-gallery-frame img').first()).toBeVisible();
+    await expect.poll(()=>stage.locator('.desktop-runway-gallery-frame img').first().evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
+    await expect.poll(async()=>(await frames()).length).toBeGreaterThan(before.length+5);
+    const all=await frames();
+    for (const frame of all) {
+      for(const key of ['stage','slide'] as const) frame[key].forEach((value,index)=>expect(Math.abs(value-all[0][key][index])).toBeLessThanOrEqual(2));
+      expect(frame.scroll).toBe(0); expect(frame.overflow).toBeLessThanOrEqual(3);
+    }
+  } finally { release(); }
 });
