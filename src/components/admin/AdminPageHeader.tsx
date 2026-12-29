@@ -12,7 +12,7 @@ interface AdminPageHeaderProps {
 /** The one page top every admin page shares, so titles look and sit the same. */
 export default function AdminPageHeader({ title, description, actions, stackUntilWide = false }: AdminPageHeaderProps) {
   return (
-    <header className={`flex flex-col gap-4 ${stackUntilWide ? 'xl:flex-row xl:items-end xl:justify-between' : 'md:flex-row md:items-end md:justify-between'}`}>
+    <header className={`flex flex-col gap-4 ${stackUntilWide ? '2xl:flex-row 2xl:items-end 2xl:justify-between' : 'md:flex-row md:items-end md:justify-between'}`}>
       <div className="min-w-0">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{title}</h1>
         {description ? (
