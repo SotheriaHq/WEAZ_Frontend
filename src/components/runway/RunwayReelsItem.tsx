@@ -533,11 +533,6 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
               <span className="block whitespace-normal break-words [overflow-wrap:anywhere] text-[14px] font-bold leading-tight text-white drop-shadow">
                 {item.brandName ?? item.username ?? 'Brand'}
               </span>
-              {item.username && item.brandName !== item.username ? (
-                <span className="block whitespace-normal break-words [overflow-wrap:anywhere] text-xs font-semibold leading-tight text-white/95">
-                  @{item.username}
-                </span>
-              ) : null}
             </button>
           </div>
 

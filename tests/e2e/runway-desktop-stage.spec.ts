@@ -141,6 +141,9 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     const rail=page.getByRole('complementary',{name:'Discover more designs'});
     const stage=page.getByRole('region',{name:'Scroll through designs'});
     await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+    await expect(meta.locator('.runway-brand-name')).toHaveText('Fixture Atelier');
+    await expect(meta.getByText('@fixtureatelier',{exact:true})).toHaveCount(0);
+    await expect(meta.getByTitle('Open Fixture Atelier catalog')).toBeEnabled();
     await dismissFixtureConsent(page);
     await expect(stage).toBeVisible();
     const guide=page.getByRole('region',{name:'Runway guide'});
@@ -263,6 +266,10 @@ for (const viewport of [{width:1024,height:768},{width:1280,height:800},{width:1
     await page.getByRole('button',{name:'Gallery view'}).click();
     await expect(meta).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Stage view'})).toBeVisible();
+    const galleryBrand=page.getByRole('button',{name:/Fixture Atelier/}).first();
+    await expect(galleryBrand).toBeVisible();
+    await expect(galleryBrand).toBeEnabled();
+    await expect(page.getByText('@fixtureatelier',{exact:true})).toHaveCount(0);
     await page.screenshot({path:info.outputPath(`gallery-${viewport.width}.png`),animations:'disabled'});
     await page.goBack();
     await expect(meta.getByRole('heading',{name:'Kaftan'})).toBeVisible();
@@ -625,6 +632,9 @@ test.describe('Mobile Runway tap keeps the photo stationary', () => {
       await page.waitForTimeout(200);
       await stationary();
       await expect(stage.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+      await expect(stage.getByRole('button',{name:'Fixture Atelier',exact:true})).toBeVisible();
+      await expect(stage.getByRole('button',{name:'Fixture Atelier',exact:true})).toBeEnabled();
+      await expect(stage.getByText('@fixtureatelier',{exact:true})).toHaveCount(0);
       const touch=await page.context().newCDPSession(page);
       await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
       try {

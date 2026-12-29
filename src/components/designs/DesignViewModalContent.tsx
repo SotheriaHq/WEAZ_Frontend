@@ -75,6 +75,7 @@ export type DesignViewModalProps = {
   onClose: () => void;
   onCommentCountChange?: (newCount: number) => void;
   backLabel?: string | null;
+  showBrandHandle?: boolean;
   preferredMediaId?: string | null;
   onActiveMediaChange?: (mediaId: string) => void;
   embeddedPanel?: { target: HTMLElement; detailsExpanded: boolean; actionsExpanded: boolean; commentsExpanded: boolean; focusComments?: boolean };
@@ -94,6 +95,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   onClose,
   onCommentCountChange,
   backLabel = null,
+  showBrandHandle = true,
   preferredMediaId,
   onActiveMediaChange,
   embeddedPanel,
@@ -788,7 +790,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                             <span className="block truncate text-[13px] font-semibold text-slate-900 dark:text-white">
                               {brandLabel}
                             </span>
-                            {item.username ? (
+                            {showBrandHandle && item.username ? (
                               <span className="block truncate text-[11px] text-slate-400 dark:text-white/40">
                                 @{item.username}
                               </span>
@@ -1175,7 +1177,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       </div>
                       <div className="min-w-0">
                         <p className="runway-brand-name truncate text-[13px] font-semibold leading-tight transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{brandLabel}</p>
-                        {item.username ? <p className="runway-brand-handle truncate text-[10px] leading-tight text-slate-500 dark:text-white/45">@{item.username}</p> : null}
+                        {showBrandHandle && item.username ? <p className="runway-brand-handle truncate text-[10px] leading-tight text-slate-500 dark:text-white/45">@{item.username}</p> : null}
                       </div>
                     </button>
                     {canPatchBrand ? (
