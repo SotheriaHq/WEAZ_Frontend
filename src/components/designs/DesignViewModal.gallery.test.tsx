@@ -258,8 +258,12 @@ describe('desktop Runway gallery exact-slot rendering', () => {
       message.focus();
       fireEvent.click(message);
       const prompt = await screen.findByRole('dialog', { name: 'Sign in to message this brand' }, { timeout: 5000 });
-      expect(within(prompt).getByRole('button', { name: 'Sign In' })).toBeVisible();
-      expect(within(prompt).getByRole('button', { name: 'Create Account' })).toBeVisible();
+      // The real prompt enters with opacity 0 before its spring animation settles.
+      // Finding the dialog only proves it mounted; wait for both controls to be visible.
+      await waitFor(() => {
+        expect(within(prompt).getByRole('button', { name: 'Sign In' })).toBeVisible();
+        expect(within(prompt).getByRole('button', { name: 'Create Account' })).toBeVisible();
+      }, { timeout: 5000 });
       expect(mocks.resolveConversation).not.toHaveBeenCalled();
       fireEvent.click(within(prompt).getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sign in to message this brand' })).toBeNull());
