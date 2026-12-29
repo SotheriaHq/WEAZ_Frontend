@@ -1,3 +1,4 @@
+import { formatAdminDateTime } from './adminDatePresentation';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -66,8 +67,7 @@ const createPreviewFormState = (): PreviewFormState => ({
   effectiveAt: '',
 });
 
-const formatDateTime = (value?: string | null) =>
-  value ? new Date(value).toLocaleString() : 'Not set';
+const formatDateTime = (value?: string | null) => formatAdminDateTime(value, 'Not set');
 
 const formatMoney = (value: number | string | null | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', {
