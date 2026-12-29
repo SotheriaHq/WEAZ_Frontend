@@ -1,0 +1,92 @@
+import { expect, test, type Locator } from '@playwright/test';
+
+const origin = 'http://127.0.0.1:4199';
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [390, 1363]) {
+    test(`Measurement guide selectors are neutral with stable hit areas (${width}, ${theme})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 936 });
+      const writes: string[] = [];
+      await page.addInitScript(theme => {
+        localStorage.setItem('theme', theme);
+        localStorage.setItem('wiez.theme', theme);
+        localStorage.setItem('aru.consent', JSON.stringify({ version: 1, decidedAt: new Date().toISOString(), analytics: false, thirdPartySignIn: false }));
+      }, theme);
+      await page.route('**/*', async route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.protocol === 'data:' || (url.origin === origin && ['document', 'script', 'stylesheet', 'font', 'image', 'media'].includes(request.resourceType()))) return route.continue();
+        const headers = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET,OPTIONS', 'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? 'authorization,content-type' };
+        if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+        if (url.pathname.endsWith('/auth/refresh')) return route.fulfill({ status: 401, headers, contentType: 'application/json', body: '{}' });
+        if (!['GET', 'HEAD'].includes(request.method())) { writes.push(request.method() + ' ' + url.pathname); return route.abort(); }
+        return route.fulfill({ status: url.pathname.includes('/auth/') ? 401 : 200, headers, contentType: 'application/json', body: JSON.stringify({ data: { displayChartFamily: 'UK' } }) });
+      });
+      await page.goto('/size-charts');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const guide = page.getByRole('region', { name: 'Interactive measurement guide' });
+      const categories = guide.getByRole('group', { name: 'Body region categories' });
+      const details = guide.getByRole('tablist', { name: 'Measurement details' });
+      const views = guide.getByRole('group', { name: 'Body views' });
+      const modes = guide.getByRole('group', { name: 'Illustration mode' });
+      const all = categories.getByRole('button', { name: /^All points/ });
+      const upper = categories.getByRole('button', { name: /^Upper body/ });
+      const finder = details.getByRole('tab', { name: 'Find point' });
+      const instructions = details.getByRole('tab', { name: 'Instructions' });
+      const front = views.getByRole('button', { name: 'Front', exact: true });
+      const side = views.getByRole('button', { name: 'Side', exact: true });
+      const reference = modes.getByRole('button', { name: '2D reference', exact: true });
+      const model = modes.getByRole('button', { name: '3D model', exact: true });
+      const geometry = async (group: Locator) => group.locator('button').evaluateAll(nodes => nodes.map(n => {
+        const e = n as HTMLElement; return [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight];
+      }));
+      const verify = async (chosen: Locator, other: Locator, attr: string) => {
+        await expect(chosen).toHaveAttribute(attr, 'true');
+        await expect(other).toHaveAttribute(attr, 'false');
+        await expect(chosen).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(chosen.locator(':scope > span')).toHaveCSS('scale', '1.04');
+        const styles = await chosen.evaluate(el => {
+          const span = el.querySelector(':scope > span')!;
+          const probe = document.createElement('i'); probe.style.color = 'var(--guide-ink)'; el.append(probe);
+          const ink = getComputedStyle(probe).color; probe.remove();
+          return { ink, color: getComputedStyle(el).color, stroke: parseFloat(getComputedStyle(span).webkitTextStrokeWidth), underline: getComputedStyle(el, '::after').content };
+        });
+        expect(styles.color).toBe(styles.ink);
+        expect(styles.stroke).toBeGreaterThan(0);
+        expect(styles.underline).toMatch(/^(none|normal)$/);
+        await expect.poll(() => other.locator(':scope > span').evaluate(el => parseFloat(getComputedStyle(el).webkitTextStrokeWidth))).toBe(0);
+      };
+      await expect(all).toBeVisible();
+      const categoryBefore = await geometry(categories);
+      await verify(all, upper, 'aria-pressed');
+      await upper.focus(); await page.keyboard.press('Enter');
+      await verify(upper, all, 'aria-pressed');
+      expect(await geometry(categories)).toEqual(categoryBefore);
+      await all.click();
+      await verify(all, upper, 'aria-pressed');
+      const viewBefore = await geometry(views);
+      await reference.click();
+      await verify(reference, model, 'aria-pressed');
+      await side.click();
+      await expect(guide.getByRole('img', { name: /side view/i })).toBeVisible();
+      await verify(side, front, 'aria-pressed');
+      expect(await side.evaluate(el => getComputedStyle(el).borderColor)).toBe(await front.evaluate(el => getComputedStyle(el).borderColor));
+      expect(await geometry(views)).toEqual(viewBefore);
+      await front.click();
+      await expect(guide.getByRole('img', { name: /front view/i })).toBeVisible();
+      await verify(front, side, 'aria-pressed');
+      const detailsBefore = await geometry(details);
+      await verify(finder, instructions, 'aria-selected');
+      await finder.focus(); await page.keyboard.press('ArrowRight');
+      await expect(instructions).toBeFocused();
+      await expect(guide.getByRole('tabpanel', { name: 'Instructions' })).toBeVisible();
+      await verify(instructions, finder, 'aria-selected');
+      expect(await geometry(details)).toEqual(detailsBefore);
+      await page.keyboard.press('ArrowLeft');
+      await expect(finder).toBeFocused();
+      await expect(guide.getByRole('tabpanel', { name: 'Find point' })).toBeVisible();
+      await verify(finder, instructions, 'aria-selected');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(3);
+      expect(writes).toEqual([]);
+    });
+  }
+}
