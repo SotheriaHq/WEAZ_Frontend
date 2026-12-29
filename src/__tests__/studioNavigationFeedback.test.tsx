@@ -148,14 +148,15 @@ describe('Studio standard Orders status and search surfaces', () => {
     expect(filters).toContain('motion-reduce:transition-none');
     expect(filters).toContain('aru-studio-order-category');
     expect(orderCss).toContain('.aru-studio-order-category:focus-visible');
-    expect(orderCss).toContain('box-shadow: 0 0 0 2px var(--wiez-ring)');
+    expect(orderCss).toContain('filter: var(--aru-focus-lift)');
     expect(filters).not.toMatch(/border-b|border-orange|text-orange/);
   });
   it('keeps the standard order search borderless, with visible focus and the existing search handler', () => {
     expect(search).toContain('border-0 bg-transparent');
     expect(search).toContain('aru-studio-order-search');
     expect(orderCss).toContain('.aru-studio-order-search:focus-visible');
-    expect(orderCss).toContain('box-shadow: 0 0 0 2px var(--wiez-ring)');
+    expect(orderCss).toContain('scale: var(--aru-scale-field)');
+    expect(orderCss).toContain('filter: var(--aru-focus-lift)');
     expect(search).toContain('value={searchQuery}');
     expect(search).toContain('setSearchQuery(event.target.value)');
     expect(search).not.toMatch(/border-slate|dark:border|ring-orange/);
