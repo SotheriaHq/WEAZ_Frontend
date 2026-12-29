@@ -27,7 +27,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
   let currentRequests = 0;
   const conversationReads:string[]=[];
   const attemptedSends:string[]=[];
-  const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN'}:null;
+  const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN',themePreference:theme}:null;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId,sid:'44444444-4444-4444-8444-444444444444',authVersion:0,role:'User'})).toString('base64url')+'.sig';
   if(profile) await page.addInitScript(({profile,token})=>{localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile,token});
 
@@ -52,7 +52,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     const headers = {'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers'] ?? 'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
-    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')) return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')||path.endsWith('/users/me/profile')) return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
     if(path.endsWith('/users/me/runway-guide/mark') && req.method()==='POST') {
       if (!profile || !guideState) return ok({});
       guideState.requests += 1;
@@ -443,7 +443,7 @@ test('real Runway current comments recover and an outgoing failure cannot replac
 
 for (const theme of ['light','dark'] as const) test(`homepage desktop Gallery and skippable guide are available without removing stage interaction (${theme})`, async({page})=>{
   await page.setViewportSize({width:1363,height:850});
-  await installMocks(page,false,false,undefined,false,theme);
+  await installMocks(page,false,false,theme==='dark'?{type:'REGULAR',existing:true}:undefined,false,theme,theme==='dark'?{seen:false,requests:0}:undefined);
   await page.goto('/');
   await dismissFixtureConsent(page);
   const stage=page.getByRole('region',{name:'Scroll through designs'});
