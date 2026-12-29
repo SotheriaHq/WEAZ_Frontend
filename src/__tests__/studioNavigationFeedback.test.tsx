@@ -94,13 +94,16 @@ it('preserves each deliberate native Studio hop for in-page Back, with a direct-
   await waitFor(() => expect(screen.getByLabelText('Studio location')).not.toHaveTextContent('tab='));
   expect(history.state.idx).toBe(entryIndex);
 
-  expect(postMessage.mock.calls.map(([raw]) => JSON.parse(raw).path)).toEqual([
+  // Browser history and the DOM can settle before Bridge's passive effect posts
+  // the last route. Await the complete, unchanged sequence rather than racing
+  // that effect; missing, reordered or extra route reports still fail.
+  await waitFor(() => expect(postMessage.mock.calls.map(([raw]) => JSON.parse(raw).path)).toEqual([
     '/studio?surface=mobile-app',
     '/studio?tab=store&surface=mobile-app',
     '/studio?tab=orders&surface=mobile-app',
     '/studio?tab=store&surface=mobile-app',
     '/studio?surface=mobile-app',
-  ]);
+  ]));
 });
 
 it('uses replacement for a non-interactive boot redirect and does not invent a previous Studio page', async () => {
