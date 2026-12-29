@@ -87,7 +87,7 @@ const normalizeDeliveryAddress = (
   }
 
   return {
-    id: String(raw.id ?? createAddressId()),
+    id: String(raw.id ?? '').trim() || createAddressId(),
     firstName,
     lastName,
     customerName,
@@ -103,6 +103,26 @@ const normalizeDeliveryAddress = (
   };
 };
 
+// Identity excludes record IDs and timestamps, but preserves every delivery/contact field.
+// Normalize only harmless presentation differences; distinct units, postcodes or contacts remain distinct.
+const addressIdentity = (address: SavedDeliveryAddress) =>
+  JSON.stringify([
+    address.customerName, address.contactEmail, address.phone, address.street,
+    address.apartment, address.city, address.state, address.postalCode, address.country,
+  ].map(value => value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()));
+
+const uniqueAddresses = (addresses: SavedDeliveryAddress[]): SavedDeliveryAddress[] => {
+  const ids = new Set<string>();
+  const identities = new Set<string>();
+  return addresses.filter(address => {
+    const identity = addressIdentity(address);
+    if (ids.has(address.id) || identities.has(identity)) return false;
+    ids.add(address.id);
+    identities.add(identity);
+    return true;
+  });
+};
+
 const readStorage = (storageKey: string) => {
   if (!safeWindow()) return [] as SavedDeliveryAddress[];
 
@@ -113,14 +133,14 @@ const readStorage = (storageKey: string) => {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
 
-    return parsed
+    return uniqueAddresses(parsed
       .map((entry) =>
         normalizeDeliveryAddress(
           entry as Partial<SavedDeliveryAddress> & { contactPhone?: string | null },
         ),
       )
       .filter((entry): entry is SavedDeliveryAddress => Boolean(entry))
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
   } catch {
     return [];
   }
@@ -148,7 +168,7 @@ const saveRecords = (
   if (!safeWindow()) return;
   window.localStorage.setItem(
     getStorageKey(DELIVERY_ADDRESS_BOOK_PREFIX, userId),
-    JSON.stringify(addresses),
+    JSON.stringify(uniqueAddresses(addresses)),
   );
 };
 
@@ -174,10 +194,13 @@ export const upsertDeliveryAddress = (
     return loadDeliveryAddressBook(userId);
   }
 
-  const existing = loadDeliveryAddressBook(userId).filter((entry) => entry.id !== normalized.id);
-  const next = [normalized, ...existing].sort((left, right) =>
-    right.updatedAt.localeCompare(left.updatedAt),
-  );
+  const stored = loadDeliveryAddressBook(userId);
+  const matching = stored.find(entry => addressIdentity(entry) === addressIdentity(normalized));
+  // A repeated save/history seed must keep the existing canonical ID, including server-owned IDs.
+  const currentId = normalized.id;
+  if (matching) normalized.id = matching.id;
+  const existing = stored.filter(entry => entry.id !== normalized.id && entry.id !== currentId);
+  const next = uniqueAddresses([normalized, ...existing]);
   saveRecords(userId, next);
   return next;
 };
@@ -202,7 +225,14 @@ const mergeAddressLists = (
       byId.set(entry.id, entry);
     }
   }
-  return Array.from(byId.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  // Prefer a server record's ID when local and server contain the same address with different IDs.
+  // Standard delivery quotes reference that ID; never manufacture a replacement on sync.
+  const serverIds = new Set(right.map(entry => entry.id));
+  const preferred = Array.from(byId.values()).sort((a, b) =>
+    Number(serverIds.has(b.id)) - Number(serverIds.has(a.id)) ||
+    b.updatedAt.localeCompare(a.updatedAt)
+  );
+  return uniqueAddresses(preferred).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 };
 
 export const syncDeliveryAddressBook = async (
@@ -277,8 +307,12 @@ export const upsertCustomOrderAddress = (
   address: Partial<CustomOrderSavedAddress>,
 ) =>
   upsertDeliveryAddress(userId, {
+    // The custom request form doesn't expose unit/postcode. Keep those details if
+    // this is an existing address, while still applying its explicitly edited fields.
+    ...loadDeliveryAddressBook(userId).find(entry => entry.id === address.id),
     id: address.id,
     customerName: address.customerName,
+    ...splitName(address.customerName ?? ''),
     contactEmail: address.contactEmail,
     phone: address.contactPhone,
     street: address.street,
@@ -286,7 +320,7 @@ export const upsertCustomOrderAddress = (
     state: address.state,
     country: address.country,
     updatedAt: address.updatedAt,
-  }).map<CustomOrderSavedAddress>((entry) => ({
+  }).filter(entry => Boolean(entry.contactEmail.trim())).map<CustomOrderSavedAddress>((entry) => ({
     id: entry.id,
     customerName: entry.customerName,
     contactEmail: entry.contactEmail,

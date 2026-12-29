@@ -1,0 +1,43 @@
+name: Shared delivery address regression
+on:
+  pull_request:
+    paths:
+      - 'src/lib/customOrderAddressBook.ts'
+      - 'src/pages/checkout/CheckoutPage.tsx'
+      - 'src/pages/custom-orders/CustomOrderComposerPage.tsx'
+      - 'src/lib/customOrderAddressBook.test.ts'
+      - 'playwright.shared-addresses.config.ts'
+      - 'tests/e2e/shared-delivery-address-book.spec.ts'
+      - '.github/workflows/shared-delivery-addresses.yml'
+permissions:
+  contents: read
+jobs:
+  shared-delivery-address-book:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        id: dependencies
+        run: npm ci
+      - name: Shared delivery address identity unit regression
+        run: npx vitest run src/lib/customOrderAddressBook.test.ts
+      - name: Build actual checkout and custom request
+        id: build
+        if: ${{ !cancelled() && steps.dependencies.conclusion == 'success' }}
+        run: npm run build
+      - name: Actual shared delivery address routes at 390 and 1440px
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: npx playwright test --config playwright.shared-addresses.config.ts
+      - name: Preserve synthetic browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shared-delivery-address-book-evidence
+          path: test-results/shared-delivery-address-book
+          if-no-files-found: ignore
