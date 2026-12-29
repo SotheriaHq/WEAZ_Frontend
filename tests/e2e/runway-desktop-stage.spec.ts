@@ -429,6 +429,9 @@ test('homepage desktop Gallery and skippable guide are available without removin
   const stage=page.getByRole('region',{name:'Scroll through designs'});
   const guide=page.getByRole('region',{name:'Runway guide'});
   await expect(guide).toBeVisible();
+  await expect(page.getByRole('button',{name:'Runway help'})).toHaveCount(0);
+  await expect(page.locator('.desktop-runway-stage-controls')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(page.locator('.desktop-runway-media-rail')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   const stageWithGuide=await stage.boundingBox();
   expect(stageWithGuide).not.toBeNull();
   await expect(guide).toHaveCSS('position','fixed');
@@ -462,9 +465,7 @@ test('homepage desktop Gallery and skippable guide are available without removin
   await page.reload();
   await expect(page.getByRole('region',{name:'Scroll through designs'})).toBeVisible();
   await expect(guide).toHaveCount(0);
-  await page.getByRole('button',{name:'Runway help'}).click();
-  await expect(guide).toBeVisible();
-  await guide.getByRole('button',{name:'Skip tour'}).click();
+  await expect(page.getByRole('button',{name:'Runway help'})).toHaveCount(0);
   await page.locator('nav').getByRole('button',{name:'Gallery view'}).click();
   await expect(page).toHaveURL(/runwayView=gallery/);
   await expect(page.locator('nav').getByRole('button',{name:'Stage view'})).toBeVisible();
