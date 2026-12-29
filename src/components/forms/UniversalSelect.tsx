@@ -513,7 +513,7 @@ const UniversalSelect: React.FC<UniversalSelectProps> = ({
               </span>
             )}
           </span>
-          <span aria-hidden="true" className={`pointer-events-none flex items-center justify-center shrink-0 w-6 h-6 rounded-lg bg-purple-500/10 dark:bg-white/10 text-purple-600 dark:text-purple-300 ${showSelectionMark ? '' : 'ml-2'}`}>
+          <span aria-hidden="true" className={`pointer-events-none flex items-center justify-center shrink-0 w-6 h-6 rounded-lg bg-transparent text-[color:var(--text-secondary)] ${showSelectionMark ? '' : 'ml-2'}`}>
             <svg
               className={`w-3.5 h-3.5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
               fill="none"
