@@ -1,7 +1,7 @@
 import type { PaymentBreakdown } from './PaymentApi';
 import { registerQueuePayload } from '@/features/orders/queueClock';
 import type { QueuePresenter, QueueLane } from './CustomOrderQueueApi';
-import { apiClient } from './httpClient';
+import { apiClient, type SessionRequestConfig } from './httpClient';
 import { createIdempotencyKey } from './idempotency';
 import { unwrapApiResponse } from '@/types/auth';
 
@@ -1263,8 +1263,8 @@ export const customOrdersBuyerApi = {
     return unwrapApiResponse<CustomOrderCheckoutSession>(response.data);
   },
 
-  async listCheckoutBag() {
-    const response = await apiClient.get('/custom-orders/checkout-bag');
+  async listCheckoutBag(config?:SessionRequestConfig) {
+    const response = await apiClient.get('/custom-orders/checkout-bag',config);
     return unwrapApiResponse<CustomOrderCheckoutBagResponse>(response.data);
   },
 

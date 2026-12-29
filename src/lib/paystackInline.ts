@@ -37,8 +37,11 @@ const clearActiveTransaction = () => {
 export const openPaystackInline = async (
   accessCode: string,
   callbacks: PaystackInlineCallbacks = {},
+  authorityCurrent: () => boolean = () => true,
 ) => {
+  if (!authorityCurrent()) return null;
   const instance = await loadPaystackInstance();
+  if (!authorityCurrent()) return null;
 
   if (activeTransaction) {
     try {
@@ -48,6 +51,7 @@ export const openPaystackInline = async (
     }
   }
 
+  if (!authorityCurrent()) return null;
   const transaction = instance.resumeTransaction(accessCode, {
     onLoad: (response) => {
       activeTransaction = transaction?.id ?? response.id;

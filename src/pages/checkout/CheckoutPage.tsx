@@ -1,14 +1,18 @@
 import { describeCancellationWindow } from '@/features/orders/cancellationWindow';
 import { cartLineQuantityBlocked } from '@/features/cartQuantity';
-import { QueuePaymentPolicy, QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
+import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
+import { CustomQueueCheckoutDisclosure, exactQueueMinor, useCustomQueueDisclosure } from './CustomQueueCheckoutDisclosure';
 import { exactStandardDelivery, StandardDeliveryCheckoutPanel, useStandardDeliveryCheckout } from './StandardDeliveryCheckout';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { getApiSessionScope } from '@/api/httpClient';
+import { paymentHistoryReturnPath } from './paymentHistoryPresentation';
 import type { RootState, AppDispatch } from '@/store';
 import { getMyOrders } from '@/api/StoreApi';
 import type { PaystackPaymentData, ShippingAddress } from '@/api/StoreApi';
 import {
   CHECKOUT_TOTAL_CHANGED,
+  CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED,
   STANDARD_DELIVERY_REQUOTE_REQUIRED,
   paymentApi,
   type CardValidationSessionSummary,
@@ -295,6 +299,31 @@ function isActiveCardValidationSession(
   return Number.isFinite(expiry) && expiry > Date.now();
 }
 
+/** Reuse is permitted only for the exact still-authorized checkout context. */
+export async function resolveCurrentCardValidation(
+  authorityCurrent:()=>boolean,
+  readCached:(()=>Promise<CardValidationSessionSummary>)|undefined,
+  createFresh:()=>Promise<CardValidationSessionSummary>,
+):Promise<CardValidationSessionSummary>{
+  const requireCurrent=()=>{if(!authorityCurrent())throw new Error('Checkout details changed.');};
+  requireCurrent();
+  if(readCached){
+    try{
+      const cached=await readCached();
+      requireCurrent();
+      if(isActiveCardValidationSession(cached))return cached;
+    }catch{
+      requireCurrent();
+      // Only a still-current checkout may fall back to a new validation.
+    }
+  }
+  requireCurrent();
+  const validated=await createFresh();
+  requireCurrent();
+  if(!isActiveCardValidationSession(validated))throw new Error('Card validation session expired before checkout could continue. Validate and retry.');
+  return validated;
+}
+
 const CheckoutBackLink = BackLink;
 
 const CheckoutPanel: React.FC<{
@@ -330,9 +359,20 @@ interface CheckoutPageProps {
 
 
 
-const CheckoutPage: React.FC<CheckoutPageProps> = ({
+type WebCheckoutActorScope={actorId:string|null;generation:number;apiScope:number};
+const CheckoutPage: React.FC<CheckoutPageProps> = (props) => {
+  const actorId=useSelector((s:RootState)=>s.user.profile?.id??null);
+  const apiScope=getApiSessionScope();
+  const actorScopeRef=useRef<WebCheckoutActorScope>({actorId,generation:0,apiScope});
+  if(actorScopeRef.current.actorId!==actorId||actorScopeRef.current.apiScope!==apiScope)actorScopeRef.current={actorId,generation:actorScopeRef.current.generation+1,apiScope};
+  const actorScope=actorScopeRef.current;
+  return <CheckoutActorPage key={actorScope.generation} {...props} actorScope={actorScope} actorScopeRef={actorScopeRef}/>;
+};
+const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutActorScope;actorScopeRef:React.MutableRefObject<WebCheckoutActorScope>}> = ({
   embedded = false,
   onClose,
+  actorScope,
+  actorScopeRef,
 }) => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
@@ -373,6 +413,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   );
   const [paymentErrors, setPaymentErrors] = useState<PaymentFormErrors>({});
   const [paymentLegalAcceptances, setPaymentLegalAcceptances] = useState<LegalAcceptancePayload[]>([]);
+  const legalRequestEpoch = useRef(0);
   const [savedCards, setSavedCards] = useState<SavedPaymentCardSummary[]>([]);
   const [savedCardsLoading, setSavedCardsLoading] = useState(false);
   const [savedCardsError, setSavedCardsError] = useState<string | null>(null);
@@ -380,7 +421,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [checkoutProgressStage, setCheckoutProgressStage] =
     useState<CheckoutProgressStage>('IDLE');
   const [pendingInlineSession, setPendingInlineSession] =
-    useState<InlinePaymentLaunchSession | null>(null);
+    useState<{session:InlinePaymentLaunchSession;authorityCurrent:()=>boolean} | null>(null);
   const [retryingInlineLaunch, setRetryingInlineLaunch] = useState(false);
   const [savedCardMutatingId, setSavedCardMutatingId] = useState<string | null>(null);
   const [cardValidationSession, setCardValidationSession] =
@@ -392,9 +433,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const [cartLoading, setCartLoading] = useState(true);
   const blockedStandardCount = cart.items.filter(cartLineQuantityBlocked).length;
   const standardCartBlocked = blockedStandardCount > 0 || cartLoading || Boolean(cart.error);
-  const [loadedCustomBagItems, setCustomBagItems] = useState<CustomOrderCheckoutBagLine[]>([]);
+  const actorId = user?.id ?? null;
+  const currentCheckoutActorRef = useRef(actorId);
+  currentCheckoutActorRef.current = actorId;
+  const mountedRef=useRef(true);
+  const sameActor=()=>mountedRef.current&&actorScopeRef.current===actorScope&&getApiSessionScope()===actorScope.apiScope&&actorScope.actorId===actorId&&Boolean(actorId);
+  useEffect(()=>{mountedRef.current=true;return()=>{mountedRef.current=false;legalRequestEpoch.current+=1;};},[]);
+  const customBagRequest = useRef(0);
+  const [customBagSnapshot, setCustomBagSnapshot] = useState<{ actorId: string | null; items: CustomOrderCheckoutBagLine[] }>({ actorId: null, items: [] });
+  const loadedCustomBagItems = useMemo(() => customBagSnapshot.actorId === actorId ? customBagSnapshot.items : [], [customBagSnapshot, actorId]);
   const customBagItems = useCurrentPriceLocks(loadedCustomBagItems);
-  const [customBagLoading, setCustomBagLoading] = useState(true);
+  const [customBagPending, setCustomBagLoading] = useState(true);
+  const customBagLoading = customBagPending || customBagSnapshot.actorId !== actorId;
   const [customBagError, setCustomBagError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -424,10 +474,11 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   useEffect(() => {
     let active = true;
+    const epoch=++legalRequestEpoch.current;
 
     void getRequiredLegalAcceptances(LEGAL_PAYMENT_DOCUMENT_KEYS)
       .then((acceptances) => {
-        if (!active) return;
+        if (!active||epoch!==legalRequestEpoch.current) return;
         setPaymentLegalAcceptances(acceptances);
         setPaymentState((prev) => ({
           ...prev,
@@ -438,7 +489,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         }));
       })
       .catch(() => {
-        if (active) setPaymentLegalAcceptances([]);
+        if (active&&epoch===legalRequestEpoch.current) setPaymentLegalAcceptances([]);
       });
 
     return () => {
@@ -475,20 +526,24 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, [user?.id]);
 
   const refreshCustomBag = useCallback(async () => {
+    const request = ++customBagRequest.current;
+    const current = () => request === customBagRequest.current && currentCheckoutActorRef.current === actorId && sameActor();
     setCustomBagLoading(true);
     setCustomBagError(null);
+    if (!actorId) { setCustomBagSnapshot({ actorId, items: [] }); setCustomBagLoading(false); return; }
     try {
-      const response = await customOrdersBuyerApi.listCheckoutBag();
-      setCustomBagItems(response.items || []);
+      const response = await customOrdersBuyerApi.listCheckoutBag({_authScope:actorScope.apiScope});
+      if (current()) setCustomBagSnapshot({ actorId, items: response.items || [] });
     } catch (error: any) {
-      setCustomBagItems([]);
+      if (!current()) return;
+      setCustomBagSnapshot({ actorId, items: [] });
       setCustomBagError(
         error?.response?.data?.message || 'Unable to load custom requests from your bag.',
       );
     } finally {
-      setCustomBagLoading(false);
+      if (current()) setCustomBagLoading(false);
     }
-  }, []);
+  }, [actorId]);
 
   useEffect(() => {
     let active = true;
@@ -501,6 +556,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   useEffect(() => {
     void refreshCustomBag();
+    return () => { customBagRequest.current += 1; };
   }, [refreshCustomBag]);
 
   useEffect(() => {
@@ -696,7 +752,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       [
         ...cart.items.map((item) => `${item.id}:${item.quantity}:${item.itemTotal}`),
         ...payableCustomBagItems.map(
-          (item) => `${item.sessionId}:${item.buyerPriceSummary?.grandTotal ?? ''}`,
+          (item) => `${item.sessionId}:${item.buyerPriceSummary?.grandTotal ?? ''}:${item.buyerPriceSummary?.queueJumpFee ?? 0}:${item.buyerPriceSummary?.currency ?? ''}`,
         ),
       ].join(','),
     [cart.items, payableCustomBagItems],
@@ -720,11 +776,32 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     status: quoteStatus,
     refresh: refreshQuote,
   } = useUnifiedCheckoutQuote({
+    actorId,
+    sessionScope:actorScope.apiScope,
     shippingState: address.state,
     bagSignature,
-    enabled: hasPayableLines && !standardCartBlocked,
+    enabled: hasPayableLines && !standardCartBlocked && !customBagLoading,
     standardDeliverySelection: standardDelivery.selection,
   });
+  const queueDisclosure = useCustomQueueDisclosure(serverQuote, payableCustomBagItems.map(line => ({
+    lineId: line.sessionId, currency: line.buyerPriceSummary?.currency ?? '',
+    lineTotalMinor: exactQueueMinor(line.buyerPriceSummary?.grandTotal, line.buyerPriceSummary?.currency ?? ''),
+    jumpFeeMinor: exactQueueMinor(line.buyerPriceSummary?.queueJumpFee ?? 0, line.buyerPriceSummary?.currency ?? ''),
+  })), JSON.stringify([actorId, bagSignature, address.state, paymentMethod]),
+    paymentLegalAcceptances.find(item=>item.documentKey==='PAYMENT_POLICY')?.version, customBagLoading || Boolean(customBagError));
+  const refreshQueueTerms = useCallback(() => {
+    if(!sameActor())return;
+    const epoch=++legalRequestEpoch.current;
+    setPaymentLegalAcceptances([]);
+    setPaymentState(prev=>({...prev,PAYSTACK:{...prev.PAYSTACK,consentAccepted:false,legalAcceptances:[]}}));
+    void refreshCustomBag(); refreshQuote();
+    void getRequiredLegalAcceptances(LEGAL_PAYMENT_DOCUMENT_KEYS,{forceRefresh:true}).then(value=>{
+      if(epoch===legalRequestEpoch.current&&sameActor())setPaymentLegalAcceptances(value);
+    }).catch(()=>{if(epoch===legalRequestEpoch.current&&sameActor())setPaymentLegalAcceptances([]);});
+  }, [actorId, actorScope, actorScopeRef, refreshCustomBag, refreshQuote]);
+  const [queueDisclosureChanged, setQueueDisclosureChanged] = useState(false);
+  const queueAcceptanceRef = useRef(queueDisclosure);
+  queueAcceptanceRef.current = queueDisclosure;
   const confirmedDelivery = exactStandardDelivery(serverQuote, standardDelivery.selection);
   const acceptedDelivery = standardDelivery.acceptedFor(confirmedDelivery);
   const estimatedShippingCost = address.state
@@ -876,70 +953,61 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     return firstError ?? 'Complete the payment details for the selected method';
   }, []);
 
+  const checkoutAuthorityKey=JSON.stringify([actorScope.generation,actorId,bagSignature,paymentMethod,serverQuote?.currency,serverQuote?.grandTotalMinor,
+    serverQuote?.quotedAt,serverQuote?.expiresAt,queueDisclosure.acceptance,acceptedProviderFee,acceptedDelivery,standardDelivery.selection,
+    paymentLegalAcceptances,standardCartBlocked]);
+  const currentCheckoutAuthority=useRef({key:checkoutAuthorityKey,quote:serverQuote,payment:activePaymentData,address,queue:queueDisclosure});
+  currentCheckoutAuthority.current={key:checkoutAuthorityKey,quote:serverQuote,payment:activePaymentData,address,queue:queueDisclosure};
+  const captureCheckoutAuthority=useCallback(()=>{
+    const captured=currentCheckoutAuthority.current;
+    return ()=>{
+      const current=currentCheckoutAuthority.current;
+      return sameActor()&&current.key===captured.key&&current.payment===captured.payment&&current.address===captured.address&&
+        Boolean(current.quote?.payable)&&Date.parse(current.quote!.expiresAt)>Date.now()&&!current.queue.blocked&&
+        (current.queue.view.kind!=='available'||Date.parse(current.queue.view.quote.expiresAt)>Date.now());
+    };
+  },[actorScope,actorScopeRef]);
+
   const ensureCardValidationSession = useCallback(
-    async (paymentSubmissionData: PaystackPaymentData): Promise<CardValidationSessionSummary> => {
-      if (paymentSubmissionData.channel !== 'CARD') {
-        throw new Error('Card validation is only required for card checkouts.');
-      }
-
-      if (isActiveCardValidationSession(cardValidationSession)) {
-        try {
-          const refreshed = await paymentApi.getCardValidationSession(
-            cardValidationSession.sessionId,
-          );
-          if (isActiveCardValidationSession(refreshed)) {
-            setCardValidationSession(refreshed);
-            return refreshed;
-          }
-        } catch {
-          // Fall through to fresh validation.
-        }
-      }
-
-      setCardValidationLoading(true);
-      setCheckoutProgressStage('VALIDATING_DETAILS');
-      setCheckoutProgressMessage('Validating card details before secure checkout...');
-
-      try {
-        const validated = await paymentApi.validateCard({
-          paymentMethod: 'PAYSTACK',
-          paymentData: paymentSubmissionData,
-        });
-
-        if (!isActiveCardValidationSession(validated)) {
-          throw new Error(
-            'Card validation session expired before checkout could continue. Validate and retry.',
-          );
-        }
-
+    async (paymentSubmissionData: PaystackPaymentData, authorityCurrent:()=>boolean): Promise<CardValidationSessionSummary> => {
+      if(!authorityCurrent())throw new Error('Checkout details changed.');
+      if(paymentSubmissionData.channel!=='CARD')throw new Error('Card validation is only required for card checkouts.');
+      let freshStarted=false;
+      try{
+        const validated=await resolveCurrentCardValidation(
+          authorityCurrent,
+          isActiveCardValidationSession(cardValidationSession)?()=>paymentApi.getCardValidationSession(cardValidationSession.sessionId,{_authScope:actorScope.apiScope}):undefined,
+          ()=>{
+            if(!authorityCurrent())throw new Error('Checkout details changed.');
+            freshStarted=true;
+            setCardValidationLoading(true);
+            setCheckoutProgressStage('VALIDATING_DETAILS');
+            setCheckoutProgressMessage('Validating card details before secure checkout...');
+            return paymentApi.validateCard({paymentMethod:'PAYSTACK',paymentData:paymentSubmissionData},{_authScope:actorScope.apiScope});
+          },
+        );
+        if(!authorityCurrent())throw new Error('Checkout details changed.');
         setCardValidationSession(validated);
-        setPaymentErrors((prev) => {
-          if (!prev.validationSessionId) {
-            return prev;
-          }
-          const next = { ...prev };
-          delete next.validationSessionId;
-          return next;
+        setPaymentErrors(prev=>{
+          if(!prev.validationSessionId)return prev;
+          const next={...prev};delete next.validationSessionId;return next;
         });
-
         return validated;
-      } catch (error: any) {
-        const message =
-          error?.response?.data?.message ||
-          error?.message ||
-          'Card validation failed. Review payment details and try again.';
+      }catch(error:any){
+        if(!authorityCurrent())throw new Error('Checkout details changed.');
+        const message=error?.response?.data?.message||error?.message||'Card validation failed. Review payment details and try again.';
         setCheckoutProgressStage('FAILED');
-        setPaymentErrors((prev) => ({ ...prev, validationSessionId: message }));
+        setPaymentErrors(prev=>({...prev,validationSessionId:message}));
         throw new Error(message);
-      } finally {
-        setCardValidationLoading(false);
+      }finally{
+        if(freshStarted&&sameActor())setCardValidationLoading(false);
       }
     },
-    [cardValidationSession],
+    [cardValidationSession,actorScope,actorScopeRef],
   );
 
   const goNext = useCallback(async () => {
-    if (standardCartBlocked) return;
+    if (!sameActor()||standardCartBlocked) return;
     if (step === 'shipping') {
       if (!validateShipping()) return;
       setStep('payment');
@@ -967,11 +1035,17 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         return;
       }
 
+      if (queueDisclosure.blocked) {
+        toast.error('Review and confirm the current custom-order queue terms before continuing.');
+        return;
+      }
       if (paymentMethod === 'PAYSTACK' && !acceptedProviderFee) {
         setFeeConsentError('Confirm the payment processing fee before continuing.');
         return;
       }
 
+      const authorityCurrent=captureCheckoutAuthority();
+      if(!authorityCurrent())return;
       try {
         const paymentSubmissionData = buildPaymentSubmissionData(
           paymentState[paymentMethod],
@@ -983,11 +1057,13 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
             hasCollectedPaystackCardDraft(paymentSubmissionData));
 
         if (requiresCardValidation) {
-          await ensureCardValidationSession(paymentSubmissionData);
+          await ensureCardValidationSession(paymentSubmissionData,authorityCurrent);
+          if(!authorityCurrent())return;
         } else {
           setCardValidationSession(null);
         }
       } catch (error: any) {
+        if(!authorityCurrent())return;
         const message = error?.message || 'Card validation failed. Review details and try again.';
         setCheckoutProgressStage('FAILED');
         setCheckoutProgressMessage(message);
@@ -995,11 +1071,15 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         return;
       }
 
-      setStep('review');
+      if(authorityCurrent())setStep('review');
     }
   }, [
+    actorScope,
+    actorScopeRef,
+    captureCheckoutAuthority,
     step,
     standardCartBlocked,
+    queueDisclosure.blocked,
     acceptedProviderFee,
     validateShipping,
     paymentMethod,
@@ -1138,14 +1218,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const launchInitializedPayment = useCallback(async (
     paymentInit: InlinePaymentLaunchSession,
+    authorityCurrent:()=>boolean,
     options?: { retry?: boolean },
   ) => {
+    if(!sameActor())return;
     const resolvedGateway = resolvePaymentGateway(paymentInit);
     const returnPath =
       `/bag/payment-return?reference=${encodeURIComponent(paymentInit.reference)}&gateway=${encodeURIComponent(resolvedGateway)}`;
     const plan = resolvePaymentLaunchPlan(paymentInit);
+    const recover=()=>{if(sameActor()){clearCheckoutProgress();navigate(paymentHistoryReturnPath(paymentInit.reference,resolvedGateway),{replace:true});}};
+    if(!authorityCurrent()){recover();return;}
 
-    if (embedded) {
+    if (embedded && plan.kind!=='INLINE') {
       dispatch(closeCartDrawer());
     }
 
@@ -1169,7 +1253,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       return;
     }
 
-    setPendingInlineSession(paymentInit);
+    setPendingInlineSession({session:paymentInit,authorityCurrent});
     setCheckoutProgressStage('OPENING_SECURE_WINDOW');
     setCheckoutProgressMessage(
       options?.retry
@@ -1177,16 +1261,25 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         : 'Opening secure checkout inside ARU...',
     );
 
-    await openPaystackInline(plan.accessCode, {
+    try {
+    const transaction=await openPaystackInline(plan.accessCode, {
       onSuccess: () => {
+        if(!sameActor())return;
+        if(!authorityCurrent()){recover();return;}
         clearCheckoutProgress();
+        if(embedded)dispatch(closeCartDrawer());
         navigate(returnPath);
       },
       onCancel: () => {
+        if(!sameActor())return;
+        if(!authorityCurrent()){recover();return;}
         clearCheckoutProgress();
+        if(embedded)dispatch(closeCartDrawer());
         navigate(`${returnPath}&closed=1`);
       },
       onError: (inlineError) => {
+        if(!sameActor())return;
+        if(!authorityCurrent()){recover();return;}
         if (isPopupBlockedInlineError(inlineError)) {
           setCheckoutProgressStage('POPUP_BLOCKED');
           setCheckoutProgressMessage(POPUP_BLOCKED_CHECKOUT_MESSAGE);
@@ -1200,8 +1293,10 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         );
         toast.error(inlineError.message || 'Unable to open the payment window.');
       },
-    });
-  }, [clearCheckoutProgress, dispatch, embedded, navigate]);
+    },authorityCurrent);
+    if(!transaction&&!authorityCurrent())recover();
+    }catch(error){if(!authorityCurrent()){recover();return;}throw error;}
+  }, [clearCheckoutProgress, dispatch, embedded, navigate, actorScope, actorScopeRef]);
 
   const handleSetDefaultSavedCard = useCallback(async (savedCardId: string) => {
     setSavedCardMutatingId(savedCardId);
@@ -1266,20 +1361,21 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }, [refreshSavedCards]);
 
   const handleRetryInlineLaunch = useCallback(async () => {
-    if (!pendingInlineSession) {
+    if (!sameActor()||!pendingInlineSession) {
       return;
     }
 
     setRetryingInlineLaunch(true);
     try {
-      await launchInitializedPayment(pendingInlineSession, { retry: true });
+      await launchInitializedPayment(pendingInlineSession.session,pendingInlineSession.authorityCurrent,{ retry: true });
     } finally {
       setRetryingInlineLaunch(false);
     }
-  }, [launchInitializedPayment, pendingInlineSession]);
+  }, [launchInitializedPayment, pendingInlineSession, actorScope, actorScopeRef]);
 
   const handlePlaceOrder = useCallback(async () => {
-    if (submittingRef.current || standardCartBlocked) return;
+    if (submittingRef.current || standardCartBlocked || !sameActor()) return;
+    const stillCurrent=captureCheckoutAuthority();
     submittingRef.current = true;
     setSubmitting(true);
     setPendingInlineSession(null);
@@ -1329,6 +1425,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         );
         return;
       }
+      if (queueDisclosure.blocked) {
+        toast.error('Review and confirm the current custom-order queue terms before continuing.');
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Custom-order queue terms need confirmation before payment.');
+        return;
+      }
       if (standardDelivery.active && (!acceptedDelivery || !exactStandardDelivery(serverQuote, standardDelivery.selection))) {
         standardDelivery.setDeliveryError('Confirm the current delivery dates and charges before paying, or choose to continue without a promise.');
         return;
@@ -1366,9 +1468,11 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
             hasCollectedPaystackCardDraft(paystackSubmissionData));
 
         if (requiresCardValidation) {
+          if(!stillCurrent())return;
           const validatedSession = await ensureCardValidationSession(
-            paystackSubmissionData,
+            paystackSubmissionData,stillCurrent,
           );
+          if(!stillCurrent())return;
           cardValidationSessionId = validatedSession.sessionId;
 
           setCheckoutProgressStage('PREPARING_PAYMENT');
@@ -1378,6 +1482,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         }
       }
 
+      if(!stillCurrent())return;
       const contactInfo = buildContactInfo(paymentSubmissionData, address);
       if (!standardDelivery.active) {
       const nextAddresses = upsertDeliveryAddress(user?.id, {
@@ -1402,7 +1507,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         setCheckoutProgressMessage('Delivery terms need confirmation before payment.');
         return;
       }
-      const idempotencySessionMarker = (cardValidationSessionId ?? '') + ':' + (currentDelivery?.quoteId ?? '');
+      const currentQueue = queueAcceptanceRef.current;
+      const queueAcceptance = queueDisclosure.acceptance;
+      if (!stillCurrent() || currentQueue.blocked || JSON.stringify(currentQueue.acceptance) !== JSON.stringify(queueAcceptance) ||
+          (currentQueue.view.kind === 'available' && Date.parse(currentQueue.view.quote.expiresAt) <= Date.now())) {
+        queueDisclosure.accept(false);
+        setQueueDisclosureChanged(true);
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Queue conditions need confirmation before payment.');
+        refreshQuote();
+        return;
+      }
+      const idempotencySessionMarker = JSON.stringify([cardValidationSessionId ?? '', currentDelivery?.quoteId ?? '', queueAcceptance?.quoteId, queueAcceptance?.digest]);
       const reuseIdempotencyKey =
         paymentInitIdempotencyKeyRef.current !== null &&
         paymentInitIdempotencySessionRef.current === idempotencySessionMarker;
@@ -1413,6 +1529,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       paymentInitIdempotencySessionRef.current = idempotencySessionMarker;
 
       const customerName = `${address.firstName} ${address.lastName}`.trim();
+      if(!stillCurrent())return;
       const unifiedPaymentInit = await paymentApi.initializeUnified({
         paymentMethod,
         email: paymentSubmissionData.email,
@@ -1426,9 +1543,17 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         expectedTotalMinor: serverQuote.grandTotalMinor ?? toMinorUnits(serverQuote.grandTotal),
         expectedCurrency: serverQuote.currency,
         ...(currentDelivery && acceptedDelivery ? { standardDeliveryAcceptance: { quoteId: currentDelivery.quoteId, accepted: true } } : {}),
+        ...(queueAcceptance ? { customQueueDisclosureAcceptance: queueAcceptance } : {}),
         acceptPaystackProviderFee: paymentMethod === 'PAYSTACK' ? acceptedProviderFee : undefined,
-      });
+      },{_authScope:actorScope.apiScope});
 
+      if(!sameActor())return;
+      if(!stillCurrent()){
+        // Initialization already returned an existing attempt. A changed quote
+        // must not launch it automatically or discard its recovery reference.
+        navigate(paymentHistoryReturnPath(unifiedPaymentInit.reference,resolvePaymentGateway(unifiedPaymentInit)),{replace:true});
+        return;
+      }
       if (blockedCustomBagMessage) {
         toast.error(blockedCustomBagMessage);
       }
@@ -1437,15 +1562,25 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
         toast.error(endedLockMessage(unifiedPaymentInit.blockedLines!.length));
       }
 
-      await launchInitializedPayment(unifiedPaymentInit);
+      await launchInitializedPayment(unifiedPaymentInit,stillCurrent);
       return;
     } catch (error: any) {
+      if(!stillCurrent())return;
       if (error?.response?.status === 409) {
         paymentInitIdempotencyKeyRef.current = null;
         paymentInitIdempotencySessionRef.current = null;
         setCardValidationSession(null);
       }
       const checkoutError = error?.response?.data?.data ?? error?.response?.data;
+      if (checkoutError?.code === CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED) {
+        queueDisclosure.accept(false);
+        setQueueDisclosureChanged(true);
+        setAcceptedFeeQuoteKey(null);
+        setCheckoutProgressStage('FAILED');
+        setCheckoutProgressMessage('Queue conditions changed before we started payment.');
+        refreshQueueTerms();
+        return;
+      }
       if (checkoutError?.code === STANDARD_DELIVERY_REQUOTE_REQUIRED) {
         standardDelivery.accept(null);
         standardDelivery.setDeliveryError('Delivery changed. Review the new dates and charges before trying again.');
@@ -1474,12 +1609,18 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
       toast.error(error?.response?.data?.message || error?.message || 'Checkout failed. Please try again.');
     } finally {
       submittingRef.current = false;
-      setSubmitting(false);
+      if(sameActor())setSubmitting(false);
     }
   }, [
+    checkoutAuthorityKey,
+    captureCheckoutAuthority,
+    actorScope,
+    actorScopeRef,
     standardCartBlocked,
     acceptedProviderFee,
     acceptedDelivery,
+    actorId,
+    queueDisclosure,
     standardDelivery,
     activePaymentData,
     address,
@@ -1491,6 +1632,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
     getFirstPaymentErrorMessage,
     paymentMethod,
     payableCustomBagItems,
+    refreshQueueTerms,
     refreshQuote,
     serverQuote,
     user?.id,
@@ -1872,12 +2014,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               description={STEP_DESCRIPTIONS.payment}
             >
 
-              {payableCustomBagItems.length > 0 && (
-                <section aria-label="Custom order payment terms" className="rounded-2xl border border-indigo-200/70 p-3 dark:border-indigo-500/20">
-                  <p className="mb-1 text-xs font-semibold">Custom order payment terms</p>
-                  <QueuePaymentPolicy paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} />
-                </section>
-              )}
+              <CustomQueueCheckoutDisclosure controls={queueDisclosure} refresh={refreshQueueTerms} submitting={submitting}
+                paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} changed={queueDisclosureChanged} />
               <StandardDeliveryCheckoutPanel controls={standardDelivery} quote={confirmedDelivery}
                 names={deliverySellerNames} addressId={deliveryAddressId} submitting={submitting}
                 pending={quoteStatus === 'loading' || quoteStatus === 'idle'} retryQuote={refreshQuote} />
@@ -1941,7 +2079,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             }}
                             cardValidationSession={cardValidationSession}
                             cardValidationLoading={cardValidationLoading}
-                            onStartNewCardCheckout={standardCartBlocked ? undefined : handlePlaceOrder}
+                            onStartNewCardCheckout={standardCartBlocked || queueDisclosure.blocked ? undefined : handlePlaceOrder}
                             startingNewCardCheckout={submitting}
                             paymentLegalAcceptances={paymentLegalAcceptances}
                             providerFeeAcknowledgement={feeAcknowledgement}
@@ -1960,7 +2098,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <Button
                     onClick={() => { void goNext(); }}
                     size="lg"
-                    disabled={standardCartBlocked || cardValidationLoading}
+                    disabled={standardCartBlocked || cardValidationLoading || queueDisclosure.blocked}
                     className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]"
                   >
                     {cardValidationLoading ? 'Validating card details...' : 'Review Order'}
@@ -2127,10 +2265,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         </article>
                       );
                     })}
-                    <section aria-label="Custom order payment terms" className="rounded-xl border border-indigo-200/70 p-3 dark:border-indigo-500/20">
-                      <p className="mb-1 text-xs font-semibold">Custom order payment terms</p>
-                      <QueuePaymentPolicy paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} />
-                    </section>
+                    <CustomQueueCheckoutDisclosure controls={queueDisclosure} refresh={refreshQueueTerms} submitting={submitting}
+                      paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} changed={queueDisclosureChanged} />
                   </div>
                 )}
 
@@ -2147,7 +2283,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               {feeAcknowledgement}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to payment" onClick={goBack} />
-                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting || standardCartBlocked || (standardDelivery.active && !acceptedDelivery)} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
+                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting || standardCartBlocked || queueDisclosure.blocked || (standardDelivery.active && !acceptedDelivery)} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
                   {submitting ? 'Processing...' : getReviewCtaLabel(paymentMethod === 'PENDING_SELECTION' ? 'PAYSTACK' : paymentMethod, activePaymentData ?? paymentState.PAYSTACK)}
                 </Button>
               </div>
