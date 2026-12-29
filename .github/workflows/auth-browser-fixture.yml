@@ -5,6 +5,7 @@ on:
     paths:
       - 'playwright.auth-browser-fixture.config.ts'
       - 'tests/e2e/auth-browser-fixture.spec.ts'
+      - 'tests/e2e/profile-avatar-reentry.spec.ts'
       - '.github/workflows/auth-browser-fixture.yml'
 permissions:
   contents: read

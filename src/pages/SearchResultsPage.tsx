@@ -180,14 +180,14 @@ const SearchResultsPage: React.FC = () => {
               type="button"
               onClick={() => updateType(tab.key)}
               aria-pressed={activeType === tab.key}
-              className={`min-h-11 max-w-full rounded-full px-3 py-2 text-sm font-medium [overflow-wrap:anywhere] transition sm:px-4 ${
-                activeType === tab.key
-                  ? 'bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm'
-                  : 'bg-[var(--wiez-surface-card,#ffffff)] text-gray-700 border border-[var(--wiez-border-subtle,#e5e7eb)] hover:bg-[var(--wiez-surface-subtle,#f7f3ea)] dark:bg-white/[0.08] dark:text-gray-200 dark:border-white/10 dark:hover:bg-white/[0.12]'
+              className={`min-h-11 max-w-full rounded-full px-3 py-2 text-sm font-medium [overflow-wrap:anywhere] sm:px-4 bg-transparent border-0 focus-visible:[filter:var(--aru-focus-lift)] ${
+                activeType === tab.key ? 'text-theme' : 'text-theme-secondary hover:text-theme'
               }`}
             >
-              {tab.label}
-              {tab.key !== 'all' && results ? ` (${results.counts[tab.key] || 0})` : ''}
+              <span className={`inline-block transition-transform motion-reduce:transition-none ${activeType === tab.key ? 'scale-[1.08]' : ''}`}>
+                {tab.label}
+                {tab.key !== 'all' && results ? ` (${results.counts[tab.key] || 0})` : ''}
+              </span>
             </button>
           ))}
         </div>
