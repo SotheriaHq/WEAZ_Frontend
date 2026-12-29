@@ -3,6 +3,7 @@ import VisitorDesignsEmpty from '@/components/catalog/VisitorDesignsEmpty';
 import { catalogTaskAliases, collectionListChanged, filterCatalogTaskPlaceholders, resolveCatalogTaskBucket } from '@/utils/catalogTaskStatus';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
+import { signInReturnState } from '@/lib/signInReturn';
 import { useProfileRouteId, useProfileRouteDefaultTab } from '@/context/ProfileRouteContext';
 import { useOptionalReturnTo } from '@/hooks/useReturnTo';
 import { useBrandProfile } from '../../hooks/UseBrandHook';
@@ -772,7 +773,7 @@ const ProfilePage: React.FC = () => {
   const handleTogglePatch = useCallback(async () => {
     if (!routeBrandId) return;
     if (!user) {
-      navigate('/login');
+      navigate('/login', { state: signInReturnState(location) });
       return;
     }
     try {
@@ -781,7 +782,7 @@ const ProfilePage: React.FC = () => {
     } catch (error) {
       toast.error(isRateLimited(error) ? TOO_MANY_REQUESTS_MESSAGE : 'We couldn’t change your patch. Please try again.');
     }
-  }, [navigate, routeBrandId, toggleStatus, user]);
+  }, [location, navigate, routeBrandId, toggleStatus, user]);
 
   const viewIsStoreOpen = useMemo(() => {
     if (isVisitorView) return Boolean(visitorProfile?.isStoreOpen);

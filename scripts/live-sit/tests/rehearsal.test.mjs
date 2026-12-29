@@ -39,6 +39,9 @@ test('a healthy site passes every flow and leaves nothing behind', { skip: !brow
 });
 
 const PLANTED = [
+  ['switchLies', 'shopper-notification-choices'], ['anyPayout', 'brand-payout-screens'], ['lateCancel', 'shopper-cancel-window'], ['lateUnmarked', 'admin-dispute-deadlines'], ['wrongCount', 'admin-dispute-deadlines'], ['deafTab', 'admin-dispute-deadlines'], ['wideAdmin', 'admin-phone-pages'],
+  ['stageStuck', 'guest-runway-stage'], ['losesPlace', 'guest-runway-stage'], ['noSkip', 'guest-runway-guide'], ['greyPrice', 'guest-price-colour'], ['purpleOld', 'guest-price-colour'], ['ringField', 'guest-quiet-fields'],
+  ['faintTyping', 'replay-v1-1'], ['faintHint', 'replay-v1-1'], ['litPhoto', 'replay-v1-2'], ['litSpot', 'replay-v1-2'], ['brokenRange', 'replay-v1-4'], ['soundCovers', 'replay-v1-5'], ['cueCovers', 'replay-v1-8'], ['halfBanner', 'replay-v1-10'], ['litColour', 'replay-v1-12'], ['squarePhoto', 'replay-v1-13'],
   ['anyonesQueue', 'shopper-offline-stays-owners'], ['staffIds', 'shopper-staff-steps'], ['staffIds', 'brand-staff-steps'], ['neverLate', 'brand-late-order-words'], ['alwaysLate', 'brand-late-order-words'], ['calledOpen', 'guest-store-truth'], ['badgeOpen', 'guest-store-truth'], ['leftWaiting', 'brand-no-plan-payment-waiting'],
   ['publicEmail', 'guest-public-data'], ['openAdmin', 'guest-api-refused'], ['robots', 'guest-indexing'], ['confirmsOnLoad', 'guest-email-links'], ['wrongCountry', 'guest-brand-location'], ['plainBrandTitle', 'guest-brand-location'],
   ['sameTitles', 'shopper-titles'], ['wideProfile', 'shopper-profile-layout'], ['nairaCode', 'shopper-profile-layout'], ['brandEmail', 'shopper-order-privacy'], ['staffIds', 'shopper-order-privacy'], ['staffIds', 'brand-order-staff-ids'],
