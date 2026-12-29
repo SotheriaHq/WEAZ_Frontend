@@ -428,7 +428,9 @@ export function unreadableText(where) {
   const found = [];
   for (const element of (document.querySelector(rootSelector) ?? document.body).querySelectorAll('*')) {
     const hint = element.placeholder && !element.value ? element.placeholder : '';
-    const words = hint || [...element.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent.trim()).join(' ').trim();
+    // Typed words are never written down, only that they were there.
+    const typed = !hint && /^(text|search|email|textarea)$/.test(element.type ?? '') && element.value ? `Typed in ${element.placeholder || 'a field'}` : '';
+    const words = hint || typed || [...element.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent.trim()).join(' ').trim();
     if (!words || !element.offsetParent) continue;
     const base = behind(element); if (!base) continue;
     const front = over(rgba(getComputedStyle(element, hint ? '::placeholder' : undefined).color), base);
