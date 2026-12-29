@@ -94,6 +94,25 @@ for(const width of [390,1440])test(`canonical product at ${width}px places shopp
   await expect(bag).toBeEnabled();await message.click();
   await expect(page).toHaveURL(/\/messages\?threadId=33333333-3333-4333-8333-333333333333/);expect(reads).toEqual([brandId]);expect(writes).toEqual([]);
 });
+for(const width of [390,1440])test(`canonical guest product at ${width}px opens the real sign-in prompt without messaging or navigation`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const {reads,writes,commerceWrites}=await install(page,'guest');
+  await page.goto('/p/fixture-product');await dismissFixtureConsent(page);
+  if(width<1024)await page.getByRole('button',{name:/View details/}).click();
+  const pair=page.getByTestId('product-primary-actions');const {message}=await assertPair(pair);
+  const originalUrl=page.url();
+  await message.click();
+  const prompt=page.getByRole('dialog',{name:'Sign in to message this brand'});
+  await expect(prompt).toBeVisible();await expect(prompt).toHaveAttribute('aria-modal','true');
+  await expect(prompt.getByRole('button',{name:'Sign In',exact:true})).toBeVisible();
+  await expect(prompt.getByRole('button',{name:'Create Account',exact:true})).toBeVisible();
+  await expect(prompt.getByRole('button',{name:'Close',exact:true})).toBeFocused();
+  await prompt.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(prompt).not.toBeVisible();await expect(message).toBeFocused();
+  await expect(page).toHaveURL(originalUrl);
+  expect(reads).toEqual([]);expect(writes).toEqual([]);expect(commerceWrites).toEqual([]);
+});
+
 for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px retains correct ${actor} commerce and conversation behavior`,async({page})=>{
   await page.setViewportSize({width:390,height:844});const {reads,writes}=await install(page,actor);await page.goto('/market');
   await dismissFixtureConsent(page);
@@ -115,7 +134,18 @@ for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px reta
   if(actor==='BRAND')await expect(bag).toBeDisabled();
   await message.click();
   if(actor==='BRAND'){await expect(page).toHaveURL(/\/messages\?threadId=/);expect(reads).toEqual([brandId]);}
-  else{await expect(page.getByText('Please sign in to message this brand.')).toBeVisible();expect(reads).toEqual([]);}
+  else{
+    const originalUrl=page.url();
+    const parent=page.getByRole('dialog',{name:`Product details: ${title}`});
+    const prompt=page.getByRole('dialog',{name:'Sign in to message this brand'});
+    await expect(prompt).toBeVisible();await expect(prompt).toHaveAttribute('aria-modal','true');
+    await expect(prompt.getByRole('button',{name:'Sign In',exact:true})).toBeVisible();
+    await expect(prompt.getByRole('button',{name:'Create Account',exact:true})).toBeVisible();
+    await expect(prompt.getByRole('button',{name:'Close',exact:true})).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(prompt).not.toBeVisible();await expect(parent).toBeVisible();await expect(message).toBeFocused();
+    await expect(page).toHaveURL(originalUrl);expect(reads).toEqual([]);
+  }
   expect(writes).toEqual([]);
 });
 
