@@ -1,4 +1,4 @@
-import { apiClient, getApiSessionScope } from './httpClient';
+import { apiClient, getApiSessionScope, type SessionRequestConfig } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
 import { WEB_UPLOAD_POLICIES, assertValidUploadFile } from '@/utils/uploadValidation';
 import { prepareImageForUpload } from '@/api/UploadApi';
@@ -513,6 +513,11 @@ export const messagingApi = {
       payload,
     );
     return unwrapApiResponse<any>(response.data);
+  },
+
+  async reportDeliveryProblem(orderId: string, payload: { deliveryProblem: 'NON_DELIVERY' | 'DAMAGE'; description: string }, session: SessionRequestConfig): Promise<unknown> {
+    const response = await apiClient.post(`/orders/${encodeURIComponent(orderId)}/messages/disputes`, payload, session);
+    return unwrapApiResponse<unknown>(response.data);
   },
 
   async openOrderDispute(orderId: string, payload: { description: string }) {

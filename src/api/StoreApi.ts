@@ -1,5 +1,5 @@
 import type { PaymentBreakdown } from './PaymentApi';
-import { apiClient, getStoredAccessToken } from './httpClient';
+import { apiClient, getStoredAccessToken, type SessionRequestConfig } from './httpClient';
 import type { LegalAcceptancePayload } from '@/api/LegalApi';
 import type { AxiosResponse } from 'axios';
 import { createIdempotencyKey } from './idempotency';
@@ -331,6 +331,8 @@ export interface Order {
   paidAt?: string | null;
   deliveredAt?: string | null;
   buyerConfirmedDeliveryAt?: string | null;
+  /** Owner detail only; absent on older API builds. */
+  hasActiveOrderDispute?: boolean;
   /** Until when the shopper can cancel; null when they can't. */
   cancellableUntil?: string | null;
   financeBreakdown?: OrderFinanceBreakdown | null;
@@ -592,8 +594,9 @@ export const getMyOrders = async (page = 1, limit = 20): Promise<{ items: Order[
   return extractData(res);
 };
 
-export const getMyOrder = async (orderId: string): Promise<Order> => {
-  const res = await apiClient.get(`/store/orders/${orderId}`);
+export const getMyOrder = async (orderId: string, session?: SessionRequestConfig): Promise<Order> => {
+  const url = `/store/orders/${orderId}`;
+  const res = await (session ? apiClient.get(url, session) : apiClient.get(url));
   return extractData<Order>(res);
 };
 
@@ -621,8 +624,10 @@ export const cancelMyOrder = async (orderId: string): Promise<Order> => {
 
 export const resolveOrderAccess = async (
   orderId: string,
+  session?: SessionRequestConfig,
 ): Promise<OrderAccessResolution> => {
-  const res = await apiClient.get(`/store/orders/${orderId}/resolve`);
+  const url = `/store/orders/${orderId}/resolve`;
+  const res = await (session ? apiClient.get(url, session) : apiClient.get(url));
   return extractData<OrderAccessResolution>(res);
 };
 

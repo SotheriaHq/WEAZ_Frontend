@@ -3,10 +3,13 @@ import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
 import { CancelOrderPanel } from '@/components/orders/CancelOrderPanel';
 import { StandardOrderReceipt } from '@/components/orders/StandardOrderReceipt';
+import { StandardDeliveryReportPanel } from '@/components/orders/StandardDeliveryReportPanel';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import type { RootState } from '@/store';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { getApiSecurityIdentity, getApiSessionScope, subscribeAccessToken, type SessionRequestConfig } from '@/api/httpClient';
+import { useBoundSecurityAuthority } from '@/auth/useBoundSecurityAuthority';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { confirmMyOrderDelivery, getMyOrder, resolveOrderAccess, type Order } from '@/api/StoreApi';
 import { toast } from 'sonner';
@@ -118,23 +121,40 @@ const OrderDetail: React.FC = () => {
   const smartBack = useSmartBack('/orders');
   const { flags, isLoading: reviewFlagsLoading } = useReviewRuntimeFlags();
   const buyerId = useSelector((state: RootState) => state.user.profile?.id);
-  const orderQueryKey = ['orders', 'detail', orderId, buyerId] as const;
+  const reduxStore = useStore();
+  const { identity, pending: authorityPending } = useBoundSecurityAuthority(buyerId || '');
+  const authScope = useSyncExternalStore(subscribeAccessToken, getApiSessionScope, () => 0);
+  const session: SessionRequestConfig | null = identity ? { _authScope: authScope, _securityIdentity: identity } : null;
+  const routeKey = JSON.stringify([location.key, orderId, buyerId, authScope, identity]);
+  const generation = useRef({ key: routeKey, value: 0 });
+  if (generation.current.key !== routeKey) generation.current = { key: routeKey, value: generation.current.value + 1 };
+  const boundGeneration = generation.current.value;
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const isCurrent = () => mounted.current && generation.current.value === boundGeneration &&
+    Boolean(buyerId && (reduxStore.getState() as RootState).user.profile?.id === buyerId &&
+      session && session._authScope === getApiSessionScope() &&
+      session._securityIdentity && session._securityIdentity === getApiSecurityIdentity());
+  const orderQueryKey = ['orders', 'detail', orderId, buyerId, authScope] as const;
   const {
     data: order = null,
     loading,
     error: orderError,
   } = useCachedResource<Order | null>({
     queryKey: orderQueryKey,
-    queryFn: async () => {
-      if (!orderId) return null;
-      const access = await resolveOrderAccess(orderId);
+    queryFn: async ({ signal }) => {
+      if (!orderId || !session || !isCurrent()) return null;
+      const request = { ...session, signal };
+      const access = await resolveOrderAccess(orderId, request);
+      if (!isCurrent() || signal.aborted) return null;
       if (access.destination !== `/orders/${orderId}`) {
         navigate(access.destination, { replace: true });
         return null;
       }
-      return (await getMyOrder(orderId)) as Order;
+      const detail = await getMyOrder(orderId, request);
+      return isCurrent() && !signal.aborted ? detail : null;
     },
-    enabled: Boolean(orderId && buyerId),
+    enabled: Boolean(orderId && buyerId && session),
     retainPreviousData: false,
   });
   const [activeReviewItem, setActiveReviewItem] = useState<any | null>(null);
@@ -153,13 +173,13 @@ const OrderDetail: React.FC = () => {
   }, [location.pathname, location.state, navigate]);
 
   useEffect(() => {
-    if (!orderError) return;
+    if (!orderError || !isCurrent()) return;
     const message =
       (orderError as { response?: { data?: { message?: string } } }).response?.data?.message ||
       'Order not found';
     toast.error(message);
     navigate('/profile?tab=orders');
-  }, [navigate, orderError]);
+  }, [navigate, orderError, routeKey]);
 
   const canConfirmDelivery =
     (order?.status === 'SHIPPED' || order?.status === 'DELIVERED') &&
@@ -188,7 +208,7 @@ const OrderDetail: React.FC = () => {
     }
   };
 
-  if (loading) {
+  if (loading || authorityPending) {
     return (
       <div className="mx-auto flex max-w-4xl justify-center px-4 py-10">
         <MuseLoader size={56} />
@@ -196,6 +216,9 @@ const OrderDetail: React.FC = () => {
     );
   }
 
+  if (!session && buyerId) {
+    return <div className="mx-auto max-w-4xl px-4 py-10">Your order session is not available. Sign in again to continue.</div>;
+  }
   if (!order) {
     return <div className="mx-auto max-w-4xl px-4 py-10">Order not found.</div>;
   }
@@ -274,9 +297,22 @@ const OrderDetail: React.FC = () => {
               <div className="rounded-2xl border border-blue-300/70 bg-blue-50/80 px-4 py-4 text-sm text-blue-900 dark:border-blue-800/40 dark:bg-blue-500/10 dark:text-blue-100">
                 <p className="font-semibold">In transit</p>
                 <p className="mt-1">
-                  This order has been shipped. Confirm receipt as soon as your package reaches you to complete the order and release payment.
+                  This order has been shipped. Confirm receipt only when your package reaches you. Payment settlement is handled separately.
                 </p>
               </div>
+            ) : null}
+
+            {buyerId && session && isCurrent() && order.id === orderId && order.buyerId === buyerId ? (
+              <StandardDeliveryReportPanel key={`${buyerId}:${order.id}:${authScope}`} order={order} buyerId={buyerId} session={session} isCurrent={isCurrent}
+                onRecorded={() => {
+                  if (!isCurrent()) return;
+                  queryClient.setQueryData<Order | null>(orderQueryKey, previous =>
+                    previous?.id === order.id && previous.buyerId === buyerId
+                      ? { ...previous, hasActiveOrderDispute: true } : previous);
+                  void queryClient.invalidateQueries({ queryKey: orderQueryKey });
+                }}
+                onRecheck={() => { if (isCurrent()) void queryClient.invalidateQueries({ queryKey: orderQueryKey }); }}
+              />
             ) : null}
 
             <CancelOrderPanel
