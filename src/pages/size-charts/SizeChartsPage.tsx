@@ -169,28 +169,22 @@ const SizeChartsPage: React.FC = () => {
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               {/* Unit Switcher */}
-              <div className="flex rounded-xl border border-black/10 bg-white/80 p-1 dark:border-white/10 dark:bg-white/5">
+              <div role="group" aria-label="Measurement units" className="flex rounded-xl p-1">
                 <button
                   type="button"
                   onClick={() => setUnit('cm')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    unit === 'cm'
-                      ? 'bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-[var(--wiez-action-brand,#9333ea)] dark:text-slate-300'
-                  }`}
+                  aria-pressed={unit === 'cm'}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold bg-transparent border-0 focus-visible:[filter:var(--aru-focus-lift)] ${unit === 'cm' ? 'text-theme' : 'text-theme-secondary hover:text-theme'}`}
                 >
-                  Centimeters (cm)
+                  <span className={`inline-block transition-transform motion-reduce:transition-none ${unit === 'cm' ? 'scale-[1.08]' : ''}`}>Centimeters (cm)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setUnit('in')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    unit === 'in'
-                      ? 'bg-[var(--wiez-action-brand,#9333ea)] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-[var(--wiez-action-brand,#9333ea)] dark:text-slate-300'
-                  }`}
+                  aria-pressed={unit === 'in'}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold bg-transparent border-0 focus-visible:[filter:var(--aru-focus-lift)] ${unit === 'in' ? 'text-theme' : 'text-theme-secondary hover:text-theme'}`}
                 >
-                  Inches (in)
+                  <span className={`inline-block transition-transform motion-reduce:transition-none ${unit === 'in' ? 'scale-[1.08]' : ''}`}>Inches (in)</span>
                 </button>
               </div>
 
@@ -291,15 +285,12 @@ const SizeChartsPage: React.FC = () => {
             {SIZE_COMPUTATION_METHODS.map((method) => (
               <div
                 key={method.family}
-                className={`rounded-2xl border px-4 py-3 text-sm transition-all ${
-                  method.family === displayChartFamily
-                    ? 'border-purple-400 bg-purple-50/80 text-purple-950 dark:border-[var(--wiez-border-subtle,#e5e7eb)] dark:bg-[var(--wiez-brand-subtle,rgba(147,51,234,0.1))] dark:text-purple-100 shadow-sm'
-                    : 'border-black/5 bg-black/[0.02] text-slate-700 dark:border-white/5 dark:bg-white/[0.03] dark:text-slate-300'
-                }`}
+                aria-current={method.family === displayChartFamily ? 'true' : undefined}
+                className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-sm text-slate-700 dark:border-white/5 dark:bg-white/[0.03] dark:text-slate-300"
               >
                 <div className="font-bold flex items-center gap-1.5">
                   {method.family === displayChartFamily ? (
-                    <span className="h-2 w-2 rounded-full bg-[var(--wiez-action-brand,#9333ea)]" />
+                    <><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-theme-secondary" /><span className="sr-only">Current preference: </span></>
                   ) : null}
                   <span>
                     {DISPLAY_CHART_OPTIONS.find((option) => option.value === method.family)?.label ?? method.family}

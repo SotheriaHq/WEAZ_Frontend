@@ -24,11 +24,12 @@ type FixtureWindow = Window & {
 type ProfileFault = { page: Page; enabled: boolean; failures: number; recoveries: number };
 type EmailChangeRevocation = { revoked: boolean; rejectedReads: number };
 
-async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault, uniformPublicPreflight = false, emailChangeRevocation?: EmailChangeRevocation, signupConflict = false) {
+async function installFixture(context: BrowserContext, signedIn = false, profileFault?: ProfileFault, uniformPublicPreflight = false, emailChangeRevocation?: EmailChangeRevocation, signupConflict = false, passwordResetRevocation?: EmailChangeRevocation) {
   const requests: TraceEntry[] = [];
   const deniedWrites: string[] = [];
   const deniedExternalDocuments: string[] = [];
   const deniedProviders: string[] = [];
+  let rejectedProtectedReads = 0;
   await context.addInitScript(({ profile, token, signedIn }) => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,thirdPartySignIn:false,updatedAt:'2026-12-01T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
@@ -72,7 +73,8 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
     const ok=(data:unknown)=>reply(200,{success:true,statusCode:200,message:'OK',data});
     if (method === 'OPTIONS') return route.fulfill({status:204,headers});
     if (['GET','POST'].includes(method) && /\/auth\/(profile|refresh|me)$/.test(path)) {
-      if (emailChangeRevocation?.revoked) { emailChangeRevocation.rejectedReads++; return reply(401,{message:'Session expired'}); }
+      const revoked = emailChangeRevocation?.revoked ? emailChangeRevocation : passwordResetRevocation?.revoked ? passwordResetRevocation : undefined;
+      if (revoked) { revoked.rejectedReads++; rejectedProtectedReads++; return reply(401,{message:'Session expired'}); }
       if (method === 'GET' && path.endsWith('/auth/profile') && profileFault && req.frame().page() === profileFault.page) {
         if (profileFault.enabled) {
           profileFault.failures++;
@@ -90,7 +92,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
       if (path.includes('/notifications')) return ok({items:[],total:0,count:0,unreadCount:0});
       if (path.endsWith('/bag/count')) return ok({standardQuantity:0,customLineCount:0,combinedCount:0});
       if (path.endsWith('/store/status')) return ok({hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
-      if (path.endsWith('/users/me')) return signedIn && !emailChangeRevocation?.revoked ? ok(signedInProfile) : reply(401,{message:'Unauthorized'});
+      if (path.endsWith('/users/me')) return signedIn && !emailChangeRevocation?.revoked && !passwordResetRevocation?.revoked ? ok(signedInProfile) : reply(401,{message:'Unauthorized'});
       return ok({});
     }
     if (signupConflict && method==='POST' && path.endsWith('/auth/signup')) {
@@ -111,8 +113,14 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
       if (path.endsWith('/login-options')) return ok({requestId:'synthetic-options',methods:!uniformPublicPreflight && body.email === googleOnly ? googleMethods : uniformMethods,message:'Available login methods retrieved'});
       if (path.endsWith('/email-login-code/request')) return ok({message:'If eligible, a code has been sent.'});
       if (path.endsWith('/password-reset/request')) return ok({message:'If eligible, a reset link has been sent.'});
-      if (path.endsWith('/password-reset/check')) return ok({usable: true});
-      if (path.endsWith('/password-reset/confirm')) return reply(400,{message:'Invalid or expired reset link'});
+      if (path.endsWith('/password-reset/check')) return ok({usable: !passwordResetRevocation?.revoked});
+      if (path.endsWith('/password-reset/confirm')) {
+        if(passwordResetRevocation && !passwordResetRevocation.revoked && body.token==='synthetic-reset-authority'){
+          passwordResetRevocation.revoked=true;
+          return ok({message:'Password reset successful'});
+        }
+        return reply(400,{message:'Invalid or expired reset link'});
+      }
       if (path.endsWith('/verify-email/confirm')) return reply(200,{verified:true});
       if (path.endsWith('/change-email/confirm')) {
         if(emailChangeRevocation){
@@ -131,7 +139,7 @@ async function installFixture(context: BrowserContext, signedIn = false, profile
     expect(deniedExternalDocuments).toEqual([]);
     expect(deniedProviders).toEqual([]);
   };
-  return {requests,assertIsolated};
+  return {requests,assertIsolated,rejectedProtectedReads:()=>rejectedProtectedReads};
 }
 
 function authRequests(fixture: Awaited<ReturnType<typeof installFixture>>, suffix: string) {
@@ -475,4 +483,51 @@ test('AUTH01 duplicate signup stays in the selected account type without creatin
   expect(attempts.every(request=>!request.credentialsPresent)).toBe(true);
   expect(authRequests(fixture,'/email-login-code/request')).toHaveLength(0);
   fixture.assertIsolated();
+});
+
+
+test('AUTH01 signed-out successful reset invalidates two independent synthetic browser contexts', async ({browser,page,context})=>{
+  // Mock the server response separately established by the disposable PG
+  // authority fixture. This is not real password reset or a physical device.
+  const revocation:EmailChangeRevocation={revoked:false,rejectedReads:0};
+  const resetFixture=await installFixture(context,false,undefined,false,undefined,false,revocation);
+  const firstContext=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},serviceWorkers:'block'});
+  const secondContext=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},serviceWorkers:'block'});
+  try{
+    const firstFixture=await installFixture(firstContext,true,undefined,false,undefined,false,revocation);
+    const secondFixture=await installFixture(secondContext,true,undefined,false,undefined,false,revocation);
+    const first=await firstContext.newPage();
+    const second=await secondContext.newPage();
+    for(const old of [first,second]){
+      await old.goto('/settings?tab=account-security');
+      await expect(old.getByRole('button',{name:/Profile menu/})).toBeVisible();
+    }
+    await page.goto('/email/reset#token=synthetic-reset-authority');
+    await expect(page).toHaveURL(origin+'/email/reset');
+    await expect(page.getByRole('heading',{name:'Set your new password'})).toBeVisible();
+    expect(revocation.revoked).toBe(false);
+    expect(authRequests(resetFixture,'/password-reset/confirm')).toHaveLength(0);
+    const simulatedPassword='Fixture-only-new-password-123';
+    await page.getByLabel('New Password',{exact:true}).fill(simulatedPassword);
+    await page.getByLabel('Confirm Password',{exact:true}).fill(simulatedPassword);
+    await page.getByRole('button',{name:'Reset Password',exact:true}).click();
+    await expect.poll(()=>revocation.revoked).toBe(true);
+    const confirmations=authRequests(resetFixture,'/password-reset/confirm');
+    expect(confirmations.map(request=>request.body)).toEqual([{token:'synthetic-reset-authority',newPassword:simulatedPassword}]);
+    expect(confirmations[0].credentialsPresent).toBe(false);
+    expect(confirmations[0].referrerPresent).toBe(false);
+    await assertTokenPolicy(page,2);
+    for(const old of [first,second]){
+      await old.reload();
+      await expect(old).toHaveURL(/\/login(?:\?|$)/,{timeout:20000});
+      await expect(old.getByRole('button',{name:/Profile menu/})).toHaveCount(0);
+      await expect(old.getByLabel('Email Address',{exact:true})).toBeVisible();
+    }
+    expect(firstFixture.rejectedProtectedReads()).toBeGreaterThan(0);
+    expect(secondFixture.rejectedProtectedReads()).toBeGreaterThan(0);
+    for(const fixture of [resetFixture,firstFixture,secondFixture]) fixture.assertIsolated();
+  }finally{
+    await firstContext.close();
+    await secondContext.close();
+  }
 });
