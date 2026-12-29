@@ -63,6 +63,9 @@ jobs:
       - name: Isolated persisted product image sequence browser regression
         run: npx playwright test --config playwright.studio-create-product.config.ts --grep 'persisted sequence reorder|unsaved view-slot swap defers sequence reorder'
 
+      - name: Owner profile selected tab and panel geometry
+        run: npx playwright test --config playwright.quick-share.config.ts --grep 'owner profile tabs preserve stable selected geometry and panel identity'
+
       - name: Compact Studio Reviews
         run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx src/components/reviews/reviewDisplay.test.ts src/pages/account/MyReviewsPage.test.tsx src/pages/account/myReviewPresentation.test.ts
 
