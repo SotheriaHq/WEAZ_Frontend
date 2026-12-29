@@ -3108,36 +3108,69 @@ const EditProduct: React.FC = () => {
 
   const handleReorderMedia = useCallback(
     async (fromIndex: number, toIndex: number) => {
-      if (persistedReplacementActiveRef.current || replacementRecoveryRequiredRef.current || fromIndex === toIndex) return;
+      if (!isEditMode || !productId || saving || submitLockRef.current ||
+          preparingMediaRef.current || persistedReplacementActiveRef.current ||
+          replacementRecoveryRequiredRef.current || mediaHydrationCountRef.current ||
+          mediaWriteCountRef.current || fromIndex === toIndex || toIndex < 0 ||
+          toIndex >= mediaUrls.length || fromIndex === 0 || toIndex === 0 || !mediaUrls[0]?.isPrimary ||
+          mediaUrls.some(item => !item.fileUploadId || item.id.startsWith("pending-")) ||
+          renderedMediaSnapshotRef.current !== mediaUrls ||
+          renderedMediaRevisionRef.current !== mediaRevisionRef.current) return;
+      const snapshot = mediaUrls.map((item, index) => ({
+        id: item.fileUploadId!,
+        slot: normalizeMediaViewSlot(item.viewSlot, index),
+        primary: Boolean(item.isPrimary),
+      }));
       const nextMedia = reorderItems(mediaUrls, fromIndex, toIndex);
-      mediaRevisionRef.current++;
-      setMediaUrls(nextMedia);
-
-      setPendingMediaFiles((prev) => {
-        if (!prev.length) return prev;
-        const byId = new Map(prev.map((p) => [p.tempId, p]));
-        return nextMedia
-          .map((m) => byId.get(m.id))
-          .filter(Boolean) as typeof prev;
-      });
-
-      const orderedIds = nextMedia
-        .map((m) => m.id)
-        .filter((id) => !id.startsWith("pending-"));
-      if (isEditMode && productId && orderedIds.length > 0) {
-        mediaWriteCountRef.current++;
-        try {
-          await productApi.reorderProductMedia(productId, orderedIds);
-          updateForm("mediaIds", orderedIds);
-          notifyProductStudioSync("product-media-reordered", productId);
-        } catch {
-          toast.error("Failed to reorder images");
-        } finally {
-          mediaWriteCountRef.current--;
+      const nextSnapshot = reorderItems(snapshot, fromIndex, toIndex);
+      const matches = (fresh: ProductDto | null, expected: typeof snapshot) =>
+        Boolean(fresh?.media && fresh.media.length === expected.length &&
+          fresh.media.every((item, index) => {
+            const same = expected[index];
+            return (item.fileUploadId || item.id) === same.id &&
+              normalizeMediaViewSlot(item.viewSlot, index) === same.slot &&
+              Boolean(item.isPrimary) === same.primary;
+          }));
+      const revision = mediaRevisionRef.current;
+      const batch = { urls: [] as string[] };
+      preparingMediaRef.current = batch;
+      persistedReplacementActiveRef.current = true;
+      setPreparingMedia(true);
+      const unchanged = () => preparingMediaRef.current === batch &&
+        mediaRevisionRef.current === revision &&
+        renderedMediaSnapshotRef.current === mediaUrls &&
+        renderedMediaRevisionRef.current === revision &&
+        mediaHydrationCountRef.current === 0 && mediaWriteCountRef.current === 0;
+      try {
+        const before = await productApi.getProduct(productId, { freshInventory: true });
+        if (!unchanged() || !matches(before, snapshot)) throw new Error("Saved image order changed");
+        await productApi.reorderProductMedia(productId, nextSnapshot.map(item => item.id), snapshot.map(item => item.id));
+        const fresh = await productApi.getProduct(productId, { freshInventory: true });
+        if (!unchanged() || !matches(fresh, nextSnapshot)) throw new Error("Saved image order changed");
+        const selectedId = mediaUrls[displayedCarouselIndex]?.id;
+        mediaRevisionRef.current++;
+        setMediaUrls(nextMedia);
+        if (selectedId) setCarouselIndex(Math.max(0, nextMedia.findIndex(item => item.id === selectedId)));
+        syncPersistedMediaIds(nextMedia);
+        notifyProductStudioSync("product-media-reordered", productId);
+        toast.success("Image order saved");
+      } catch {
+        if (preparingMediaRef.current !== batch) return;
+        // A lost successful response is ambiguous; keep the old preview and block
+        // every subsequent media mutation/save until the authoritative editor reload.
+        replacementRecoveryRequiredRef.current = true;
+        const message = "Image order could not be confirmed. Reopen the product before editing or retrying.";
+        setReplacementRecoveryMessage(message);
+        toast.error(message);
+      } finally {
+        if (preparingMediaRef.current === batch) {
+          preparingMediaRef.current = null;
+          persistedReplacementActiveRef.current = false;
+          setPreparingMedia(false);
         }
       }
     },
-    [isEditMode, mediaUrls, notifyProductStudioSync, productId, updateForm],
+    [isEditMode, mediaUrls, notifyProductStudioSync, productId, saving, syncPersistedMediaIds, displayedCarouselIndex],
   );
 
   const handleDuplicate = useCallback(async () => {
@@ -3185,7 +3218,6 @@ const EditProduct: React.FC = () => {
     }
   }, [confirm, isCollectionContext, productId, navigate, returnTo, smartBack]);
 
-  void handleReorderMedia;
   void handleDuplicate;
   void handleArchive;
   void handleDelete;
@@ -3646,6 +3678,25 @@ const EditProduct: React.FC = () => {
                 onSlotDrop={(from, to) => handleSwapMediaSlots(from, to)}
                 onDropFiles={(slot, files) => void handleDropFilesOnSlot(slot, files)}
               />
+
+              {isEditMode && mediaUrls.length > 1 && mediaUrls.every(item => item.fileUploadId && !item.id.startsWith("pending-")) && (
+                <section aria-label="Saved image order" className="mt-4">
+                  <p className="text-sm font-medium text-theme-primary">Image order</p>
+                  <p className="text-xs text-theme-secondary">Move other images earlier or later. The cover stays first.</p>
+                  {!mediaUrls[0]?.isPrimary && <p role="status" className="text-xs text-theme-secondary">Reordering is unavailable until the saved cover is first.</p>}
+                  <ol className="mt-2 space-y-1">
+                    {mediaUrls.map((item, index) => (
+                      <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
+                        <span>{index + 1}. {normalizeMediaViewSlot(item.viewSlot, index).replaceAll("_", " ")}{item.isPrimary ? " · Cover" : ""}</span>
+                        <span className="flex gap-2">
+                          <button type="button" aria-label={`Move image ${index + 1} earlier`} disabled={index <= 1 || !mediaUrls[0]?.isPrimary || saving || preparingMedia || Boolean(replacementRecoveryMessage)} onClick={() => void handleReorderMedia(index, index - 1)}><ChevronUp aria-hidden="true" size={20} /></button>
+                          <button type="button" aria-label={`Move image ${index + 1} later`} disabled={index === 0 || index === mediaUrls.length - 1 || !mediaUrls[0]?.isPrimary || saving || preparingMedia || Boolean(replacementRecoveryMessage)} onClick={() => void handleReorderMedia(index, index + 1)}><ChevronDown aria-hidden="true" size={20} /></button>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
 
               {publishErrors.media && mediaUrls.length > 0 && (
                 <p className="mt-3 text-xs text-orange-500">
