@@ -31,7 +31,8 @@ import getProfileOrHomeUrl from '../lib/navigation';
 import { useEffect, useState } from 'react';
 import { useSyncedThemePreference } from '@/hooks/useSyncedThemePreference';
 import React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { matchPath, useLocation, useNavigate } from 'react-router-dom';
+import { toInternalPath } from '@/utils/internalPath';
 import { toast } from 'sonner';
 import ImageWithFallback from './ImageWithFallback';
 import FrostedButton from './ui/FrostedButton';
@@ -84,6 +85,23 @@ const THEME_MENU_OPTIONS = [
   { value: 'dark' as const, label: 'Dark', icon: '🌙' },
   { value: 'system' as const, label: 'System', icon: '💻' },
 ];
+
+// Only known public browsing routes are eligible. Do not carry a reset,
+// confirmation, invite or other account-action URL into login history.
+const GUEST_BROWSING_ROUTES = [
+  '/runway', '/market', '/market/sections/:sectionKey', '/search',
+  '/designs/:id', '/products/:id', '/p/:slug', '/collections/:id',
+  '/profile/:id', '/u/:username', '/brand/:slug', '/store/:brandId',
+];
+
+function guestSignInState({ pathname, search, hash }: Pick<ReturnType<typeof useLocation>, 'pathname' | 'search' | 'hash'>) {
+  const current = `${pathname}${search}${hash}`;
+  if (toInternalPath(current) !== current) return undefined;
+  if (!GUEST_BROWSING_ROUTES.some((path) => matchPath({ path, end: true }, pathname))) return undefined;
+  // The existing Login and GuestRoute handlers both understand this state.
+  // Keep the original query/fragment out of the login URL itself.
+  return { from: { pathname, search, hash } };
+}
 
 export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = false, secondaryPageTitle, secondaryPageLogo = false, collapseNotificationsIntoProfile = false, profileMenuContext = 'default', studioCustomerHeader, studioHeaderActions }) => {
   const { logout, loading: sessionLoading, restoring: sessionRestoring, sessionUnconfirmed, retrySession } = useAuth();
@@ -673,7 +691,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           ) : null}
 
           {session === 'guest' ? (
-            <FrostedButton variant="outline" className="btn-frost-outline btn-tight-xs hidden flex-none sm:flex" onClick={() => navigate('/login')}>
+            <FrostedButton variant="outline" className="btn-frost-outline btn-tight-xs hidden flex-none sm:flex" onClick={() => navigate('/login', { state: guestSignInState(location) })}>
               Sign In
             </FrostedButton>
           ) : null}
