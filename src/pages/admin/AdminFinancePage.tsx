@@ -2175,9 +2175,9 @@ const MetricCard: React.FC<{ label: string; value: string; note: string }> = ({ 
 );
 
 const PillStat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="chip-inset min-w-0 px-4 py-3">
-    <div className="break-words text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</div>
-    <div className="mt-1 break-words text-xl font-bold text-slate-900 dark:text-white">{value}</div>
+  <div className="chip-inset flex min-w-0 flex-col items-start gap-1 px-4 py-3">
+    <div className="w-full min-w-0 [overflow-wrap:anywhere] text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</div>
+    <div className="w-full min-w-0 [overflow-wrap:anywhere] text-xl font-bold text-slate-900 dark:text-white">{value}</div>
   </div>
 );
 
