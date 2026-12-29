@@ -649,3 +649,50 @@ test('desktop Runway recommendation Back retains the original selected image', a
   await expect(gallery.getByRole('button',{name:'View image 1'})).not.toHaveAttribute('aria-current','true');
   await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(shapes[1].width);
 });
+
+test('the Stage view control restores the selected design and panel geometry after Gallery', async ({page}) => {
+  await page.setViewportSize({width:1363,height:936});
+  await installMocks(page);
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const rail=page.getByRole('complementary',{name:'Discover more designs'});
+  const nav=page.locator('nav');
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  if(await guide.isVisible()) await guide.getByRole('button',{name:'Skip tour'}).click();
+
+  // Explicit next-design control, not another wheel or browser-history test.
+  await page.getByRole('button',{name:'Next design',exact:true}).click();
+  await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+  await expect(stage.locator('[data-active-design]')).toHaveCount(1);
+  await expect(stage.locator('[data-active-design]')).toHaveAttribute('data-active-design','col-2');
+  await expect.poll(()=>new URL(page.url()).searchParams.get('runwayDesign')).toBe('col-2');
+
+  const panels=[stage,meta,rail];
+  const original=await Promise.all(panels.map(panel=>panel.boundingBox()));
+  for(const bounds of original) expect(bounds).not.toBeNull();
+
+  await nav.getByRole('button',{name:'Gallery view'}).click();
+  await expect.poll(()=>new URL(page.url()).searchParams.get('runwayView')).toBe('gallery');
+  await expect(stage).toHaveCount(0);
+  await expect(meta).toHaveCount(0);
+  await expect(nav.getByRole('button',{name:'Stage view'})).toBeVisible();
+  await nav.getByRole('button',{name:'Stage view'}).click();
+
+  await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+  await expect(stage.locator('[data-active-design]')).toHaveCount(1);
+  await expect(stage.locator('[data-active-design]')).toHaveAttribute('data-active-design','col-2');
+  await expect(nav.getByRole('button',{name:'Gallery view'})).toBeVisible();
+  await expect.poll(()=>new URL(page.url()).searchParams.get('runwayView')).not.toBe('gallery');
+  await expect.poll(()=>new URL(page.url()).searchParams.get('runwayDesign')).toBe('col-2');
+  await expect.poll(async()=>{
+    const restored=await Promise.all(panels.map(panel=>panel.boundingBox()));
+    if(restored.some(bounds=>!bounds)) return Infinity;
+    return Math.max(...restored.flatMap((bounds,index)=>
+      (['x','y','width','height'] as const).map(key=>Math.abs(bounds![key]-original[index]![key]))));
+  }).toBeLessThanOrEqual(2);
+  expect(await stage.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight)).toBeLessThanOrEqual(3);
+});
