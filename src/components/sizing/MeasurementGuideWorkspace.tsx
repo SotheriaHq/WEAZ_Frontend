@@ -144,11 +144,11 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
           <div className="aru-guide-view-controls" aria-label="Body illustration controls">
             <div className="aru-guide-view-row">
               <div className="aru-guide-view-options" role="group" aria-label="Body views">
-                {(['front','side','back'] as const).map(v=><button type="button" key={v} aria-pressed={view===v} onClick={()=>chooseView(v)}>{v[0].toUpperCase()+v.slice(1)}</button>)}
+                {(['front','side','back'] as const).map(v=><button type="button" key={v} aria-pressed={view===v} onClick={()=>chooseView(v)}><span>{v[0].toUpperCase()+v.slice(1)}</span></button>)}
               </div>
               <div className="aru-guide-view-options" role="group" aria-label="Illustration mode">
-                <button type="button" disabled={!modelAvailable} aria-pressed={figureMode==='model'} onClick={()=>setFigureMode('model')} title={!modelAvailable?'3D rendering is unavailable on this device':undefined}>3D model</button>
-                <button type="button" aria-pressed={figureMode==='reference'} onClick={()=>{setFigureMode('reference');if(!view)chooseView(measuringView);}}>2D reference</button>
+                <button type="button" disabled={!modelAvailable} aria-pressed={figureMode==='model'} onClick={()=>setFigureMode('model')} title={!modelAvailable?'3D rendering is unavailable on this device':undefined}><span>3D model</span></button>
+                <button type="button" aria-pressed={figureMode==='reference'} onClick={()=>{setFigureMode('reference');if(!view)chooseView(measuringView);}}><span>2D reference</span></button>
               </div>
             </div>
             <div className="aru-guide-view-row">
@@ -166,8 +166,8 @@ export default function MeasurementGuideWorkspace({ unit, onUnitChange }: Measur
         </section>
         <div className="aru-guide-details">
           <div className="aru-guide-side-tabs" role="tablist" aria-label="Measurement details" onKeyDown={onPaneKey}>
-            <button type="button" role="tab" ref={finderTab} id={paneId+'-finder-tab'} aria-selected={pane==='finder'} aria-controls={paneId+'-finder'} tabIndex={pane==='finder'?0:-1} onClick={()=>setPane('finder')}>Find point</button>
-            <button type="button" role="tab" ref={guideTab} id={paneId+'-guide-tab'} aria-selected={pane==='guide'} aria-controls={paneId+'-guide'} tabIndex={pane==='guide'?0:-1} onClick={()=>setPane('guide')}>Instructions</button>
+            <button type="button" role="tab" ref={finderTab} id={paneId+'-finder-tab'} aria-selected={pane==='finder'} aria-controls={paneId+'-finder'} tabIndex={pane==='finder'?0:-1} onClick={()=>setPane('finder')}><span>Find point</span></button>
+            <button type="button" role="tab" ref={guideTab} id={paneId+'-guide-tab'} aria-selected={pane==='guide'} aria-controls={paneId+'-guide'} tabIndex={pane==='guide'?0:-1} onClick={()=>setPane('guide')}><span>Instructions</span></button>
           </div>
           <aside id={paneId+'-finder'} role="tabpanel" aria-labelledby={paneId+'-finder-tab'} hidden={pane!=='finder'} className="aru-guide-rail">
             <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Find point" aria-label="Search measurement points" className="aru-guide-search" />
