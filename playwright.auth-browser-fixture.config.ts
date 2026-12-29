@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 // Synthetic browser context only, independent of the authenticated default setup.
 export default defineConfig({
   testDir: './tests/e2e',
-  testMatch: 'auth-browser-fixture.spec.ts',
+  testMatch: ['auth-browser-fixture.spec.ts', 'profile-avatar-reentry.spec.ts'],
   timeout: 60000,
   workers: 1,
   retries: 0,
