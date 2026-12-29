@@ -474,3 +474,27 @@ for(const mode of ['success','conflict'] as const) test(`persisted sequence reor
   expect(fixture.otherWrites).toEqual([]);
   expect(fixture.coverWrites).toBe(0);
 });
+
+test('unsaved view-slot swap defers sequence reorder without blocking Save',async({page})=>{
+  const fixture=replacementFixture('success');
+  fixture.reorderMode='success';
+  fixture.reorders=[];
+  const left='11111111-1111-4111-8111-111111111186',right='11111111-1111-4111-8111-111111111187';
+  fixture.media.push({id:left,fileUploadId:left,url:newUrl+'?left',viewSlot:'LEFT_SIDE',isPrimary:false},{id:right,fileUploadId:right,url:newUrl+'?right',viewSlot:'RIGHT_SIDE',isPrimary:false});
+  await openReplacementEditor(page,fixture);
+  const order=page.getByRole('region',{name:'Saved image order'});
+  await expect(order.getByRole('button',{name:'Move image 2 later'})).toBeEnabled();
+  const leftTile=page.locator('[data-slot="LEFT_SIDE"]');
+  const rightTile=page.locator('[data-slot="RIGHT_SIDE"]');
+  await leftTile.dragTo(rightTile);
+  await expect(leftTile.getByRole('img',{name:'Left Side media'})).toHaveAttribute('src',newUrl+'?right');
+  await expect(rightTile.getByRole('img',{name:'Right Side media'})).toHaveAttribute('src',newUrl+'?left');
+  await expect(order.getByText('Save your view-slot changes before reordering.')).toBeVisible();
+  await expect(order.getByRole('button',{name:'Move image 2 later'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Save Changes',exact:true})).toBeEnabled();
+  expect(fixture.reorders).toEqual([]);
+  expect(fixture.posts).toEqual([]);
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+  expect(fixture.coverWrites).toBe(0);
+});
