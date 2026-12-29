@@ -8,6 +8,7 @@ import MediaRenderer from '@/components/media/MediaRenderer';
 import useDebounce from '@/hooks/useDebounce';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import AccountManageModal from '../modals/AccountManageModal';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 
 type AccountsPanelMode = 'shoppers' | 'team';
@@ -285,7 +286,7 @@ const AccountsPanel: React.FC<AccountsPanelProps> = ({ mode }) => {
                             <span className="text-xs text-gray-500 dark:text-gray-400">{user.type || 'Regular'}</span>
                           )}
                         </td>
-                        <td className="py-2.5 pr-3 text-xs text-gray-400 dark:text-gray-500">{new Date(user.createdAt).toLocaleDateString()}</td>
+                        <td className="py-2.5 pr-3 text-xs text-gray-400 dark:text-gray-500">{formatDisplayDate(user.createdAt)}</td>
                         {canManage && (
                           <td className="py-2.5">
                             <button onClick={() => setSelectedUser(user)} className="rounded-lg border border-gray-200 bg-calm-tint px-2.5 py-1 text-[11px] font-semibold text-calm-text hover:bg-calm-tint dark:border-white/10">⚙ Manage</button>

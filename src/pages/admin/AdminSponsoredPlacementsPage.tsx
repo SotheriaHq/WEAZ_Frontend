@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { sponsorshipAdminApi, sponsorshipUuid, type SponsorshipDraft, type SponsorshipRecord, type SponsorshipReport } from '@/api/SponsoredPlacementApi';
 import type { RootState } from '@/store';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const emptyDraft: SponsorshipDraft = { productId: '', categoryId: '', mediaId: '', headline: '', startsAt: '', endsAt: '' };
 const fieldClass = 'w-full rounded-xl border border-black/15 bg-transparent px-3 py-2 text-sm dark:border-white/20';
@@ -12,7 +13,7 @@ const panelClass = 'min-w-0 space-y-3 rounded-2xl border border-black/10 p-4 dar
 
 const displayDate = (value: string) => {
   const timestamp = new Date(value);
-  return Number.isFinite(timestamp.getTime()) ? timestamp.toLocaleString() : 'Unavailable';
+  return Number.isFinite(timestamp.getTime()) ? formatDisplayDateTime(timestamp) : 'Unavailable';
 };
 
 function Field({ label, value, onChange, type = 'text', maxLength }: {

@@ -26,6 +26,7 @@ import {
   type SettlementPolicyFormValues,
   validateSettlementPolicyForm,
 } from './financeSettlementPolicyForm';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type PolicyFilterState = {
   orderType: string;
@@ -67,7 +68,7 @@ const createPreviewFormState = (): PreviewFormState => ({
 });
 
 const formatDateTime = (value?: string | null) =>
-  value ? new Date(value).toLocaleString() : 'Not set';
+  value ? formatDisplayDateTime(value) : 'Not set';
 
 const formatMoney = (value: number | string | null | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', {

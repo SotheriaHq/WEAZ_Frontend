@@ -9,6 +9,7 @@ import { useReturnTo } from '@/hooks/useReturnTo';
 import { unwrapApiResponse } from '@/types/auth';
 import type { AdminStandardOrderDetail } from '@/types/admin';
 import { formatMeasurementLabel } from '@/utils/measurementLabels';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const shell =
   'rounded-3xl border border-black/10 bg-white/80 p-5 dark:border-white/10 dark:bg-white/[0.03]';
@@ -21,7 +22,7 @@ const formatCurrency = (amount: number, currency: string) =>
   }).format(amount);
 
 const formatDateTime = (value?: string | null) =>
-  value ? new Date(value).toLocaleString() : '—';
+  value ? formatDisplayDateTime(value) : '—';
 
 const asNumber = (value: number | string | null | undefined) => {
   const parsed = Number(value ?? 0);

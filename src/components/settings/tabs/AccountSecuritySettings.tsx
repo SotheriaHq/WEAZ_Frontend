@@ -17,6 +17,7 @@ import { adminEmailChangeApi } from '@/api/AdminApi';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useAuth } from '@/context/AuthContext';
 import PasswordInput from '@/components/forms/PasswordInput';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 type EmailSettings = {
   scenarios: Record<string, boolean>;
@@ -65,11 +66,7 @@ const formatDateTime = (value: string) => {
     return value;
   }
 
-  const datePart = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+  const datePart = formatDisplayDate(date);
 
   const timePart = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',
@@ -783,7 +780,7 @@ const AccountSecuritySettings: React.FC = () => {
               <button
                 type="submit"
                 disabled={passwordBusy || !passwordMeetsAllRequirements || !passwordsMatch}
-                className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn-frost-primary px-5 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {passwordBusy ? 'Updating...' : 'Change Password'}
               </button>

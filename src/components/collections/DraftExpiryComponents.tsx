@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clock, AlertTriangle, Trash2, Edit3, ArrowRight } from 'lucide-react';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 
 interface DraftExpiryProps {
@@ -150,7 +151,7 @@ export const DraftExpiryListItem: React.FC<DraftExpiryProps & { mediaCount?: num
             )}
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
-              Expires {new Date(expiresAt).toLocaleDateString()}
+              Expires {formatDisplayDate(expiresAt)}
             </span>
           </div>
         </div>

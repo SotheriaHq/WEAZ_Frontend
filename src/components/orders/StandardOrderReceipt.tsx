@@ -4,6 +4,7 @@ import type { Order } from '@/api/StoreApi';
 import { readPaymentBreakdown } from '@/pages/checkout/paymentAmounts';
 import { OrderCheckoutReceipt } from './OrderCheckoutReceipt';
 import { hasOrderReceipt, OrderDetailRows, OrderReceiptView } from './OrderReceiptView';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const money = (amount: number, currency: string) => new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(amount);
 
@@ -31,7 +32,7 @@ export function StandardOrderReceipt({ order }: { order: Order }) {
     { label: 'Order total', value: money(finance?.grossAmount ?? Number(order.totalAmount || 0), currency), monetary: true },
     ...(reference ? [{ label: 'Payment reference', value: reference }] : []),
     ...(document?.documentNumber ? [{ label: 'Receipt number', value: document.documentNumber }] : []),
-    ...(document?.issuedAt ? [{ label: 'Issued', value: new Date(document.issuedAt).toLocaleString() }] : []),
+    ...(document?.issuedAt ? [{ label: 'Issued', value: formatDisplayDateTime(document.issuedAt) }] : []),
   ];
   return <OrderReceiptView orderCode={`#${order.id.slice(0, 8).toUpperCase()}`}>
     <p className="text-sm font-semibold">{order.paymentStatus === 'REFUNDED' ? 'Payment refunded' : recorded?.evidence === 'REVIEW' ? 'Checkout payment under review' : 'Payment confirmed'}</p>

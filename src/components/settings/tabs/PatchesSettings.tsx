@@ -10,6 +10,7 @@ import {
   respondToPatch,
 } from '../../../features/patchesSlice';
 import MediaRenderer from '@/components/media/MediaRenderer';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type PatchesFilter = 'pending' | 'active' | 'history';
 
@@ -29,7 +30,7 @@ const toReadableDate = (value: string) => {
   if (Number.isNaN(parsed.getTime())) {
     return value;
   }
-  return parsed.toLocaleString();
+  return formatDisplayDateTime(parsed);
 };
 
 const PatchesSettings: React.FC = () => {

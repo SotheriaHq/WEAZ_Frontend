@@ -15,6 +15,7 @@ import Button from '@/components/ui/Button';
 import TextField from '@/components/forms/TextField';
 import Modal from '@/components/ui/Modal';
 import { SettingsSectionHeading } from './SettingsSectionHeading';
+import { formatMoney } from '@/utils/moneyFormatting';
 import { requestPhoneSessionVerification } from '@/auth/parentSessionBridge';
 
 const identity = () => securityIdentityFromToken(getStoredAccessToken(), value => atob(value));
@@ -179,6 +180,13 @@ export function MfaSetupModal({ mode, isCurrent, onClose, onDone, onMethodChange
   </Modal>;
 }
 
+function ReceiptRow({ label, value }: { label: string; value: string }) {
+  return <div className="flex items-baseline justify-between gap-3">
+    <dt className="text-[color:var(--wiez-text-secondary)]">{label}</dt>
+    <dd className="text-right font-semibold tabular-nums text-[color:var(--wiez-text-title)]">{value}</dd>
+  </div>;
+}
+
 function MfaVerifyContent({ prompt }: { prompt: SecurityPrompt }) {
   const navigate = useNavigate();
   const flow = useMfaVerification(prompt);
@@ -189,10 +197,15 @@ function MfaVerifyContent({ prompt }: { prompt: SecurityPrompt }) {
     if (flow.method !== 'passkey' && !submitDisabled) void flow.submit();
   }}>
     <p>{review.title}</p>
-    {review.plan ? <p>Plan: {review.plan.replaceAll('_', ' ')}</p> : null}
-    {review.amountNgn ? <p>Approved amount: NGN {review.amountNgn}{review.paymentTiming === 'renewal' ? ' at renewal' : ' now'}</p> : null}
-    {review.monthlyPriceNgn ? <p>Monthly price: NGN {review.monthlyPriceNgn}</p> : null}
-    {review.accountEnding ? <p>Bank account ending {review.accountEnding}</p> : null}
+    {review.plan || review.amountNgn || review.monthlyPriceNgn || review.accountEnding ? (
+      // Laid out like a receipt: what it is on the left, its value on the same row at the right.
+      <dl className="space-y-1.5 rounded-2xl bg-[color:var(--surface-secondary,transparent)] p-3 text-sm" data-verify-receipt="">
+        {review.plan ? <ReceiptRow label="Plan" value={review.plan.replaceAll('_', ' ')} /> : null}
+        {review.amountNgn ? <ReceiptRow label="Amount" value={`${formatMoney(Number(review.amountNgn))} ${review.paymentTiming === 'renewal' ? 'at renewal' : 'now'}`} /> : null}
+        {review.monthlyPriceNgn ? <ReceiptRow label="Renews" value={`${formatMoney(Number(review.monthlyPriceNgn))} monthly`} /> : null}
+        {review.accountEnding ? <ReceiptRow label="Bank account" value={`ending ${review.accountEnding}`} /> : null}
+      </dl>
+    ) : null}
     <p>{prompt.challenge.sensitivity === 'CRITICAL_CHANGE' ? 'This verification approves only this exact action once.' : 'Verification allows sensitive viewing for five minutes.'}</p>
     {!flow.status ? <><p role="status">Loading your methods…</p>{flow.error ? <Button type="button" onClick={() => void flow.reload()}>Retry loading</Button> : null}</> : <>
       <div className="flex flex-wrap gap-3" role="group" aria-label="Verification method">

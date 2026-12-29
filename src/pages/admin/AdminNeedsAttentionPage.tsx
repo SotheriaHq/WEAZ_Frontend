@@ -12,6 +12,7 @@ import type { VerificationQueueItem } from '@/types/verification';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { adminVerificationRequirement, retryAdminVerification } from '@/auth/adminVerificationRequirement';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type Owner = 'mine' | 'unclaimed' | 'other' | 'unknown';
 type Row = { id: string; title: string; status: string; reason: string; date: string | null; due: string | null; owner: Owner; urgent: boolean; link: string; action: string };
@@ -114,7 +115,7 @@ async function readSource(source:Source,actor:string,scope:number,signal:AbortSi
   return {rows,more};
 }
 
-function when(value:string|null){return value?new Date(value).toLocaleString():'Not reported'}
+function when(value:string|null){return value?formatDisplayDateTime(value):'Not reported'}
 function age(value:string|null){
   if(!value)return 'Not reported';
   const minutes=Math.floor((Date.now()-Date.parse(value))/60_000);

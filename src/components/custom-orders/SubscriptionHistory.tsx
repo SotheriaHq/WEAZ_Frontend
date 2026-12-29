@@ -4,6 +4,7 @@ import { brandSubscriptionApi } from '@/api/BrandSubscriptionApi';
 import { SubscriptionPaymentBreakdown } from './SubscriptionPaymentBreakdown';
 import { queueTierName } from './CustomOrderQueue';
 import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 export function SubscriptionHistory({ brandId, ownerId }: { brandId: string; ownerId?: string }) {
   const [kind, setKind] = useState<'BILLING' | 'SUBSCRIPTIONS'>('BILLING');
@@ -24,8 +25,7 @@ export function SubscriptionHistory({ brandId, ownerId }: { brandId: string; own
   });
   const date = (value?: string | null) =>
     value
-      ? new Date(value).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' }) +
-        ' WAT'
+      ? formatDisplayDateTime(value, { timeZone: 'Africa/Lagos' }) + ' WAT'
       : 'Not recorded';
   return (
     <section className="space-y-4 border-t border-slate-200 pt-6 dark:border-slate-800">

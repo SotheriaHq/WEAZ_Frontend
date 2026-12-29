@@ -1,8 +1,9 @@
 import { formatMoney } from '@/utils/moneyFormatting';
 import React from 'react';
-import { ShoppingCart, Trash2, Eye, Heart } from 'lucide-react';
+import { Trash2, Eye, Heart } from 'lucide-react';
 import TagChip from '@/components/ui/Tag';
 import { AruIcon } from '@/components/icons/AruIcon';
+import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 
 interface CollectionMetadataProps {
   title: string;
@@ -330,9 +331,9 @@ export const CollectionMetadata: React.FC<CollectionMetadataProps> = ({
           {onAddToCart && (
             <button
               onClick={onAddToCart}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold text-sm hover:from-purple-700 hover:to-indigo-700 transition shadow-lg shadow-purple-500/30"
+              className="btn-frost-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold"
             >
-              <ShoppingCart className="w-4 h-4" />
+              <BagPulseIcon status="not_bagged" size={20} />
               Bag It
             </button>
           )}

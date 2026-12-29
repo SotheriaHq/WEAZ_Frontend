@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrderDetail from '@/pages/orders/OrderDetail';
 import { OrdersPanel } from '@/pages/profile/tabs/OrdersPanel';
 import { customOrdersBuyerApi } from '@/api/CustomOrderApi';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const resolveOrderAccess = vi.fn();
 const getMyOrder = vi.fn();
@@ -664,8 +665,8 @@ describe('buyer custom order detail', () => {
     expect(within(details).getByText('Delivery promise').parentElement).not.toHaveTextContent(/days? late|days? left|due today/i);
     const production=screen.getByText('Recorded production promise').parentElement;
     const delivery=screen.getByText('Recorded delivery promise').parentElement;
-    expect(production).toHaveTextContent(new Date(productionAt).toLocaleString());
-    expect(delivery).toHaveTextContent(new Date(deliveryAt).toLocaleString());
+    expect(production).toHaveTextContent(formatDisplayDateTime(productionAt));
+    expect(delivery).toHaveTextContent(formatDisplayDateTime(deliveryAt));
     expect(production).not.toHaveTextContent(/Due in|Late by/i);
     expect(delivery).not.toHaveTextContent(/Due in|Late by/i);
     expect(within(details).getByText(/Originally/)).toBeInTheDocument();

@@ -11,6 +11,7 @@ import reviewApi, {
   type ReviewStatus,
   type ReviewTargetType,
 } from '@/api/ReviewApi';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type DashboardFilters = {
   status: 'ALL' | ReviewStatus;
@@ -60,7 +61,7 @@ const formatNumber = (value: number) => new Intl.NumberFormat('en-NG').format(va
 const formatDate = (value?: string | null) => {
   if (!value) return '-';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '-' : formatDisplayDateTime(date);
 };
 
 const targetName = (review: ReviewDto) =>

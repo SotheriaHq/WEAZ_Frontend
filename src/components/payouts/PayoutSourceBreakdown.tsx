@@ -1,5 +1,6 @@
 import React from 'react';
 import type { PayoutSourceBreakdown as PayoutSourceBreakdownData } from '@/types/payouts';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 interface PayoutSourceBreakdownProps {
   breakdown?: PayoutSourceBreakdownData | null;
@@ -18,7 +19,7 @@ const formatDate = (value?: string | null) => {
   if (!value) return 'Not available';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return 'Not available';
-  return parsed.toLocaleString();
+  return formatDisplayDateTime(parsed);
 };
 
 const sourceTone = (sourceType?: string | null) => {

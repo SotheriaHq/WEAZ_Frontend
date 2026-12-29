@@ -35,6 +35,7 @@ import { formatPaymentMinor, readPaymentBreakdown } from '@/pages/checkout/payme
 import { describeReconciliationCoverage } from './reconciliationCoverage';
 import ProviderFeeEvidencePreview from './ProviderFeeEvidencePreview';
 import StandardDeliveryPilot from './StandardDeliveryPilot';
+import { formatDisplayDate, formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type FinanceTab =
   | 'overview'
@@ -228,12 +229,12 @@ const relativeTime = (value?: string | null) => {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.round(hours / 24);
   if (days < 30) return `${days}d ago`;
-  return new Date(value).toLocaleDateString();
+  return formatDisplayDate(value);
 };
 
 const prettify = (value?: string | null) => plainCode(value);
 const compactId = (value?: string | null) => (value ? `#${String(value).slice(0, 8).toUpperCase()}` : '—');
-const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleString() : '—');
+const formatDate = (value?: string | null) => (value ? formatDisplayDateTime(value) : '—');
 const jsonPreview = (value: unknown) => (value == null ? '—' : JSON.stringify(value, null, 2));
 const amountOf = (value: number | string | null | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));

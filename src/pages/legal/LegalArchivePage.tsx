@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { PRODUCT_NAME } from '@/brand/identity';
 import { LEGAL_PAGES } from './legalDocuments';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 /**
  * The legal documents promise an archive of earlier versions at /legal/archive.
@@ -33,7 +34,7 @@ export default function LegalArchivePage() {
                   <Link to={`/${document.slug}`} className="font-semibold text-link">{document.title}</Link>
                 </td>
                 <td className="py-3 pr-4 tabular-nums">{document.version}</td>
-                <td className="py-3">{document.effectiveDate}</td>
+                <td className="py-3">{formatDisplayDate(document.effectiveDate, { fallback: document.effectiveDate })}</td>
               </tr>
             ))}
           </tbody>

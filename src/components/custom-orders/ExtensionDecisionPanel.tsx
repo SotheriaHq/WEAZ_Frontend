@@ -4,13 +4,14 @@ import type {
   CustomOrderExtensionResponseStatus,
 } from '@/api/CustomOrderApi';
 import { humanizeCustomOrderToken } from './customOrderFormatting';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type Decision = Extract<CustomOrderExtensionResponseStatus, 'ACCEPTED' | 'REJECTED'>;
 
 const formatDateTime = (value?: string | null) => {
   if (!value) return null;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? null : formatDisplayDateTime(date);
 };
 
 const formatCountdown = (value?: string | null): string | null => {

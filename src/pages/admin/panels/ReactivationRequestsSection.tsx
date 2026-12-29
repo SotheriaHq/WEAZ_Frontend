@@ -4,6 +4,7 @@ import { adminUsersApi } from '@/api/AdminApi';
 import type { AdminReactivationRequest } from '@/types/admin';
 import { unwrapApiResponse } from '@/types/auth';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 
 function normalizeUiError(error: unknown): string {
@@ -113,7 +114,7 @@ const ReactivationRequestsSection: React.FC = () => {
                 <tr key={req.id} className="border-b border-gray-50 dark:border-white/5">
                   <td className="py-2.5 pr-3 text-gray-700 dark:text-gray-200">{req.emailSnapshot}</td>
                   <td className="py-2.5 pr-3 text-gray-500 dark:text-gray-400"><p className="line-clamp-2 max-w-[360px]">{req.reason}</p></td>
-                  <td className="py-2.5 pr-3 text-xs text-gray-400 dark:text-gray-500">{new Date(req.createdAt).toLocaleString()}</td>
+                  <td className="py-2.5 pr-3 text-xs text-gray-400 dark:text-gray-500">{formatDisplayDateTime(req.createdAt)}</td>
                   <td className="py-2.5">
                     <div className="flex items-center gap-2">
                       <button onClick={() => openReviewPrompt(req, 'APPROVE')} disabled={reviewingRequestId === req.id} className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">Approve</button>

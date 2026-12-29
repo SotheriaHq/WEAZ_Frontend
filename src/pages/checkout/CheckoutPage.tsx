@@ -2084,8 +2084,8 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                           <span className="font-bold text-primary tabular-nums flex-shrink-0">
                             {notice ? (
                               <>
-                                <span className="line-through text-gray-400 mr-1 text-xs">{formatPrice(notice.oldPrice * item.quantity)}</span>
-                                <span className="text-amber-600 dark:text-amber-300">{formatPrice(notice.newPrice * item.quantity)}</span>
+                                <span className="aru-price-former mr-1 text-xs">{formatPrice(notice.oldPrice * item.quantity)}</span>
+                                <span className="aru-price-current">{formatPrice(notice.newPrice * item.quantity)}</span>
                               </>
                             ) : (
                               formatPrice(item.itemTotal)
@@ -2119,7 +2119,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                               <p className="break-words text-xs text-slate-500 dark:text-slate-400">
                                 {line.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}
                               </p>
-                              <p className="break-words font-bold text-primary tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
+                              <p className="break-words font-bold aru-price-current tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
                               <CustomItemDeliveryPlace place={line.deliveryPlace} checkout={address} />
                             </div>
                           </div>
@@ -2194,7 +2194,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         Qty: <strong className="font-bold text-primary">{item.quantity}</strong>
                         {item.selectedColor ? ` · ${item.selectedColor}` : ''}
                       </p>
-                      <p className="break-words text-sm font-bold text-primary tabular-nums">{formatPrice(item.itemTotal)}</p>
+                      <p className="break-words text-sm font-bold aru-price-current tabular-nums">{formatPrice(item.itemTotal)}</p>
                     </div>
                   </div>
                 ))}
@@ -2214,7 +2214,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         <div className="min-w-0 space-y-1">
                           <p className="break-words text-sm font-semibold text-slate-950 dark:text-white">{line.sourceTitle}</p>
                           <p className="break-words text-xs text-slate-500 dark:text-slate-400">{line.sourceBrandName || 'Custom order'} · Qty: <strong className="text-primary">1</strong> · <strong className="text-primary">{line.measurementCount}</strong> measurements{line.rushSelected ? ' · Rush' : ''}</p>
-                          <p className="break-words text-sm font-bold text-primary tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
+                          <p className="break-words text-sm font-bold aru-price-current tabular-nums">{formatPrice(line.buyerPriceSummary.grandTotal)}</p>
                           <p className="break-words text-xs text-slate-500 dark:text-slate-400">Price locked until {formatDayTime(line.priceLockExpiresAt)}</p>
                           <CustomItemDeliveryPlace place={line.deliveryPlace} checkout={address} />
                         </div>
@@ -2234,12 +2234,12 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="space-y-3 border-t border-slate-200/80 pt-4 text-sm dark:border-white/[0.08]">
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>Store items</span>
-                  <span className="font-bold text-primary tabular-nums">{formatPrice(storeSubtotal)}</span>
+                  <span className="font-bold aru-price-current tabular-nums">{formatPrice(storeSubtotal)}</span>
                 </div>
                 {payableCustomBagItems.length > 0 && (
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
                     <span>Custom requests</span>
-                    <span className="font-bold text-primary tabular-nums">{formatPrice(customSubtotal)}</span>
+                    <span className="font-bold aru-price-current tabular-nums">{formatPrice(customSubtotal)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
@@ -2247,7 +2247,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     Store shipping
                     {shippingBrandCount > 1 ? ` · ${shippingBrandCount} brands` : ''}
                   </span>
-                  <span className="font-bold text-primary tabular-nums">{address.state ? formatPrice(shippingCost) : '—'}</span>
+                  <span className="font-bold aru-price-current tabular-nums">{address.state ? formatPrice(shippingCost) : '—'}</span>
                 </div>
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-emerald-600 dark:text-emerald-300">
@@ -2260,7 +2260,7 @@ const CheckoutPage: React.FC<CheckoutPageProps> = ({
               <div className="flex items-end justify-between border-t border-slate-200/80 pt-5 dark:border-white/[0.08]">
                 <div>
                   <p className="text-sm uppercase tracking-[0.2em] text-slate-500 dark:text-slate-500">Order total</p>
-                  <p className="mt-1 text-3xl font-black tracking-tight text-primary tabular-nums">{formatPrice(grandTotal)}</p>
+                  <p className="mt-1 text-3xl font-black tracking-tight aru-price-current tabular-nums">{formatPrice(grandTotal)}</p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
                     {quoteStatus === 'loading'
                       ? 'Confirming total…'

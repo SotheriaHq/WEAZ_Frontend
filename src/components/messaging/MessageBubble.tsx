@@ -5,6 +5,7 @@ import type { ThreadMessage } from '@/api/MessagingApi';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { resolveParticipantDisplayName } from '@/utils/participantDisplayName';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 interface MessageBubbleProps {
   onOpenDesignContext?: (designId: string) => void;
@@ -28,7 +29,7 @@ const formatTime = (iso: string) => {
 
 const formatDate = (iso: string) => {
   try {
-    return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    return formatDisplayDate(iso);
   } catch {
     return '';
   }

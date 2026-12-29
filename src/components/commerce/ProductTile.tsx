@@ -181,7 +181,7 @@ export function BagItButton({
           ? 'wiez-bag-it-button wiez-bag-it-button--compact relative flex min-h-[30px] min-w-0 flex-none items-center justify-center gap-1 rounded-lg border-0 py-1 pl-1.5 pr-2.5 text-[11px] font-bold tracking-wide shadow-sm transition-colors'
           : 'wiez-bag-it-button relative flex min-h-[36px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border-0 px-3 py-1.5 text-xs font-bold tracking-wide shadow-md transition-colors',
         live
-          ? 'wiez-bag-heartbeat bg-purple-600 text-white hover:bg-purple-500 active:scale-[0.98]'
+          ? 'wiez-bag-heartbeat btn-frost-primary text-white active:scale-[0.98]'
           : mutedOrdersOff
             ? 'cursor-not-allowed bg-gray-200 text-gray-600 shadow-none dark:bg-zinc-800 dark:text-zinc-400'
             : busy

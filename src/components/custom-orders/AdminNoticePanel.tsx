@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CustomOrderTimelineEvent } from '@/api/CustomOrderApi';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 /** Why ARU stepped in, in plain words. A reason not listed here is left out. */
 const REVIEW_REASONS: Record<string, string> = {
@@ -11,7 +12,7 @@ const REVIEW_REASONS: Record<string, string> = {
 const formatDateTime = (value?: string | null) => {
   if (!value) return '—';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '—' : formatDisplayDateTime(date);
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

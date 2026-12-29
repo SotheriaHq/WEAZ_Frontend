@@ -12,6 +12,7 @@ import { unwrapApiResponse } from '@/types/auth';
 import FeatureItemModal from './modals/FeatureItemModal';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import useDebounce from '@/hooks/useDebounce';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 type SortBy = 'newest' | 'oldest' | 'name' | 'price_high' | 'price_low';
@@ -476,7 +477,7 @@ const AdminProductsPage: React.FC = () => {
                         {(product.orderCount ?? 0).toLocaleString()}
                       </td>
                       <td className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">
-                        {new Date(product.createdAt).toLocaleDateString()}
+                        {formatDisplayDate(product.createdAt)}
                       </td>
                       {canModerate && (
                         <td className="px-3 py-3">
@@ -528,7 +529,7 @@ const AdminProductsPage: React.FC = () => {
                     </div>
                     <p className="mt-4 text-xl font-black text-gray-900 dark:text-white">{formatCurrency(product)}</p>
                     <div className="mt-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                      <span>{new Date(product.createdAt).toLocaleDateString()}</span>
+                      <span>{formatDisplayDate(product.createdAt)}</span>
                     </div>
                     {canModerate && (product.isActive || canRepublishAdminProduct(product)) && (
                       <div className="mt-4">
@@ -766,7 +767,7 @@ const AdminProductsPage: React.FC = () => {
                             </div>
                           </div>
                           <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                            <span>Expires {new Date(item.expiresAt).toLocaleDateString()}</span>
+                            <span>Expires {formatDisplayDate(item.expiresAt)}</span>
                             {item.featuredBy && <span>by {item.featuredBy.email.split('@')[0]}</span>}
                           </div>
                           {curatedIndex >= 0 && (
@@ -854,9 +855,9 @@ const AdminProductsPage: React.FC = () => {
                               <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${badge.cls}`}>{badge.label}</span>
                             </td>
                             <td className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">{item.featuredBy?.email?.split('@')[0] ?? '—'}</td>
-                            <td className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">{new Date(item.startsAt).toLocaleDateString()}</td>
+                            <td className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">{formatDisplayDate(item.startsAt)}</td>
                             <td className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">
-                              {item.removedAt ? new Date(item.removedAt).toLocaleDateString() : item.expiresAt ? new Date(item.expiresAt).toLocaleDateString() : '—'}
+                              {item.removedAt ? formatDisplayDate(item.removedAt) : item.expiresAt ? formatDisplayDate(item.expiresAt) : '—'}
                             </td>
                             <td className="px-3 py-3 text-xs text-gray-600 dark:text-gray-300">
                               {item.viewsDelta}v · {item.threadsDelta}t · {item.clicksDelta}c

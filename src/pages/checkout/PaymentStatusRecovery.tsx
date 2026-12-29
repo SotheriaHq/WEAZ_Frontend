@@ -12,6 +12,7 @@ import { customOrdersBuyerApi } from '@/api/CustomOrderApi';
 import { resolvePaymentGateway, resolvePaymentLaunchPlan } from '@/lib/inAppPaymentSession';
 import { openPaystackInline } from '@/lib/paystackInline';
 import { PAYMENT_HISTORY_LABELS, PAYMENT_REVIEW_GUIDANCE } from './paymentHistoryPresentation';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const canContinueUnpaidPayment = (item: BuyerPaymentHistoryItem) => item.state === 'ACTION_REQUIRED'
   && item.subjectType === 'UNIFIED_CHECKOUT' && item.gateway === 'PAYSTACK' && item.orderCount === 0;
@@ -137,8 +138,8 @@ function RecoveryContent({ reference }: { reference: string }) {
       {canContinue && <p>If you haven’t paid yet, continue your payment. If you have already paid, check the payment status.</p>}
       {item.state === 'REFUNDED' && <p>Your refund has been processed. Bank credit may take additional time.</p>}
       {item.orderCount > 0 && <p>{item.orderCount === 1 ? '1 order' : `${item.orderCount} orders`}</p>}
-      <p className="text-xs text-on-surface-variant">Last updated: {new Date(item.updatedAt).toLocaleString()}</p>
-      {lastCheckedAt !== null && <p className="text-xs text-on-surface-variant">Last checked: {new Date(lastCheckedAt).toLocaleString()}</p>}
+      <p className="text-xs text-on-surface-variant">Last updated: {formatDisplayDateTime(item.updatedAt)}</p>
+      {lastCheckedAt !== null && <p className="text-xs text-on-surface-variant">Last checked: {formatDisplayDateTime(lastCheckedAt)}</p>}
     </>}
     {canonicalAvailable && <StandardDeliveryRecovery key={reference} reference={reference}
       onFulfilled={() => navigate(`/bag/confirmation?reference=${encodeURIComponent(reference)}`, { replace: true })} />}

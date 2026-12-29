@@ -47,7 +47,8 @@ export const CommentInput: React.FC<CommentInputProps> = ({
   };
 
   const inputStyles = variant === 'overlay'
-    ? "bg-black/30 backdrop-blur-md border-white/20 text-white placeholder-white/70 focus:ring-purple-500/50"
+    // Dark enough that white text and hint stay readable over a light card as well as a photo.
+    ? "bg-black/60 backdrop-blur-md border-white/20 text-white placeholder-white/80 focus:ring-purple-500/50"
     : "bg-white/80 dark:bg-white/10 backdrop-blur-md border-white/60 dark:border-white/20 text-gray-900 dark:text-white placeholder-gray-600 dark:placeholder-white/70 focus:ring-purple-300/60 dark:focus:ring-purple-500/30";
 
   const isCompact = size === 'compact';

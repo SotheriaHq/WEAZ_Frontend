@@ -16,6 +16,7 @@ import {
   getPasswordPolicyErrorMessage,
 } from '@/lib/passwordPolicy';
 import PasswordInput from '@/components/forms/PasswordInput';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 import { describeDevice } from '@/lib/describeDevice';
 
 const formatTrustedDeviceDate = (value: string) => {
@@ -24,11 +25,7 @@ const formatTrustedDeviceDate = (value: string) => {
     return value;
   }
 
-  const datePart = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+  const datePart = formatDisplayDate(date);
 
   const timePart = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',
@@ -243,7 +240,7 @@ const SecuritySettings: React.FC = () => {
                 !isPasswordLengthValid ||
                 !doesPasswordMatch
               }
-              className="px-6 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn-frost-primary px-6 py-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmittingPassword ? 'Updating...' : 'Change Password'}
             </button>

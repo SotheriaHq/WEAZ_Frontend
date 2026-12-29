@@ -13,6 +13,7 @@ import { generateUserUid } from '@/utils/userUid';
 import { AruIcon } from '@/components/icons/AruIcon';
 import { StoreStatusBadge } from '@/components/brand/StoreStatusBadge';
 import AccountManageModal, { BRAND_MANAGE_PARAM } from '../modals/AccountManageModal';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 
 type StoreFilter = 'ALL' | 'OPEN' | 'CLOSED';
@@ -390,7 +391,7 @@ const BrandsPanel: React.FC = () => {
                           {ownerStatus === 'UNKNOWN' ? 'Unknown' : ownerStatus}
                         </span>
                       </td>
-                      <td className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">{brand.createdAt ? new Date(brand.createdAt).toLocaleDateString() : '—'}</td>
+                      <td className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">{brand.createdAt ? formatDisplayDate(brand.createdAt) : '—'}</td>
                       <td className="px-3 py-3">
                         <div className="flex flex-wrap gap-2">
                           <button type="button" onClick={() => openManageModal(brand)} className="rounded-lg bg-indigo-100 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-200 dark:hover:bg-indigo-500/30">⚙ Manage</button>

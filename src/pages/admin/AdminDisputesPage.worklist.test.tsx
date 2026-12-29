@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import AdminDisputesPage from './AdminDisputesPage';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const m = vi.hoisted(() => ({
   actor: { id: 'fixture-admin', role: 'Admin' },
@@ -106,7 +107,7 @@ describe('Admin dispute worklist and drawer deadline parity', () => {
     fireEvent.click(within(ownerRow).getByRole('button',{name:'Open'}));
     const drawer=await screen.findByRole('dialog',{name:'Dispute detail'});
     const label=await within(drawer).findByText('Decision due');
-    expect(label.parentElement).toHaveTextContent(new Date(due).toLocaleString());
+    expect(label.parentElement).toHaveTextContent(formatDisplayDateTime(due));
     expect(label.parentElement).toHaveTextContent('— overdue');
     expect(within(drawer).queryByText('Claim due')).toBeNull();
     expect(m.detail).toHaveBeenCalledOnce();

@@ -469,8 +469,8 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
                   e.stopPropagation();
                   if (brandId) onViewBrand?.(brandId, item);
                 }}
-                className="block h-8 w-8 overflow-hidden rounded-xl border border-white/35 shadow-md transition-transform active:scale-95"
-                aria-label={`Open ${item.brandName ?? item.username ?? 'brand'} profile`}
+                className="block h-10 w-10 overflow-hidden rounded-xl border border-white/35 shadow-md transition-transform active:scale-95"
+                aria-label={`Open ${item.brandName ?? item.username ?? 'brand'} catalog`}
               >
                 <ImageWithFallback
                   src={brandAvatar.src}
@@ -479,8 +479,8 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
                   fit="cover"
                   rounded="xl"
                   fallbackName={brandAvatarFallback}
-                  containerClassName="h-8 w-8 rounded-xl"
-                  className="h-8 w-8 object-cover"
+                  containerClassName="h-10 w-10 rounded-xl"
+                  className="h-10 w-10 object-cover"
                 />
               </button>
               {canPatch && brandId ? (
@@ -512,14 +512,10 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
               }}
               className="min-w-0 rounded-lg text-left"
             >
-              <span className="block whitespace-normal break-words [overflow-wrap:anywhere] text-[14px] font-bold leading-tight text-white drop-shadow">
+              {/* Only the brand name, sized to fill the space beside the square picture. */}
+              <span className="block whitespace-normal break-words [overflow-wrap:anywhere] text-base font-bold leading-tight text-white drop-shadow">
                 {item.brandName ?? item.username ?? 'Brand'}
               </span>
-              {item.username && item.brandName !== item.username ? (
-                <span className="block whitespace-normal break-words [overflow-wrap:anywhere] text-xs font-semibold leading-tight text-white/95">
-                  @{item.username}
-                </span>
-              ) : null}
             </button>
           </div>
 

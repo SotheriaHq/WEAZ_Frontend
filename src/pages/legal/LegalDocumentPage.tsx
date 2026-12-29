@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import { openConsentSettings } from '@/privacy/consent';
 
 import { LEGAL_PAGE_BY_SLUG } from './legalDocuments';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 
 const MEASURE = 'max-w-[72ch]';
@@ -203,7 +204,7 @@ export default function LegalDocumentPage() {
 
         <header className={`mt-6 border-b ${RULE} pb-8`}>
           <p className="text-[0.6875rem] font-bold uppercase tracking-[0.18em] text-link">
-            Version {document.version} · Effective {document.effectiveDate}
+            Version {document.version} · Effective {formatDisplayDate(document.effectiveDate, { fallback: document.effectiveDate })}
           </p>
           <h1 className="mt-3 text-[2rem] font-bold leading-[1.15] tracking-[-0.02em] text-[color:var(--text-primary)] sm:text-[2.5rem]">
             {document.title}

@@ -2,7 +2,6 @@ import { BAG_ALL_LABEL, BAG_IT_LABEL } from '@/constants/bagging';
 import React, { useRef, useState, useCallback, useMemo } from 'react';
 import { 
   X, 
-  ShoppingCart, 
   AlertCircle, 
   CheckCircle, 
   AlertTriangle,
@@ -14,6 +13,7 @@ import { MuseLoader } from '@/components/loaders/MuseLoader';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import ImageWithFallback from '@/components/ImageWithFallback';
+import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 
 
 interface ProductVariant {
@@ -821,11 +821,7 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
             <button
               onClick={handleAddToCart}
               disabled={selectedIds.size === 0 || isAdding || missingSelectionCount > 0}
-              className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
-              style={{
-                background:
-                  'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-strong))',
-              }}
+              className="btn-frost-primary flex w-full items-center justify-center gap-2 px-4 py-3 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isAdding ? (
                 <>
@@ -834,7 +830,7 @@ export const CollectionCartPreviewModal: React.FC<CollectionCartPreviewModalProp
                 </>
               ) : (
                 <>
-                  <ShoppingCart className="w-4 h-4" />
+                  <BagPulseIcon status="not_bagged" size={20} />
                   {selectedIds.size === 1 ? BAG_IT_LABEL : allSelected ? BAG_ALL_LABEL : `Bag Selected (${selectedIds.size})`}
                 </>
               )}

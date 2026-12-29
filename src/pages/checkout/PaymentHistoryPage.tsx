@@ -7,6 +7,7 @@ import type { RootState } from '@/store';
 import { paymentApi, type BuyerPaymentHistoryItem } from '@/api/PaymentApi';
 import Button from '@/components/ui/Button';
 import { PAYMENT_HISTORY_LABELS, PAYMENT_REVIEW_GUIDANCE, paymentHistoryReturnPath } from './paymentHistoryPresentation';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 function SignedInPaymentHistory() {
   const [items, setItems] = useState<BuyerPaymentHistoryItem[]>([]);
@@ -53,7 +54,7 @@ function SignedInPaymentHistory() {
           <div className="grid min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2 sm:items-center">
             <div className="min-w-0">
               <p className="text-sm font-semibold [overflow-wrap:anywhere]">{PAYMENT_HISTORY_LABELS[item.state] ?? 'Payment status unavailable'}</p>
-              <time className="text-xs text-on-surface-variant" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
+              <time className="text-xs text-on-surface-variant" dateTime={item.createdAt}>{formatDisplayDateTime(item.createdAt)}</time>
             </div>
             <div className="min-w-0 text-right">
               <p className="text-sm font-bold tabular-nums text-primary [overflow-wrap:anywhere]">{amount.value}</p>

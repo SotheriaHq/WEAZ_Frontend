@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaymentAttemptSummary } from '@/api/PaymentApi';
 import PaymentReturnPage from './PaymentReturnPage';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const mockFns = vi.hoisted(() => ({
   dispatchMock: vi.fn(),
@@ -239,14 +240,14 @@ describe('PaymentReturnPage', () => {
     mockFns.getBuyerPaymentStatus.mockResolvedValueOnce(review).mockResolvedValueOnce(review).mockResolvedValueOnce({...review,state:'ORDER_READY',status:'PAID',orderCount:1,updatedAt:'2026-01-02'});
     renderPage('/bag/payment-return?reference=TH-UC-review&gateway=PAYSTACK&statusOnly=1');
     expect(await screen.findByText(/You don’t need to do anything right now/)).toBeInTheDocument();
-    expect(screen.getByText(/Last updated:/)).toHaveTextContent(new Date(review.updatedAt).toLocaleString());
+    expect(screen.getByText(/Last updated:/)).toHaveTextContent(formatDisplayDateTime(review.updatedAt));
     expect(screen.getByText(/Last checked:/)).toBeInTheDocument();
     expect(screen.getByRole('link',{name:'Back to payment history'})).toHaveAttribute('href','/bag/payment-history');
     expect(screen.queryByRole('link',{name:'Open my orders'})).not.toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Refresh status'})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Check payment status'}));
     expect(await screen.findByText(/Still under review/)).toBeInTheDocument();
-    expect(screen.getByText(/Last updated:/)).toHaveTextContent(new Date(review.updatedAt).toLocaleString());
+    expect(screen.getByText(/Last updated:/)).toHaveTextContent(formatDisplayDateTime(review.updatedAt));
     expect(mockFns.getBuyerPaymentStatus).toHaveBeenCalledTimes(2);
     expect(mockFns.verifyWithStatus).not.toHaveBeenCalled();
     expect(mockFns.verifyCustomOrderPayment).not.toHaveBeenCalled();

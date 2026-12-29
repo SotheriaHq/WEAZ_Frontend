@@ -11,6 +11,7 @@ import { unwrapApiResponse } from '@/types/auth';
 import { useUploadLimits } from '@/context/UploadLimitsContext';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import type { RootState } from '@/store';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type SavePhase = 'saving' | 'saved' | 'failed';
 type SaveScope = 'uploads' | 'dashboard' | 'messaging' | 'reviews';
@@ -777,7 +778,7 @@ const AdminSettingsPage: React.FC = () => {
                         To: <strong className="text-gray-700 dark:text-gray-300">{req.newEmail}</strong>
                       </p>
                       <p className="text-xs text-gray-400 dark:text-gray-500">
-                        Requested {new Date(req.createdAt).toLocaleString()}
+                        Requested {formatDisplayDateTime(req.createdAt)}
                       </p>
                     </div>
                     <div className="flex gap-2">

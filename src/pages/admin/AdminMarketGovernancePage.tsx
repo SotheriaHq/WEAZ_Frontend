@@ -22,6 +22,7 @@ import type {
   AdminMarketSuggestionSourceType,
   AdminMarketSuggestionTargetType,
 } from '@/types/admin';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type TabKey =
   | 'overview'
@@ -176,7 +177,7 @@ export const MARKET_GOVERNANCE_FIELD_HELP = [
 ];
 
 const formatDateTime = (value?: string | null) =>
-  value ? new Date(value).toLocaleString() : 'Not set';
+  value ? formatDisplayDateTime(value) : 'Not set';
 
 const humanize = (value: string | null | undefined) =>
   (value ?? '')

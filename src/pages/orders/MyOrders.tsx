@@ -18,6 +18,7 @@ import { buyerLifecyclePresentation } from '@/features/orders/customOrderLifecyc
 import { customOrderBox, inStandardTab } from '@/features/orders/orderBoxes';
 import useCachedResource from '@/hooks/useCachedResource';
 import { useSmartBack } from '@/hooks/useSmartBack';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 type BuyerOrderTab = 'all' | 'active' | 'awaiting' | 'completed' | 'cancelled';
 type OrdersView = 'standard' | 'custom';
@@ -449,7 +450,7 @@ const MyOrders: React.FC = () => {
                           ) : null}
                         </div>
                         <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                          #{order.id.slice(0, 8).toUpperCase()} · {new Date(order.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                          #{order.id.slice(0, 8).toUpperCase()} · {formatDisplayDate(order.createdAt)}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">

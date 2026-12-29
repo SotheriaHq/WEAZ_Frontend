@@ -12,6 +12,7 @@ import {
   type StorePayoutDetailResponse,
   type StorePayoutListResponse,
 } from '@/api/StoreApi';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const formatMoney = (amount: number, currency: string) => {
   return new Intl.NumberFormat('en-NG', {
@@ -25,7 +26,7 @@ const formatDate = (value?: string | null) => {
   if (!value) return '—';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '—';
-  return parsed.toLocaleString();
+  return formatDisplayDateTime(parsed);
 };
 
 const STATUS_OPTIONS = [

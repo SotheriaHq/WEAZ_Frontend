@@ -11,6 +11,7 @@ import { customOrdersAdminApi, type DisputeQueueDetail } from '@/api/CustomOrder
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import type { AdminUser } from '@/types/admin';
 import { unwrapApiResponse } from '@/types/auth';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 import { disputeDeadline } from './disputeDeadline';
 
@@ -30,7 +31,7 @@ function humanize(value: string): string {
 function formatWhen(iso: string | null): string {
   if (!iso) return '—';
   const ms = Date.parse(iso);
-  return Number.isFinite(ms) ? new Date(ms).toLocaleString() : '—';
+  return Number.isFinite(ms) ? formatDisplayDateTime(ms) : '—';
 }
 
 const DisputeQueueDetailDrawer: React.FC<Props> = ({ disputeId, onClose, onChanged }) => {

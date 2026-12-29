@@ -26,6 +26,7 @@ import { useRealtime } from '@/realtime';
 import { getVisitAppointmentState, getBrandBadgeDisplay } from './verificationWorkspacePresentation';
 import { postStudioNativeEvent } from '@/utils/studioNativeBridge';
 import { showNotice } from '@/components/ui/NoticeModal';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const EVIDENCE_LABELS: Record<string, string> = {
   OWNER_PHOTO: 'Owner photo', ID_FRONT: 'Government ID (front)', ID_BACK: 'Government ID (back)',
@@ -583,7 +584,7 @@ export default function StoreVerificationPage() {
               </p>
               <p className="mt-1 text-xs font-semibold text-rose-950">
                 {status.verificationSubmittedAt
-                  ? new Date(status.verificationSubmittedAt).toLocaleString()
+                  ? formatDisplayDateTime(status.verificationSubmittedAt)
                   : 'Not recorded'}
               </p>
             </div>
@@ -631,7 +632,7 @@ export default function StoreVerificationPage() {
           </p>
           {status.infoRequestedAt ? (
             <p className="mt-2 text-xs text-amber-900 dark:text-amber-300">
-              Requested {new Date(status.infoRequestedAt).toLocaleString()}
+              Requested {formatDisplayDateTime(status.infoRequestedAt)}
             </p>
           ) : null}
           {status.infoRequestMessage ? (
@@ -842,7 +843,7 @@ export default function StoreVerificationPage() {
       {(status.latestAttempt?.submittedAt || status.verificationSubmittedAt) && (
         <section aria-label="Submission receipt" className="rounded-2xl bg-surface-container-lowest p-5 space-y-3">
           <h2 className="font-bold text-on-surface">Latest submission receipt</h2>
-          <p className="text-sm text-on-surface-variant">Attempt {status.latestAttempt?.attemptNumber ?? status.verificationAttemptNumber} · Submitted {new Date(status.latestAttempt?.submittedAt ?? status.verificationSubmittedAt!).toLocaleString()}</p>
+          <p className="text-sm text-on-surface-variant">Attempt {status.latestAttempt?.attemptNumber ?? status.verificationAttemptNumber} · Submitted {formatDisplayDateTime(status.latestAttempt?.submittedAt ?? status.verificationSubmittedAt!)}</p>
           <p className="text-sm">Current status: {verificationStatusLabel(status.verificationStatus)}</p>
           {status.latestAttempt?.submittedEvidence ? (
             <ul className="space-y-1 text-sm">{status.latestAttempt.submittedEvidence.map((item) => <li key={item}>{EVIDENCE_LABELS[item] ?? 'Submitted evidence'}</li>)}</ul>

@@ -43,6 +43,7 @@ import {
 } from '@/utils/phoneNumber';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { formatDayTime } from '@/lib/dayTime';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 export interface CustomOrderComposerPageProps {
   configurationIdOverride?: string | null;
@@ -1063,7 +1064,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
                 <div className="font-semibold">Review measurements before checkout</div>
                 <p className="mt-1">
                   {measurementsLastUpdatedAtMs
-                    ? `Your saved profile was last updated on ${new Date(measurementsLastUpdatedAtMs).toLocaleDateString()}. Review or refresh these values before placing the order if that is older than 14 days.`
+                    ? `Your saved profile was last updated on ${formatDisplayDate(measurementsLastUpdatedAtMs)}. Review or refresh these values before placing the order if that is older than 14 days.`
                     : 'There is no recent measurement-update timestamp on your profile yet. Review these values carefully before placing the order.'}
                 </p>
               </div>

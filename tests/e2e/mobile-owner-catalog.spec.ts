@@ -846,13 +846,14 @@ for(const [width,theme] of [[390,'light'],[1440,'dark']] as const) {
       const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;
       ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);
     });
-    const livePaint=await paint(enabled),mutedPaint=await paint(bag);
-    expect(livePaint[2]).toBeGreaterThan(livePaint[0]);
-    expect(livePaint[0]).toBeGreaterThan(livePaint[1]);
-    expect(livePaint[3]).toBe(255);
+    // The live Bag It uses the main button design (Start Shopping): a purple gradient, not a flat fill.
+    const liveImage=await enabled.evaluate(el=>getComputedStyle(el).backgroundImage);
+    expect(liveImage).toContain('linear-gradient');
+    expect(liveImage).toMatch(/rgb\(147, 51, 234\)|rgb\(107, 33, 168\)/);
+    const mutedPaint=await paint(bag);
+    expect(await bag.evaluate(el=>getComputedStyle(el).backgroundImage)).toBe('none');
     expect(mutedPaint[3]).toBe(255);
     expect(Math.max(...mutedPaint.slice(0,3))-Math.min(...mutedPaint.slice(0,3))).toBeLessThanOrEqual(12);
-    expect(Math.abs(mutedPaint[2]-livePaint[2])+Math.abs(mutedPaint[1]-livePaint[1])).toBeGreaterThan(60);
     const glyph=bag.locator('svg[data-aru-icon="bag"]');
     const label=bag.getByText('Bag It',{exact:true});
     await expect(glyph).toBeVisible();

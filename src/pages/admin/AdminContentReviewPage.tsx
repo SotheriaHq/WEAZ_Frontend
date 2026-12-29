@@ -33,6 +33,7 @@ import type {
   ContentReviewReasonCode,
   ContentSubmissionStatus,
 } from '@/types/admin';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 type AdminContentReviewPageProps = {
   embedded?: boolean;
@@ -132,7 +133,7 @@ const formatDate = (value?: string | null) => {
   if (!value) return '-';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleString();
+  return formatDisplayDateTime(date);
 };
 
 const buildQuery = (filters: ReviewFilters) => {

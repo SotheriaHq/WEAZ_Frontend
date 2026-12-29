@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Drawer from './DisputeQueueDetailDrawer';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 const m = vi.hoisted(() => ({
   actor: { id: 'owner', role: 'SuperAdmin' },
@@ -63,7 +64,7 @@ describe('dispute refund and ownership controls', () => {
       decisionDueAt: '2026-12-28T10:00:00Z', decisionOverdue: true });
     show();
     const label = await screen.findByText('Decision due');
-    expect(label.parentElement).toHaveTextContent(new Date('2026-12-28T10:00:00Z').toLocaleString());
+    expect(label.parentElement).toHaveTextContent(formatDisplayDateTime('2026-12-28T10:00:00Z'));
     expect(label.parentElement).toHaveTextContent('— overdue');
     expect(screen.queryByText('Claim due')).toBeNull();
     expect(m.apply).not.toHaveBeenCalled();
@@ -74,7 +75,7 @@ describe('dispute refund and ownership controls', () => {
       claimOverdue: true, decisionDueAt: null, decisionOverdue: false });
     show();
     const label = await screen.findByText('Claim due');
-    expect(label.parentElement).toHaveTextContent(new Date('2026-12-15T10:00:00Z').toLocaleString());
+    expect(label.parentElement).toHaveTextContent(formatDisplayDateTime('2026-12-15T10:00:00Z'));
     expect(label.parentElement).toHaveTextContent('— overdue');
     expect(screen.queryByText('Decision due')).toBeNull();
     expect(m.apply).not.toHaveBeenCalled();

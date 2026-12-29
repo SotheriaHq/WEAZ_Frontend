@@ -13,6 +13,7 @@ import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { unwrapApiResponse } from '@/types/auth';
 import PayoutProcessModal from './modals/PayoutProcessModal';
+import { formatDisplayDate } from '@/utils/dateDisplay';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All statuses' },
@@ -148,7 +149,7 @@ const AdminPayoutsPage: React.FC = () => {
                     {formatOwner(payout)}
                   </td>
                   <td className="px-3 py-2.5 text-gray-500">
-                    {new Date(payout.createdAt).toLocaleDateString()}
+                    {formatDisplayDate(payout.createdAt)}
                   </td>
                   <td className="px-3 py-2.5">
                     <button

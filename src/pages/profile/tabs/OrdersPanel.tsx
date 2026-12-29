@@ -405,9 +405,9 @@ const StandardOrderDetailView: React.FC<{ orderId: string; onBack: () => void }>
                 </p>
               </div>
 
-              <div className="text-right">
+              <div className="flex flex-col items-end text-right">
                 <p className="text-sm text-gray-500 dark:text-gray-400">Total</p>
-                <p className="money text-2xl font-extrabold tracking-tight text-[color:var(--wiez-action-brand)] sm:text-3xl">
+                <p className="money text-2xl font-extrabold tracking-tight aru-price-current sm:text-3xl">
                   {formatCurrency(Number(order.totalAmount), order.currency || 'NGN')}
                 </p>
               </div>
@@ -2013,7 +2013,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Unlock exclusive drops and lower fees.</p>
           <button
             type="button"
-            className="mt-4 w-full scroll-mt-20 scroll-mb-[calc(env(safe-area-inset-bottom)+6rem)] rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white transition hover:bg-black dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200 lg:scroll-mt-0 lg:scroll-mb-0"
+            className="btn-frost-primary mt-4 w-full scroll-mt-20 scroll-mb-[calc(env(safe-area-inset-bottom)+6rem)] py-2.5 text-sm font-semibold lg:scroll-mt-0 lg:scroll-mb-0"
           >
             Upgrade Now
           </button>

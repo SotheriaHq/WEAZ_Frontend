@@ -16,6 +16,7 @@ import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { isBrandOwner } from '@/lib/brandAccess';
 import type { RootState } from '@/store';
 import { SubscriptionTierBadge } from '@/components/brand/SubscriptionTierBadge';
+import { formatDisplayDateTime } from '@/utils/dateDisplay';
 
 export function BrandQueueSettings({ brandId }: { brandId: string }) {
   const profile = useSelector((state: RootState) => state.user.profile);
@@ -309,7 +310,7 @@ export function AdminBrandQueueControls({ brandId }: { brandId: string }) {
         <p className="text-sm">
           Current Active override: {query.data.activeOrderCapOverride}.{' '}
           {query.data.activeOrderCapOverrideUntil
-            ? `Expires ${new Date(query.data.activeOrderCapOverrideUntil).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' })} WAT`
+            ? `Expires ${formatDisplayDateTime(query.data.activeOrderCapOverrideUntil, { timeZone: 'Africa/Lagos' })} WAT`
             : 'Continues until removed manually'}
           .
         </p>
