@@ -659,9 +659,9 @@ const AdminOrdersPage: React.FC = () => {
             Standard order example
           </div>
           <div className="mt-3 space-y-1.5 font-hanken-grotesk text-sm text-slate-700 dark:text-slate-200">
-            <div>Gross: {formatCurrency(commissionPreview.gross)}</div>
-            <div>Commission ({formatPercent(commissionDraft.standard)}): {formatCurrency(commissionPreview.standardCommission)}</div>
-            <div className="font-bold text-slate-900 dark:text-white">Brand net: {formatCurrency(commissionPreview.standardNet)}</div>
+            <div>Gross: <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(commissionPreview.gross)}</span></div>
+            <div>Commission ({formatPercent(commissionDraft.standard)}): <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(commissionPreview.standardCommission)}</span></div>
+            <div>Brand net: <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(commissionPreview.standardNet)}</span></div>
           </div>
         </div>
 
@@ -670,9 +670,9 @@ const AdminOrdersPage: React.FC = () => {
             Custom order example
           </div>
           <div className="mt-3 space-y-1.5 font-hanken-grotesk text-sm text-slate-700 dark:text-slate-200">
-            <div>Gross: {formatCurrency(commissionPreview.gross)}</div>
-            <div>Commission ({formatPercent(commissionDraft.custom)}): {formatCurrency(commissionPreview.customCommission)}</div>
-            <div className="font-bold text-slate-900 dark:text-white">Brand net: {formatCurrency(commissionPreview.customNet)}</div>
+            <div>Gross: <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(commissionPreview.gross)}</span></div>
+            <div>Commission ({formatPercent(commissionDraft.custom)}): <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(commissionPreview.customCommission)}</span></div>
+            <div>Brand net: <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(commissionPreview.customNet)}</span></div>
           </div>
         </div>
       </div>
@@ -757,7 +757,7 @@ const AdminOrdersPage: React.FC = () => {
                 </div>
               </td>
               <td className="py-3.5 px-5 align-middle">
-                <div className="font-semibold text-slate-900 dark:text-white">
+                <div className="money font-bold text-[color:var(--wiez-action-brand)]">
                   {formatCurrency(entry.totalAmount, entry.currency || 'NGN')}
                 </div>
                 <div className="text-slate-400 dark:text-slate-400 mt-0.5 font-geist text-xs">
@@ -812,7 +812,7 @@ const AdminOrdersPage: React.FC = () => {
                 </div>
               </div>
               <div className="text-right">
-                <div className="font-hanken-grotesk font-bold text-slate-900 dark:text-white text-sm">
+                <div className="font-hanken-grotesk text-sm money font-bold text-[color:var(--wiez-action-brand)]">
                   {formatCurrency(entry.totalAmount, entry.currency || 'NGN')}
                 </div>
                 <div className="mt-1 flex flex-wrap justify-end gap-1.5">
@@ -857,7 +857,7 @@ const AdminOrdersPage: React.FC = () => {
               {entry.paymentStatus}
             </span>
           </div>
-          <div className="mt-3 font-hanken-grotesk font-extrabold text-slate-900 dark:text-white text-base">
+          <div className="mt-3 font-hanken-grotesk text-base money font-bold text-[color:var(--wiez-action-brand)]">
             {formatCurrency(entry.totalAmount, entry.currency || 'NGN')}
           </div>
         </button>
@@ -1291,7 +1291,7 @@ const AdminOrdersPage: React.FC = () => {
               </div>
               <div className="rounded-2xl border border-slate-200/80 p-3 text-sm dark:border-white/10">
                 <div className="font-geist text-xs uppercase tracking-widest text-slate-500">Order total</div>
-                <div className="mt-1 font-semibold text-slate-900 dark:text-white">{formatCurrency(selectedStandard.totalAmount, selectedStandard.currency || 'NGN')}</div>
+                <div className="mt-1 money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(selectedStandard.totalAmount, selectedStandard.currency || 'NGN')}</div>
                 <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{selectedStandard.currency}</div>
               </div>
               <div className="rounded-2xl border border-slate-200/80 p-3 text-sm dark:border-white/10">
@@ -1419,9 +1419,9 @@ const AdminOrdersPage: React.FC = () => {
                           </div>
                         </div>
                         <div className="mt-2 grid gap-2 text-xs text-slate-600 dark:text-slate-300 sm:grid-cols-3">
-                          <div>Gross: {formatCurrency(stage.grossAmount, selectedStandard.currency || 'NGN')}</div>
-                          <div>Commission: {formatCurrency(stage.commissionAmount, selectedStandard.currency || 'NGN')}</div>
-                          <div>Net: {formatCurrency(stage.netAmount, selectedStandard.currency || 'NGN')}</div>
+                          <div>Gross: <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(stage.grossAmount, selectedStandard.currency || 'NGN')}</span></div>
+                          <div>Commission: <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(stage.commissionAmount, selectedStandard.currency || 'NGN')}</span></div>
+                          <div>Net: <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(stage.netAmount, selectedStandard.currency || 'NGN')}</span></div>
                         </div>
                         {stage.condition ? (
                           <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">Condition: {humanizeToken(stage.condition)}</div>
@@ -1447,7 +1447,7 @@ const AdminOrdersPage: React.FC = () => {
                           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{transaction.description || 'Ledger transaction'}</div>
                         </div>
                         <div className="text-right">
-                          <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          <div className="text-sm money font-bold text-[color:var(--wiez-action-brand)]">
                             {formatCurrency(transaction.totalAmount, transaction.currency || selectedStandard.currency || 'NGN')}
                           </div>
                           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{formatDateTime(transaction.createdAt)}</div>
@@ -1460,7 +1460,7 @@ const AdminOrdersPage: React.FC = () => {
                             className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5 text-xs dark:border-white/10 dark:bg-white/[0.03]"
                           >
                             <div className="font-semibold text-slate-900 dark:text-white">{humanizeToken(entry.direction)}</div>
-                            <div className="mt-1 text-slate-500 dark:text-slate-400">
+                            <div className="mt-1 money font-bold text-[color:var(--wiez-action-brand)]">
                               {formatCurrency(entry.amount, transaction.currency || selectedStandard.currency || 'NGN')}
                             </div>
                           </div>

@@ -160,9 +160,17 @@ describe('CustomOrderComposerPage', () => {
     expect(screen.queryByText('Payment split notice')).not.toBeInTheDocument();
     expect(screen.queryByText('Live size recommendation')).not.toBeInTheDocument();
     expect(screen.getByText('Nigeria')).toBeInTheDocument();
+    const currency = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(value);
+    const baseAmount = screen.getByText('Base production charge').parentElement!.lastElementChild!;
+    expect(baseAmount.textContent).toBe(currency(120000));
+    expect(baseAmount).toHaveClass('money', 'font-bold', 'text-[color:var(--wiez-action-brand)]');
+    const rushAmount = screen.getByText(currency(25000));
+    expect(rushAmount).toHaveClass('money', 'font-bold', 'text-[color:var(--wiez-action-brand)]');
+    expect(rushAmount.parentElement).not.toHaveClass('money');
   });
 
   it('renders and submits freeform measurement keys resolved from the active configuration', async () => {
+    previewPrice.mockResolvedValue({ quoteStatus: 'AUTO_PRICED', configurationVersionId: 'version-1', checkoutIntentId: 'intent-1', currency: 'NGN', buyerPriceSummary: { grandTotal: 160000, currency: 'NGN', subtotal: 150000, fabricCharge: 20000, rushFee: 10000, queueJumpFee: 0, vatAmount: 0, shippingFee: 10000 } });
     getById.mockResolvedValue({
       id: 'configuration-1',
       brandId: 'brand-1',
@@ -185,8 +193,8 @@ describe('CustomOrderComposerPage', () => {
       ],
       baseProductionCharge: '120000',
       fabricCostPerYard: '10000',
-      rushEnabled: false,
-      rushFee: null,
+      rushEnabled: true,
+      rushFee: '10000',
       productionLeadDays: 7,
       deliveryMinDays: 2,
       deliveryMaxDays: 5,
@@ -218,11 +226,13 @@ describe('CustomOrderComposerPage', () => {
     fireEvent.change(screen.getAllByPlaceholderText('0')[1], { target: { value: '40' } });
     fireEvent.click(screen.getByText(/I confirm these measurement values/i).closest('label')!.querySelector('input')!);
     fireEvent.click(screen.getByText(/I confirm these measurements were reviewed/i).closest('label')!.querySelector('input')!);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Rush production/i }));
     fireEvent.click(screen.getByRole('button', { name: /Lock price preview/i }));
 
     await waitFor(() => {
       expect(previewPrice).toHaveBeenCalledWith(
         expect.objectContaining({
+          rushSelected: true,
           measurementValues: expect.objectContaining({
             WOMEN_WAIST: 70,
             BRAND_SHOULDER: 40,
@@ -230,6 +240,15 @@ describe('CustomOrderComposerPage', () => {
         }),
       );
     });
+    await screen.findByText('Grand total');
+    const amounts = { 'Base production charge': 120000, 'Fabric charge': 20000, 'Rush fee': 10000, 'Garment subtotal': 150000, 'Paid jump fee': 0, VAT: 0, Shipping: 10000, 'Grand total': 160000 };
+    for (const [label, value] of Object.entries(amounts)) {
+      const labelNode = screen.getByText(label, { exact: true });
+      const amount = labelNode.parentElement!.lastElementChild!;
+      expect(labelNode).not.toHaveClass('money');
+      expect(amount).toHaveClass('money', 'font-bold', 'text-[color:var(--wiez-action-brand)]');
+      expect(amount.textContent).toBe(new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(value));
+    }
   });
 
   it('leaves the measurement box for the shopper to tick when saved numbers are filled in', async () => {

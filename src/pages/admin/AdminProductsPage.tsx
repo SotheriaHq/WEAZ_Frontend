@@ -459,7 +459,7 @@ const AdminProductsPage: React.FC = () => {
                         </div>
                       </td>
                       <td className="px-3 py-3 text-gray-700 dark:text-gray-200">{product.brand?.name ?? product.brandId}</td>
-                      <td className="px-3 py-3 font-semibold text-gray-800 dark:text-gray-100">{formatCurrency(product)}</td>
+                      <td className="px-3 py-3 money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(product)}</td>
                       <td className="px-3 py-3">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
                           product.publicationStatus === 'PUBLISHED' && product.isActive
@@ -526,7 +526,7 @@ const AdminProductsPage: React.FC = () => {
                         {getAdminProductInventoryLabel(product)}
                       </span>
                     </div>
-                    <p className="mt-4 text-xl font-black text-gray-900 dark:text-white">{formatCurrency(product)}</p>
+                    <p className="mt-4 text-xl money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(product)}</p>
                     <div className="mt-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
                       <span>{new Date(product.createdAt).toLocaleDateString()}</span>
                     </div>
