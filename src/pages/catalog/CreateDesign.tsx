@@ -162,6 +162,20 @@ const resolvePublicationStatus = (payload: unknown): string | null => {
     const directStatus =
       normalizePublicationStatusValue(record.publicationStatus) ??
       normalizePublicationStatusValue(record.status);
+    // A reviewed text revision can be pending while the last approved
+    // version stays PUBLISHED. The completion message concerns the edit,
+    // not the already-live version.
+    const pending = record.pendingRevision;
+    if (directStatus === 'PUBLISHED' && pending && typeof pending === 'object') {
+      const revision = pending as Record<string, unknown>;
+      if (
+        normalizePublicationStatusValue(revision.status) === 'IN_REVIEW' &&
+        typeof revision.submissionId === 'string' &&
+        revision.submissionId.trim()
+      ) {
+        return 'IN_REVIEW';
+      }
+    }
     if (directStatus) return directStatus;
 
     for (const key of ['data', 'design', 'collection', 'result', 'item']) {

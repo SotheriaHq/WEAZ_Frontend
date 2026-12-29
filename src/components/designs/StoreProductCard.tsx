@@ -564,6 +564,9 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
     });
   }, [galleryImages.length, hoverGalleryEnabled]);
 
+  // The public Store and Store collection share this card; preserve the
+  // Market's fixed-height presentation and Studio owner controls separately.
+  const inlinePublicFooter = !isOwnerView && !alignMarketCard;
   const bagTitle = isOwnProduct
     ? 'Brands cannot bag their own products'
     : ordersOff
@@ -573,6 +576,34 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
       : isCustomOrderOnly
         ? 'Bag as a custom order'
         : BAG_IT_LABEL;
+
+  const listingPrice = (
+    <ProductTile.Price
+      price={formatPrice(product.effectivePrice, product.brand.currency)}
+      compareAt={product.isOnSale && product.salePrice ? formatPrice(product.price, product.brand.currency) : null}
+      groupedWrap={inlinePublicFooter}
+    />
+  );
+  const customBadge = isCustomAvailable && !ordersOff ? (
+    <CustomOrderIndicator pointsCount={product.customMeasurementKeys?.length} size="sm"
+      className={product.customMeasurementKeys?.length ? 'mr-2.5' : undefined} />
+  ) : null;
+  const priceEstimate = <PriceEstimate amount={product.effectivePrice} currency={product.brand.currency}
+    className="text-[11px] text-gray-500 dark:text-zinc-400" />;
+  const bagAction = (
+    <div className={inlinePublicFooter ? 'aru-public-product-action relative flex min-w-0 items-center' : 'relative flex items-center pt-0.5'} data-public-product-actions>
+      {ordersOff ? <OrdersOffStamp className="top-0.5" /> : null}
+      <BagItButton
+        compact={inlinePublicFooter}
+        className={inlinePublicFooter ? 'aru-public-bag-it' : undefined}
+        onClick={() => { void handleQuickAddToCart(); }}
+        busy={cartLoading}
+        disabled={bagUnavailable}
+        ordersOffAppearance={ordersOff && !isOwnProduct}
+        title={bagTitle}
+      />
+    </div>
+  );
 
   return (
     <>
@@ -844,45 +875,26 @@ const StoreProductCardContent: React.FC<StoreProductCardProps & { mediaAllowed: 
             )}
           </ProductTile.Meta>
 
-          <div className="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
-            <ProductTile.Price
-              price={formatPrice(product.effectivePrice, product.brand.currency)}
-              compareAt={
-                product.isOnSale && product.salePrice
-                  ? formatPrice(product.price, product.brand.currency)
-                  : null
-              }
-            />
-            {isCustomAvailable && !ordersOff ? (
-              <CustomOrderIndicator
-                pointsCount={product.customMeasurementKeys?.length}
-                size="sm"
-                className={product.customMeasurementKeys?.length ? 'mr-2.5' : undefined}
-              />
-            ) : null}
-          </div>
-          <PriceEstimate
-            amount={product.effectivePrice}
-            currency={product.brand.currency}
-            className="text-[11px] text-gray-500 dark:text-zinc-400"
-          />
+          {inlinePublicFooter ? (
+            customBadge ? <div className="mt-0.5 flex min-w-0 items-center">{customBadge}</div> : null
+          ) : (
+            <>
+              <div className="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+                {listingPrice}
+                {customBadge}
+              </div>
+              {priceEstimate}
+            </>
+          )}
         </div>
 
         {!isOwnerView ? (
-          <div className="relative flex items-center pt-0.5" data-public-product-actions>
-            {ordersOff ? (
-              <OrdersOffStamp className="top-0.5" />
-            ) : null}
-            <BagItButton
-              onClick={() => {
-                void handleQuickAddToCart();
-              }}
-              busy={cartLoading}
-              disabled={bagUnavailable}
-              ordersOffAppearance={ordersOff && !isOwnProduct}
-              title={bagTitle}
-            />
-          </div>
+          inlinePublicFooter ? (
+            <>
+              <ProductTile.Footer className="aru-public-product-footer" price={listingPrice} actions={bagAction} />
+              {priceEstimate}
+            </>
+          ) : bagAction
         ) : onEdit ? (
           <div className="flex items-center pt-0.5" data-public-product-actions>
             <button

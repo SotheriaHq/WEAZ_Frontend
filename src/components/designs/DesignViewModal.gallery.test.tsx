@@ -72,12 +72,12 @@ const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next imag
 const prev = () => fireEvent.click(screen.getByRole('button', { name: 'Previous image' }));
 const loadedSrc = () => gallery().querySelector('img')?.getAttribute('src');
 
-function mount(item = fixture) {
+function mount(item = fixture, preferredMediaId?: string) {
   const target = document.createElement('div');
   document.body.appendChild(target);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = (selected: MarketItem = item) => <QueryClientProvider client={client}><MemoryRouter>
-    <DesignViewModalContent open item={selected} onClose={() => {}}
+    <DesignViewModalContent open item={selected} onClose={() => {}} preferredMediaId={preferredMediaId}
       embeddedPanel={{ target, commentsExpanded: false, actionsExpanded: false, detailsExpanded: false }} />
   </MemoryRouter></QueryClientProvider>;
   const rendered = render(view());
@@ -132,6 +132,18 @@ describe('desktop Runway gallery exact-slot rendering', () => {
     warm.unmount();
     warm.target.remove();
   }, 15_000);
+
+  it.each(['m2', 'not-a-member'])('restores only a preferred media ID belonging to the current gallery (%s)', async (preferred) => {
+    mocks.publicUrl.mockImplementation((id: string) => Promise.resolve(id === 'f2' ? second : third));
+    const view = mount(fixture, preferred);
+    await screen.findByRole('button', { name: 'View image 3' });
+    const restored = preferred === 'm2';
+    await waitFor(() => expect(loadedSrc()).toBe(restored ? second : first));
+    expect(screen.getByRole('button', { name: restored ? 'View image 2' : 'View image 1' })).toHaveAttribute('aria-current', 'true');
+    expect(mocks.publicUrl.mock.calls.some(([id]) => id === 'not-a-member')).toBe(false);
+    view.unmount();
+    view.target.remove();
+  });
 
   it('labels genuinely missing or denied media unavailable and renders a real image failure', async () => {
     const deny = deferred<string | null>();

@@ -150,6 +150,9 @@ const enterEmailAndContinue = async (
     expect(getLoginOptions).toHaveBeenCalledTimes(1);
   });
 
+  await screen.findByRole('button', { name: /^use password$/i });
+  expect(screen.queryByLabelText(/^password$/i)).not.toBeInTheDocument();
+  expect(requestEmailLoginCode).not.toHaveBeenCalled();
   return result;
 };
 
@@ -181,6 +184,7 @@ describe('LoginPage Google progressive auth', () => {
     getLoginOptions.mockResolvedValueOnce({ requestId: 'current', methods: { password: true } });
     renderLogin();
     fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^use password$/i }));
     const control = await screen.findByRole('checkbox', { name: /remember me/i });
     await userEvent.setup().click(control);
     expect(localStorage.getItem('wiez-remembered-login')).toBeNull();
@@ -246,13 +250,14 @@ describe('LoginPage Google progressive auth', () => {
     expectOnlyPasswordRecoveryLink();
   });
 
-  it('calls login-options only after Continue and renders password login for password accounts', async () => {
+  it('calls login-options only after Continue and renders password only after explicit choice', async () => {
     const { container } = await enterEmailAndContinue({
       password: true,
       google: false,
       passwordSetupAvailable: false,
     });
 
+    fireEvent.click(screen.getByRole('button', { name: /^use password$/i }));
     expect(screen.getByText(/^password$/i)).toBeInTheDocument();
     expect(container.querySelector('input[type="password"]')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
@@ -267,6 +272,7 @@ describe('LoginPage Google progressive auth', () => {
       google: true,
       passwordSetupAvailable: false,
     });
+    fireEvent.click(screen.getByRole('button', { name: /^use password$/i }));
     requestEmailLoginCode.mockResolvedValueOnce({ message: 'Sent' });
 
     fireEvent.click(screen.getByRole('button', { name: /email me a sign-in code instead/i }));
@@ -287,7 +293,7 @@ describe('LoginPage Google progressive auth', () => {
   it('uses the existing email input to safely reset a bound sign-in challenge without a second email action', async () => {
     await enterEmailAndContinue({ password: true, google: false, passwordSetupAvailable: false });
     requestEmailLoginCode.mockResolvedValueOnce({ message: 'Sent' });
-    fireEvent.click(screen.getByRole('button', { name: /email me a sign-in code instead/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^email me a sign-in code$/i }));
     const code = await screen.findByLabelText('Sign-in code');
     fireEvent.change(code, {target:{value:'123456'}});
     expect(screen.queryByRole('button', { name: /use a different email/i })).not.toBeInTheDocument();
@@ -300,6 +306,7 @@ describe('LoginPage Google progressive auth', () => {
 
   it('keeps the password step available when the code request fails', async () => {
     await enterEmailAndContinue({ password: true, google: true, passwordSetupAvailable: false });
+    fireEvent.click(screen.getByRole('button', { name: /^use password$/i }));
     requestEmailLoginCode.mockRejectedValueOnce(new Error('Email unavailable'));
     fireEvent.click(screen.getByRole('button', { name: /email me a sign-in code instead/i }));
     await waitFor(() => expect(screen.getByRole('button', { name: /email me a sign-in code instead/i })).toBeEnabled());
@@ -308,14 +315,18 @@ describe('LoginPage Google progressive auth', () => {
     expect(screen.queryByText(/we’ll send a sign-in code/i)).not.toBeInTheDocument();
   });
 
-  it('renders Google and password setup choices for Google-only accounts', async () => {
+  it('keeps conditional Google-only mock neutral and opens code only on explicit choice', async () => {
     await enterEmailAndContinue({
       password: false,
       google: true,
       passwordSetupAvailable: true,
     });
 
-    const signInCodeInput = screen.getByPlaceholderText(/enter your code/i);
+    expect(screen.queryByRole('button', { name: /create a password with email code/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('login-google-button')).toBeInTheDocument();
+    requestEmailLoginCode.mockResolvedValueOnce({ message: 'Sent' });
+    fireEvent.click(screen.getByRole('button', { name: /^email me a sign-in code$/i }));
+    const signInCodeInput = await screen.findByPlaceholderText(/enter your code/i);
     expect(signInCodeInput).toHaveAttribute('type', 'password');
     expect(screen.getByRole('button', { name: /show sign-in code/i })).toBeInTheDocument();
     expect(screen.queryByText(/^password$/i)).not.toBeInTheDocument();
@@ -328,6 +339,9 @@ describe('LoginPage Google progressive auth', () => {
       google: true,
       passwordSetupAvailable: true,
     });
+    requestEmailLoginCode.mockResolvedValueOnce({ message: 'Sent' });
+    fireEvent.click(screen.getByRole('button', { name: /^email me a sign-in code$/i }));
+    await screen.findByPlaceholderText(/enter your code/i);
     requestEmailLoginCode.mockResolvedValueOnce({ message: 'Sent' });
     confirmEmailLoginCode.mockResolvedValueOnce({
       passwordSetupToken: 'setup-token',
@@ -517,6 +531,7 @@ describe('LoginPage Google progressive auth', () => {
   });
   const enterTemporary = async (message: string, status = 401) => {
     const { container } = await enterEmailAndContinue({ password: true, google: false, passwordSetupAvailable: false });
+    fireEvent.click(screen.getByRole('button', { name: /^use password$/i }));
     apiPost.mockRejectedValueOnce(rejectLogin(message, status));
     const input = container.querySelector('input[type="password"]') as HTMLInputElement;
     fireEvent.change(input, { target: { value: fixtureTemporary } });

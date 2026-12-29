@@ -6,20 +6,21 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SecurityVerificationCancelled } from '@/auth/securityChallenge';
 import SubscriptionBillingSettings from './SubscriptionBillingSettings';
 
-const { preview, toastError } = vi.hoisted(() => ({ preview: vi.fn(), toastError: vi.fn() }));
+const { preview, toastError, getBilling } = vi.hoisted(() => ({ preview: vi.fn(), toastError: vi.fn(), getBilling: vi.fn() }));
 const profile = { id: 'owner', activeBrandId: 'brand-a' };
 vi.mock('react-redux', () => ({ useSelector: (select: (state: unknown) => unknown) => select({ user: { profile } }) }));
 vi.mock('sonner', () => ({ toast: { error: toastError, success: vi.fn() } }));
 vi.mock('@/lib/brandAccess', () => ({ isBrandOwner: () => true, getActiveBrandId: () => 'brand-a', hasActiveBrandMembership: () => true }));
 vi.mock('@/api/StoreApi', () => ({ getStoreStatus: async () => ({ brandId: 'brand-a', isSetupComplete: true }) }));
 vi.mock('@/api/BrandApi', () => ({ brandApi: { getVerificationStatus: async () => ({ verificationStatus: 'APPROVED' }) } }));
-vi.mock('@/api/BrandSubscriptionApi', () => ({ brandSubscriptionApi: { preview, get: async () => ({
+vi.mock('@/api/BrandSubscriptionApi', () => ({ brandSubscriptionApi: { preview, get: getBilling } }));
+const baseBilling = {
   subscription: null, invoices: [], serverNow: '2026-11-02T00:00:00.000Z',
   tiers: [{ tierKey: 'ARU', label: 'Aru', monthlyPriceNgn: 30000, maxActive: 5, maxInDelivery: 5, queueJumpAllowed: true }],
-}) } }));
+};
 
 const scrolled = vi.fn();
-beforeEach(() => { Element.prototype.scrollIntoView = scrolled; });
+beforeEach(() => { Element.prototype.scrollIntoView = scrolled; getBilling.mockResolvedValue(baseBilling); });
 afterEach(() => { vi.clearAllMocks(); });
 
 function renderBilling() {
@@ -52,4 +53,26 @@ it('leaves the plans as they were, without an error, when verification is closed
   expect(await screen.findByRole('button', { name: 'Upgrade' })).toBeEnabled();
   expect(screen.queryByRole('region', { name: 'Review plan change' })).toBeNull();
   expect(toastError).not.toHaveBeenCalled();
+});
+
+const entitlement = (status: 'PENDING' | 'ACTIVE') => ({
+  id: 'subscription-fixture', tierKey: 'ARU', status,
+  currentPeriodStart: '2026-11-02T00:00:00.000Z', currentPeriodEnd: '2026-12-02T00:00:00.000Z',
+  lockedMonthlyPriceNgn: 30000, cancelAtPeriodEnd: false, intakeEnabled: status === 'ACTIVE',
+});
+const failedInvoice = { id: 'failed-fixture', reference: 'fixture-failed', amountNgn: 30000, status: 'FAILED', createdAt: '2026-11-02T00:00:00.000Z' };
+it('does not advertise a pending subscription without active entitlement as active', async () => {
+  getBilling.mockResolvedValue({ ...baseBilling, subscription: entitlement('PENDING'), invoices: [failedInvoice] });
+  renderBilling();
+  const card = (await screen.findByText('CURRENT PLAN')).closest('.wiez-card-base');
+  expect(card).toHaveTextContent('PENDING');
+  expect(card).not.toHaveTextContent('✓ ACTIVE');
+  expect(preview).not.toHaveBeenCalled();
+});
+it('preserves the active entitlement badge when a distinct invoice failed', async () => {
+  getBilling.mockResolvedValue({ ...baseBilling, subscription: entitlement('ACTIVE'), invoices: [failedInvoice] });
+  renderBilling();
+  const card = (await screen.findByText('CURRENT PLAN')).closest('.wiez-card-base');
+  expect(card).toHaveTextContent('✓ ACTIVE');
+  expect(preview).not.toHaveBeenCalled();
 });

@@ -18,6 +18,7 @@ import { heldFundsIconDef } from '@/components/icons/definitions/held-funds';
 import { frozenFundsIconDef } from '@/components/icons/definitions/frozen-funds';
 import { customMadeIconDef } from '@/components/icons/definitions/custom-made';
 import { formatCustomOrderCode } from '@/components/custom-orders/customOrderFormatting';
+import { formatDay, formatDayTime } from '@/lib/dayTime';
 
 const STATUS_THEME: Record<string, string> = {
   PENDING_APPROVAL: 'bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200',
@@ -823,22 +824,22 @@ const FinancePage: React.FC = () => {
                       </div>
                     </td>
                     <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">{hold.counterparty || 'Buyer'}</td>
-                    <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-gray-900 dark:text-white">
+                    <td className="px-3 py-2 sm:px-4 font-semibold whitespace-nowrap tabular-nums text-gray-900 dark:text-white">
                       {formatCurrency(Number(hold.grossAmount || 0), hold.currency || currency)}
                     </td>
-                    <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                    <td className="px-3 py-2 sm:px-4 font-semibold whitespace-nowrap tabular-nums text-rose-600 dark:text-rose-400">
                       {formatCurrency(Number(hold.commissionAmount || 0), hold.currency || currency)}
                     </td>
-                    <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-sky-600 dark:text-sky-400">
+                    <td className="px-3 py-2 sm:px-4 font-semibold whitespace-nowrap tabular-nums text-sky-600 dark:text-sky-400">
                       {formatCurrency(Number(hold.releasedNetAmount || 0), hold.currency || currency)}
                     </td>
-                    <td className="px-3 py-2 sm:px-4 font-bold tabular-nums text-amber-700 dark:text-amber-300">
+                    <td className="px-3 py-2 sm:px-4 font-bold whitespace-nowrap tabular-nums text-amber-700 dark:text-amber-300">
                       {formatCurrency(Number(hold.heldNetAmount || 0), hold.currency || currency)}
                     </td>
                     <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
                       <div>{String(hold.releaseCondition || 'MANUAL').replaceAll('_', ' ')}</div>
                       <div className="mt-1 text-xs">
-                        {hold.nextReleaseAt ? `Next: ${new Date(hold.nextReleaseAt).toLocaleString()}` : 'Awaiting completion milestone'}
+                        {hold.nextReleaseAt ? `Next: ${formatDayTime(hold.nextReleaseAt)}` : 'Awaiting completion milestone'}
                       </div>
                     </td>
                     <td className="px-3 py-2 sm:px-4">
@@ -961,21 +962,21 @@ const FinancePage: React.FC = () => {
                         {transaction.counterparty || 'Buyer'}
                       </td>
                       <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
-                        {new Date(transaction.createdAt).toLocaleString()}
+                        {formatDayTime(transaction.createdAt)}
                       </td>
-                      <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-gray-900 dark:text-white">
+                      <td className="px-3 py-2 sm:px-4 font-semibold whitespace-nowrap tabular-nums text-gray-900 dark:text-white">
                         {formatCurrency(
                           Number(transaction.grossAmount ?? transaction.amount ?? 0),
                           transaction.currency || currency,
                         )}
                       </td>
-                      <td className="px-3 py-2 sm:px-4 font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                      <td className="px-3 py-2 sm:px-4 font-semibold whitespace-nowrap tabular-nums text-rose-600 dark:text-rose-400">
                         {formatCurrency(
                           Number(transaction.commissionAmount ?? 0),
                           transaction.currency || currency,
                         )}
                       </td>
-                      <td className="px-3 py-2 sm:px-4 font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                      <td className="px-3 py-2 sm:px-4 font-bold whitespace-nowrap tabular-nums text-emerald-600 dark:text-emerald-400">
                         +{formatCurrency(
                           Number(transaction.netAmount ?? transaction.amount ?? 0),
                           transaction.currency || currency,
@@ -1029,9 +1030,9 @@ const FinancePage: React.FC = () => {
                       {payout.reference || `#${String(payout.id).slice(0, 8)}`}
                     </td>
                     <td className="px-3 py-2 sm:px-4 text-gray-500 dark:text-gray-400">
-                      {new Date(payout.createdAt).toLocaleDateString()}
+                      {formatDay(payout.createdAt)}
                     </td>
-                    <td className="px-3 py-2 sm:px-4 font-bold tabular-nums text-gray-900 dark:text-white">
+                    <td className="px-3 py-2 sm:px-4 font-bold whitespace-nowrap tabular-nums text-gray-900 dark:text-white">
                       {formatCurrency(Number(payout.amount || 0))}
                     </td>
                     <td className="px-3 py-2 sm:px-4">
@@ -1089,7 +1090,7 @@ const FinancePage: React.FC = () => {
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     {selectedHeldFund.counterparty || 'Buyer'}
                     {selectedHeldFund.nextReleaseAt
-                      ? ` • Next release ${new Date(selectedHeldFund.nextReleaseAt).toLocaleString()}`
+                      ? ` • Next release ${formatDayTime(selectedHeldFund.nextReleaseAt)}`
                       : ' • Waiting for milestone completion'}
                   </p>
                 </div>
@@ -1171,9 +1172,9 @@ const FinancePage: React.FC = () => {
                           </div>
                           <div className="text-xs text-gray-500 dark:text-gray-400">
                             {item?.releasedAt
-                              ? `Released ${new Date(item.releasedAt).toLocaleString()}`
+                              ? `Released ${formatDayTime(item.releasedAt)}`
                               : item?.eligibleAt
-                                ? `Eligible ${new Date(item.eligibleAt).toLocaleString()}`
+                                ? `Eligible ${formatDayTime(item.eligibleAt)}`
                                 : 'Awaiting milestone'}
                           </div>
                         </div>
@@ -1228,7 +1229,7 @@ const FinancePage: React.FC = () => {
                   </h3>
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     {selectedTransaction.counterparty || 'Buyer'} •{' '}
-                    {new Date(selectedTransaction.createdAt).toLocaleString()}
+                    {formatDayTime(selectedTransaction.createdAt)}
                   </p>
                 </div>
 

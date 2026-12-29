@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ReviewsTab from '@/components/profile/tabs/ReviewsTab';
 import type { ProductReviewResponse } from '@/api/ReviewsApi';
+import { formatReviewDate } from '@/components/reviews/reviewDisplay';
 
 vi.mock('@/components/ui/Card', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -41,6 +42,28 @@ const review: ProductReviewResponse = {
 };
 
 describe('ReviewsTab', () => {
+  it('shows a public review date in the approved day-month-year format', () => {
+    render(
+      <ReviewsTab
+        reviews={[{ ...review, createdAt: new Date(2026, 11, 28, 12).toISOString() }]}
+        averageRating={5}
+        totalReviews={1}
+        ratingDistribution={[]}
+        isOwner={false}
+      />,
+    );
+
+    expect(screen.getByText('28 Dec 2026')).toBeTruthy();
+    expect(screen.queryByText('Dec 28, 2026')).toBeNull();
+  });
+
+  it('retains empty/invalid review dates without invented dates', () => {
+    expect(formatReviewDate(undefined)).toBe('');
+    expect(formatReviewDate(null)).toBe('');
+    expect(formatReviewDate('invalid')).toBe('');
+    expect(formatReviewDate(new Date(2026, 0, 1, 12).toISOString())).toBe('1 Jan 2026');
+  });
+
   it('hides owner reply actions when brand replies are disabled', () => {
     render(
       <ReviewsTab

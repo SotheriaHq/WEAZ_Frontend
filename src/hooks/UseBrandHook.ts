@@ -174,6 +174,7 @@ const areBrandProfileSnapshotsEqual = (
     previous.totalLikes === next.totalLikes &&
     previous.totalShares === next.totalShares &&
     previous.storeStatus === next.storeStatus &&
+    previous.storeAvailability === next.storeAvailability &&
     previous.publicProfileUrl === next.publicProfileUrl &&
     previous.qrTargetUrl === next.qrTargetUrl &&
     previous.shareUrl === next.shareUrl &&
@@ -239,6 +240,7 @@ const syncBrandProfileWithUser = (
     totalLikes: current?.totalLikes,
     totalShares: current?.totalShares,
     storeStatus: current?.storeStatus,
+    storeAvailability: current?.storeAvailability,
     publicProfileUrl: current?.publicProfileUrl,
     qrTargetUrl: current?.qrTargetUrl,
     shareUrl: current?.shareUrl,
