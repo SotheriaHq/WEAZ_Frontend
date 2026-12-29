@@ -422,6 +422,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
     useState<CheckoutProgressStage>('IDLE');
   const [pendingInlineSession, setPendingInlineSession] =
     useState<{session:InlinePaymentLaunchSession;authorityCurrent:()=>boolean} | null>(null);
+  const pendingInlineRef=useRef<{session:InlinePaymentLaunchSession;authorityCurrent:()=>boolean}|null>(null);
   const [retryingInlineLaunch, setRetryingInlineLaunch] = useState(false);
   const [savedCardMutatingId, setSavedCardMutatingId] = useState<string | null>(null);
   const [cardValidationSession, setCardValidationSession] =
@@ -500,8 +501,10 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
   const clearCheckoutProgress = useCallback(() => {
     setCheckoutProgressMessage(null);
     setCheckoutProgressStage('IDLE');
+    pendingInlineRef.current=null;
     setPendingInlineSession(null);
   }, []);
+  const resetCheckoutDraftProgress=useCallback(()=>{if(!pendingInlineRef.current)clearCheckoutProgress();},[clearCheckoutProgress]);
 
   const refreshSavedCards = useCallback(async () => {
     if (!user?.id) {
@@ -890,8 +893,8 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
 
   useEffect(() => {
     setCardValidationSession(null);
-    clearCheckoutProgress();
-  }, [activePaymentData, address, cart.items, clearCheckoutProgress, payableCustomBagItems, paymentMethod]);
+    resetCheckoutDraftProgress();
+  }, [activePaymentData, address, cart.items, resetCheckoutDraftProgress, payableCustomBagItems, paymentMethod]);
 
   const currentAddressDraft = useMemo<SavedDeliveryAddress>(
     () => ({
@@ -1094,18 +1097,18 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
     const idx = STEPS.indexOf(step);
     if (idx > 0) {
       setStep(STEPS[idx - 1]);
-      clearCheckoutProgress();
+      resetCheckoutDraftProgress();
     }
-  }, [clearCheckoutProgress, step]);
+  }, [resetCheckoutDraftProgress, step]);
 
   const goToStep = useCallback((target: Step) => {
     const targetIdx = STEPS.indexOf(target);
     const currentIdx = STEPS.indexOf(step);
     if (targetIdx < currentIdx) {
       setStep(target);
-      clearCheckoutProgress();
+      resetCheckoutDraftProgress();
     }
-  }, [clearCheckoutProgress, step]);
+  }, [resetCheckoutDraftProgress, step]);
 
   const updateField = useCallback(<K extends keyof ShippingAddress>(field: K, value: ShippingAddress[K]) => {
     setAddress((prev) => ({ ...prev, [field]: value }));
@@ -1206,15 +1209,15 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
     }));
     setPaymentErrors({});
     setCardValidationSession(null);
-    clearCheckoutProgress();
-  }, [clearCheckoutProgress, paymentMethod]);
+    resetCheckoutDraftProgress();
+  }, [resetCheckoutDraftProgress, paymentMethod]);
 
   const handleSelectPaymentMethod = useCallback((method: keyof PaymentFormState) => {
     setPaymentMethod(method);
     setPaymentErrors({});
     setCardValidationSession(null);
-    clearCheckoutProgress();
-  }, [clearCheckoutProgress]);
+    resetCheckoutDraftProgress();
+  }, [resetCheckoutDraftProgress]);
 
   const launchInitializedPayment = useCallback(async (
     paymentInit: InlinePaymentLaunchSession,
@@ -1253,7 +1256,8 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
       return;
     }
 
-    setPendingInlineSession({session:paymentInit,authorityCurrent});
+    pendingInlineRef.current={session:paymentInit,authorityCurrent};
+    setPendingInlineSession(pendingInlineRef.current);
     setCheckoutProgressStage('OPENING_SECURE_WINDOW');
     setCheckoutProgressMessage(
       options?.retry
@@ -1374,7 +1378,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
   }, [launchInitializedPayment, pendingInlineSession, actorScope, actorScopeRef]);
 
   const handlePlaceOrder = useCallback(async () => {
-    if (submittingRef.current || standardCartBlocked || !sameActor()) return;
+    if (submittingRef.current || pendingInlineRef.current || standardCartBlocked || !sameActor()) return;
     const stillCurrent=captureCheckoutAuthority();
     submittingRef.current = true;
     setSubmitting(true);
@@ -1652,6 +1656,29 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
         ? 'border-amber-200/80 bg-amber-50/85 text-amber-900 dark:border-amber-500/35 dark:bg-amber-500/10 dark:text-amber-100'
         : 'border-sky-200/80 bg-sky-50/80 text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100';
 
+  const checkoutProgressPanel=checkoutProgressMessage ? (
+    <div role="status" className={`rounded-[24px] border px-4 py-3 text-sm ${checkoutProgressToneClass}`}>
+      <p className="text-[11px] font-black uppercase tracking-[0.22em]">{CHECKOUT_PROGRESS_STAGE_LABELS[checkoutProgressStage]}</p>
+      <p className="mt-1">{checkoutProgressMessage}</p>
+      {pendingInlineSession ? (
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          {checkoutProgressStage === 'POPUP_BLOCKED' ? <>
+            <Button type="button" size="sm" onClick={() => { void handleRetryInlineLaunch(); }}
+              loading={retryingInlineLaunch} disabled={retryingInlineLaunch || submitting} className="rounded-xl">Retry secure checkout window</Button>
+            <p className="text-xs">If this repeats, allow popups for this site and retry once.</p>
+          </> : null}
+          <Button type="button" size="sm" disabled={retryingInlineLaunch || submitting}
+            onClick={() => {
+              if(!sameActor())return;
+              const session=pendingInlineSession.session;
+              clearCheckoutProgress();
+              navigate(paymentHistoryReturnPath(session.reference,resolvePaymentGateway(session)),{replace:true});
+            }}>View payment status</Button>
+        </div>
+      ) : null}
+    </div>
+  ) : null;
+
   return (
     <div className={shellClassName}>
       <div className={contentClassName}>
@@ -1759,6 +1786,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
               title={STEP_TITLES.shipping}
               description={STEP_DESCRIPTIONS.shipping}
             >
+              {pendingInlineSession ? checkoutProgressPanel : null}
               <div className="space-y-4 rounded-[28px] border border-dashed border-slate-200/80 bg-white/55 p-4 dark:border-white/10 dark:bg-white/[0.02]">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">Saved shipping addresses</p>
@@ -2014,6 +2042,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
               description={STEP_DESCRIPTIONS.payment}
             >
 
+              {checkoutProgressPanel}
               <CustomQueueCheckoutDisclosure controls={queueDisclosure} refresh={refreshQueueTerms} submitting={submitting}
                 paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} changed={queueDisclosureChanged} />
               <StandardDeliveryCheckoutPanel controls={standardDelivery} quote={confirmedDelivery}
@@ -2079,7 +2108,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
                             }}
                             cardValidationSession={cardValidationSession}
                             cardValidationLoading={cardValidationLoading}
-                            onStartNewCardCheckout={standardCartBlocked || queueDisclosure.blocked ? undefined : handlePlaceOrder}
+                            onStartNewCardCheckout={standardCartBlocked || queueDisclosure.blocked || pendingInlineSession ? undefined : handlePlaceOrder}
                             startingNewCardCheckout={submitting}
                             paymentLegalAcceptances={paymentLegalAcceptances}
                             providerFeeAcknowledgement={feeAcknowledgement}
@@ -2116,31 +2145,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
               description={STEP_DESCRIPTIONS.review}
             >
             <div className="space-y-6">
-              {checkoutProgressMessage && (
-                <div className={`rounded-[24px] border px-4 py-3 text-sm ${checkoutProgressToneClass}`}>
-                  <p className="text-[11px] font-black uppercase tracking-[0.22em]">
-                    {CHECKOUT_PROGRESS_STAGE_LABELS[checkoutProgressStage]}
-                  </p>
-                  <p className="mt-1">{checkoutProgressMessage}</p>
-                  {checkoutProgressStage === 'POPUP_BLOCKED' && pendingInlineSession ? (
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => { void handleRetryInlineLaunch(); }}
-                        loading={retryingInlineLaunch}
-                        disabled={retryingInlineLaunch || submitting}
-                        className="rounded-xl"
-                      >
-                        Retry secure checkout window
-                      </Button>
-                      <p className="text-xs">
-                        If this repeats, allow popups for this site and retry once.
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
-              )}
+              {checkoutProgressPanel}
               {/* Shipping summary */}
               <div className="rounded-[28px] border border-white/60 bg-white/[0.72] p-5 shadow-[0_12px_32px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-white/[0.03]">
                 <div className="flex items-center justify-between mb-3">
@@ -2283,7 +2288,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
               {feeAcknowledgement}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to payment" onClick={goBack} />
-                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting || standardCartBlocked || queueDisclosure.blocked || (standardDelivery.active && !acceptedDelivery)} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
+                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting || Boolean(pendingInlineSession) || standardCartBlocked || queueDisclosure.blocked || (standardDelivery.active && !acceptedDelivery)} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
                   {submitting ? 'Processing...' : getReviewCtaLabel(paymentMethod === 'PENDING_SELECTION' ? 'PAYSTACK' : paymentMethod, activePaymentData ?? paymentState.PAYSTACK)}
                 </Button>
               </div>

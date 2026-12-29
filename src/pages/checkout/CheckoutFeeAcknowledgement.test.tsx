@@ -468,7 +468,7 @@ it('recovers an already initialized same-actor reference through status-only rou
   }finally{clock?.mockRestore();mounted.unmount();}
 });
 
-it.each(['delayed SDK','blocked retry'] as const)('recovers the existing attempt without launching after quote expiry: %s',async(mode)=>{
+it.each(['delayed SDK','blocked retry','blocked context edit'] as const)('recovers the existing attempt without launching after authority changes: %s',async(mode)=>{
   mocks.dispatch.mockResolvedValue(undefined);mocks.customBag.mockReset();mocks.inlinePlan=true;
   const valid=queueQuote(1);
   mocks.quoteUnified.mockReset().mockResolvedValue({...valid,items:[customLine],standardSubtotal:0,customSubtotal:97500,grandTotal:97500,grandTotalMinor:9750000});
@@ -476,7 +476,7 @@ it.each(['delayed SDK','blocked retry'] as const)('recovers the existing attempt
   let release:()=>void=()=>undefined;
   const opened=vi.fn();
   mocks.openInline.mockReset().mockImplementation((_access,callbacks,authorityCurrent)=>{
-    if(mode==='blocked retry'){callbacks.onError({message:'popup blocked'}); return Promise.resolve({id:'synthetic'});}
+    if(mode!=='delayed SDK'){callbacks.onError({message:'popup blocked'}); return Promise.resolve({id:'synthetic'});}
     return new Promise(done=>{release=()=>{if(authorityCurrent()){opened();done({id:'synthetic'});}else done(null);};});
   });
   const Recovery=()=>{const location=useLocation();return <p>{location.search}</p>;};
@@ -491,10 +491,14 @@ it.each(['delayed SDK','blocked retry'] as const)('recovers the existing attempt
     fireEvent.click(screen.getByRole('checkbox',{name:/I understand the payment processing fee/}));
     fireEvent.click(screen.getByRole('button',{name:'Add new card securely'}));
     await waitFor(()=>expect(mocks.openInline).toHaveBeenCalledTimes(1));
-    const retry=mode==='blocked retry'? await screen.findByRole('button',{name:'Retry secure checkout window'}):null;
+    const retry=mode!=='delayed SDK'? await screen.findByRole('button',{name:'Retry secure checkout window'}):null;
+    if(retry)expect(screen.getByRole('button',{name:'Add new card securely'})).toBeDisabled();
     if(retry)await waitFor(()=>expect(retry).toBeEnabled());
-    clock=vi.spyOn(Date,'now').mockImplementation(()=>Date.parse(valid.expiresAt)+1000);
-    if(retry)fireEvent.click(retry);else await act(async()=>{release();});
+    if(mode==='blocked context edit'){
+      fireEvent.change(screen.getByLabelText('Payment channel'),{target:{value:'BANK_TRANSFER'}});
+      expect(await screen.findByRole('button',{name:'Retry secure checkout window'})).toBeVisible();
+    }else clock=vi.spyOn(Date,'now').mockImplementation(()=>Date.parse(valid.expiresAt)+1000);
+    if(retry)fireEvent.click(screen.getByRole('button',{name:'Retry secure checkout window'}));else await act(async()=>{release();});
     expect(await screen.findByText(/synthetic-inline-recovery/)).toHaveTextContent(/statusOnly=1/);
     expect(opened).not.toHaveBeenCalled();
     expect(mocks.openInline).toHaveBeenCalledTimes(1);
