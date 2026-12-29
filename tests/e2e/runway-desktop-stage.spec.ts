@@ -812,10 +812,11 @@ test('first Runway stage frame stays fixed while detail and media hydrate', asyn
     releaseDetail();
     await expect.poll(()=>hydration.mediaRequested).toBeGreaterThan(0);
     await expect.poll(async()=>(await frames()).length).toBeGreaterThan(before.length+5);
+    const beforeMedia=await frames();
     releaseMedia();
     await expect(stage.locator('.desktop-runway-gallery-frame img').first()).toBeVisible();
     await expect.poll(()=>stage.locator('.desktop-runway-gallery-frame img').first().evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
-    await expect.poll(async()=>(await frames()).length).toBeGreaterThan(before.length+5);
+    await expect.poll(async()=>(await frames()).length).toBeGreaterThan(beforeMedia.length+5);
     const all=await frames();
     for (const frame of all) {
       for(const key of ['stage','slide'] as const) frame[key].forEach((value,index)=>expect(Math.abs(value-all[0][key][index])).toBeLessThanOrEqual(2));
