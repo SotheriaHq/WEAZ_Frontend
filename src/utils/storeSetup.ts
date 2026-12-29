@@ -55,7 +55,7 @@ export function normalizeStoreSocialProfile(platform: StoreSocialLinkField, inpu
   const lower=handle.toLowerCase();
   if (platform === 'instagram' && (!/^[A-Za-z0-9._]{1,30}$/.test(handle) || handle.startsWith('.') || handle.endsWith('.') || handle.includes('..') || instagramReserved.has(lower))) return null;
   if (platform === 'twitter' && (!/^[A-Za-z0-9_]{1,15}$/.test(handle) || twitterReserved.has(lower))) return null;
-  if (platform === 'tiktok' && (!/^[A-Za-z0-9._]{2,24}$/.test(handle) || handle.endsWith('.'))) return null;
+  if (platform === 'tiktok' && (!/^[A-Za-z0-9._]{2,24}$/.test(handle) || handle.endsWith('.') || handle.includes('..'))) return null;
   return `https://${socialHosts[platform][0]}/${platform==='tiktok'?'@':''}${handle}`;
 }
 

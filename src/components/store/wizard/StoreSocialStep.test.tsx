@@ -69,6 +69,32 @@ describe('store social links check syntax only',()=>{
     expect(normalizeStoreSocialProfile('twitter','https://x.com/atelier/status/123')).toBeNull();
     expect(normalizeStoreSocialProfile('twitter','search')).toBeNull();
   });
+  it.each(['@atelier..qa','https://tiktok.com/@atelier..qa'])('rejects a TikTok repeated-dot profile in the mounted form: %s',(value)=>{
+    const fetchSpy=vi.spyOn(globalThis,'fetch').mockImplementation(()=>{throw new Error('Unexpected external fetch');});
+    try{
+      expect(normalizeStoreSocialProfile('tiktok',value)).toBeNull();
+      const onContinue=vi.fn(),onSkip=vi.fn(),onChange=vi.fn();
+      render(<Fixture onContinue={onContinue} onSkip={onSkip} onChange={onChange}/>);
+      const field=screen.getByRole('textbox',{name:'TikTok handle or profile link'});
+      const next=screen.getByRole('button',{name:'Continue'});
+      fireEvent.change(field,{target:{value}});
+      expect(field).toHaveValue(value);
+      expect(field).toHaveAttribute('aria-invalid','true');
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid TikTok handle or profile link');
+      expect(screen.queryByText('Link format valid')).not.toBeInTheDocument();
+      expect(next).toBeDisabled();
+      fireEvent.click(next);
+      expect(onContinue).not.toHaveBeenCalled();
+      fireEvent.change(field,{target:{value:'@atelier.qa'}});
+      expect(field).toHaveAttribute('aria-invalid','false');
+      expect(screen.getByText('Link format valid')).toBeVisible();
+      expect(next).toBeEnabled();
+      fireEvent.click(next);
+      expect(onChange).toHaveBeenLastCalledWith({tiktok:'https://tiktok.com/@atelier.qa'});
+      expect(onContinue).toHaveBeenCalledOnce();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    }finally{fetchSpy.mockRestore();}
+  });
   it('uses no external lookup, shows format only, keeps one new profile and saves canonical link',()=>{
     const fetchSpy=vi.spyOn(globalThis,'fetch').mockImplementation(()=>{throw new Error('Unexpected external fetch');});
     try{
