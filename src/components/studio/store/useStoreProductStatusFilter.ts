@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 export type ProductStatusFilter =
   | 'all'
@@ -36,4 +37,35 @@ export function useStoreProductStatusFilter(search: string, allowed: ReadonlySet
       ? current : { search, status });
   }, [search]);
   return [filterStatus, setFilterStatus] as const;
+}
+
+/** User-selected status is part of the catalog's history entry, not transient
+ * component state, so opening an editor and going Back restores the same tab.
+ * Retain the active search/stock controls because the existing route reader
+ * rehydrates them on any search-string change. Automatic task status updates
+ * may continue using the local setter without changing navigation.
+ */
+export function useStoreProductStatusNavigation(
+  setFilterStatus: (status: ProductStatusFilter) => void,
+  stock: string,
+  query: string,
+) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return useCallback((status: ProductStatusFilter, applied?: { stock: string; query: string }) => {
+    setFilterStatus(status);
+    const nextStock = applied?.stock ?? stock;
+    const nextQuery = applied?.query ?? query;
+    const params = new URLSearchParams(location.search);
+    params.delete('status');
+    params.set('productStatus', status);
+    if (nextStock === 'all') params.delete('stock');
+    else params.set('stock', nextStock);
+    if (nextQuery) params.set('q', nextQuery);
+    else params.delete('q');
+    const search = `?${params.toString()}`;
+    if (search !== location.search) {
+      navigate({ pathname: location.pathname, search, hash: location.hash }, { replace: true, state: location.state });
+    }
+  }, [setFilterStatus, stock, query, location.pathname, location.search, location.hash, location.state, navigate]);
 }
