@@ -439,7 +439,30 @@ test('homepage desktop Gallery and skippable guide are available without removin
   expect(await stage.boundingBox()).toEqual(stageWithGuide);
   await guide.getByRole('button',{name:'Back'}).click();
   expect(await stage.boundingBox()).toEqual(stageWithGuide);
-  await stage.focus(); await stage.press('ArrowDown');
+  await stage.focus();
+  const samples = await stage.evaluate(async element => {
+    const before = element.getBoundingClientRect();
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    const snapshots: { stageY: number; stageH: number; slideY: number; slideH: number; transform: string; scroll: number }[] = [];
+    for (let i = 0; i < 25; i++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const slide = element.querySelector<HTMLElement>('.desktop-runway-slide');
+      if (!slide) continue;
+      const next = element.getBoundingClientRect();
+      const rect = slide.getBoundingClientRect();
+      snapshots.push({ stageY: next.y-before.y, stageH: next.height-before.height, slideY: rect.y-next.y, slideH: rect.height-next.height, transform: getComputedStyle(slide).transform, scroll: window.scrollY });
+    }
+    return snapshots;
+  });
+  expect(samples.length).toBeGreaterThan(0);
+  for(const frame of samples) {
+    expect(Math.abs(frame.stageY)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.stageH)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.slideY)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.slideH)).toBeLessThanOrEqual(2);
+    expect(frame.transform).toBe('none');
+    expect(frame.scroll).toBe(0);
+  }
   await expect(page.getByRole('complementary',{name:'Design information'}).getByRole('heading',{name:'Buba Set'})).toBeVisible();
   await guide.getByRole('button',{name:'Skip tour'}).click();
   await expect(guide).toHaveCount(0);
