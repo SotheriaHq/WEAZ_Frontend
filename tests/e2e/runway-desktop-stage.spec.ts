@@ -19,7 +19,7 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false) {
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: 'light'|'dark' = 'light') {
   let oldRequested = false;
   let releaseOld = () => {};
   const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
@@ -30,13 +30,13 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId})).toString('base64url')+'.sig';
   if(profile) await page.addInitScript(({profile,token})=>{localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile,token});
 
-  await page.addInitScript(() => {
+  await page.addInitScript((theme) => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
     localStorage.setItem('wiez.consent',consent);
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  });
+    localStorage.setItem('theme',theme);
+    localStorage.setItem('wiez.theme',theme);
+  }, theme);
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -421,15 +421,16 @@ test('real Runway current comments recover and an outgoing failure cannot replac
 });
 
 
-test('homepage desktop Gallery and skippable guide are available without removing stage interaction', async({page})=>{
+for (const theme of ['light','dark'] as const) test(`homepage desktop Gallery and skippable guide are available without removing stage interaction (${theme})`, async({page})=>{
   await page.setViewportSize({width:1363,height:850});
-  await installMocks(page);
+  await installMocks(page,false,false,undefined,false,theme);
   await page.goto('/');
   await dismissFixtureConsent(page);
   const stage=page.getByRole('region',{name:'Scroll through designs'});
   const guide=page.getByRole('region',{name:'Runway guide'});
   await expect(guide).toBeVisible();
   await expect(page.getByRole('button',{name:'Runway help'})).toHaveCount(0);
+  await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
   await expect(page.locator('.desktop-runway-stage-controls')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await expect(page.locator('.desktop-runway-media-rail')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   const stageWithGuide=await stage.boundingBox();
