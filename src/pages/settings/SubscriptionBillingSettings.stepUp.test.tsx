@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -66,13 +66,13 @@ it('does not advertise a pending subscription without active entitlement as acti
   renderBilling();
   const card = (await screen.findByText('CURRENT PLAN')).closest('.wiez-card-base');
   expect(card).toHaveTextContent('PENDING');
-  expect(card).not.toHaveTextContent('✓ ACTIVE');
+  expect(within(card as HTMLElement).queryByText('ACTIVE', { exact: true })).toBeNull();
   expect(preview).not.toHaveBeenCalled();
 });
 it('preserves the active entitlement badge when a distinct invoice failed', async () => {
   getBilling.mockResolvedValue({ ...baseBilling, subscription: entitlement('ACTIVE'), invoices: [failedInvoice] });
   renderBilling();
   const card = (await screen.findByText('CURRENT PLAN')).closest('.wiez-card-base');
-  expect(card).toHaveTextContent('✓ ACTIVE');
+  expect(within(card as HTMLElement).getByText('ACTIVE', { exact: true })).toBeTruthy();
   expect(preview).not.toHaveBeenCalled();
 });
