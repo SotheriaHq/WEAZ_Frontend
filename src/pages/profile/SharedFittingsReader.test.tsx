@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import SharedFittingsReader from './SharedFittingsReader';
 
@@ -43,5 +43,46 @@ describe('brand shared fitting reader', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'View shared fittings' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Shared fittings' })).not.toBeInTheDocument());
     expect(screen.queryByText('43')).not.toBeInTheDocument();
+  });
+
+  it('ignores a delayed fitting response across revoke and regrant until a fresh explicit read', async () => {
+    requests.getShares.mockReset();
+    requests.getPublicProfile.mockReset();
+    requests.getShares.mockResolvedValueOnce(approved)
+      .mockResolvedValueOnce({ sharesReceived: [] })
+      .mockResolvedValueOnce(approved);
+    let resolveStale!: (value: typeof fitting) => void;
+    const stale = new Promise<typeof fitting>((resolve) => { resolveStale = resolve; });
+    requests.getPublicProfile.mockReturnValueOnce(stale)
+      .mockResolvedValueOnce({ ...fitting, measurements: { shoulderWidth: 44 } });
+
+    render(<SharedFittingsReader ownerId="shopper-1" viewerId="brand-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'View shared fittings' }));
+    await waitFor(() => expect(requests.getPublicProfile).toHaveBeenCalledTimes(1));
+    const signal = requests.getPublicProfile.mock.calls[0][1] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+
+    await act(async () => { fireEvent.focus(window); });
+    expect(requests.getShares).toHaveBeenCalledTimes(2);
+    expect(signal.aborted).toBe(true);
+    expect(screen.queryByRole('region', { name: 'Shared fittings' })).not.toBeInTheDocument();
+
+    await act(async () => { fireEvent.focus(window); });
+    const available = await screen.findByRole('button', { name: 'View shared fittings' });
+    expect(requests.getShares).toHaveBeenCalledTimes(3);
+    expect(available).toHaveAttribute('aria-expanded', 'false');
+
+    await act(async () => { resolveStale(fitting); await stale; });
+    expect(requests.getPublicProfile).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('43')).not.toBeInTheDocument();
+    expect(screen.queryByText(fitting.notes)).not.toBeInTheDocument();
+    expect(available).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(available);
+    expect(await screen.findByText('44')).toBeInTheDocument();
+    expect(requests.getPublicProfile).toHaveBeenCalledTimes(2);
+    expect(requests.getPublicProfile.mock.calls[1][1]).not.toBe(signal);
+    expect(screen.queryByText('43')).not.toBeInTheDocument();
+    expect(screen.queryByText(fitting.notes)).not.toBeInTheDocument();
   });
 });
