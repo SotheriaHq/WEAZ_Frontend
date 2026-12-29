@@ -1,17 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const origin='http://127.0.0.1:4183';
-const profile={id:'11111111-1111-4111-8111-111111111111',type:'REGULAR',role:'Admin',email:'admin@example.test',firstName:'Synthetic',lastName:'Admin',username:'fixture-admin',isEmailVerified:true,mustResetPassword:false};
-const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:profile.id,role:profile.role,permissions:['payouts.read','payouts.process']})).toString('base64url')+'.sig';
+const profile={id:'11111111-1111-4111-8111-111111111111',type:'REGULAR',role:'SuperAdmin',email:'admin@example.test',firstName:'Synthetic',lastName:'Admin',username:'fixture-admin',isEmailVerified:true,mustResetPassword:false};
+const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:profile.id})).toString('base64url')+'.sig';
 const overview={currency:'NGN',gmv:500000,totalCommissions:50000,totalPayouts:200000,totalRefunds:10000,pendingPayouts:3,activeEscrowHolds:4,unresolvedReconciliationItems:123456789,recentRuns:[{id:'run-fixture',scope:'LEDGER_INTEGRITY',status:'COMPLETED',startedAt:'2026-12-28T10:05:06Z',_count:{items:1}}],recentDocuments:[]};
 const policy={id:'policy-fixture',orderType:'STANDARD_ORDER',scope:'PLATFORM',brandId:null,currency:'NGN',releaseMode:'HOLD_UNTIL_DELIVERY',upfrontReleaseEnabled:false,upfrontReleasePercent:0,settlementDelayHours:48,autoReleaseDays:7,finalReleaseTrigger:'DELIVERY_CONFIRMED',isActive:true,isDefault:true,effectiveFrom:'2026-12-28T10:05:06Z',effectiveTo:null};
 
 async function fixture(page:Page){
   const deniedWrites:string[]=[];
-  const served={overview:0,policies:0};
+  const served={refresh:0,profile:0,overview:0,policies:0};
   await page.addInitScript(({profile,token})=>{
     const consent=JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,thirdPartySignIn:false,updatedAt:'2026-12-01T00:00:00Z'});
     localStorage.setItem('aru.consent.v1',consent);
+    localStorage.setItem('aru.consent',JSON.stringify({version:1,decidedAt:new Date().toISOString(),analytics:false,thirdPartySignIn:false}));
     localStorage.setItem('wiez.consent',consent);
     localStorage.setItem('ARU_ACCESS_TOKEN',token);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
@@ -23,18 +24,19 @@ async function fixture(page:Page){
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method();
     if(url.origin===origin&&['GET','HEAD'].includes(method)&&(['document','script','stylesheet','font','image','media'].includes(req.resourceType())||path==='/version.json'))return route.continue();
     if(url.protocol==='data:'||url.protocol==='blob:')return route.continue();
-    if(req.resourceType()==='document')return route.abort();
+    if(req.resourceType()==='document'||![origin,'https://audit-fixture.invalid','https://api.weaz.me'].includes(url.origin))return route.abort('blockedbyclient');
     const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
-    const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
+    const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({success:true,statusCode:200,message:'OK',data})});
     if(method==='OPTIONS')return route.fulfill({status:204,headers});
-    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me'))return ok({accessToken:token,user:profile,...profile});
+    if(path.endsWith('/auth/refresh')){served.refresh++;return ok({accessToken:token,user:profile});}
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/me')){served.profile++;return ok({user:profile,...profile});}
     if(!['GET','HEAD'].includes(method)){if(path.includes('/admin/finance/')) deniedWrites.push(path);return route.abort();}
     if(path.endsWith('/users/me'))return ok(profile);
     if(path.endsWith('/admin/finance/overview')){served.overview++;return ok(overview);}
     if(path.endsWith('/admin/finance/settlement-policies')){served.policies++;return ok([policy]);}
     if(path.endsWith('/admin/brands'))return ok({items:[],total:0});
     if(path.includes('/notifications'))return ok({items:[],total:0,unreadCount:0});
-    return ok({items:[],total:0});
+    return ok({});
   });
   return {deniedWrites,served};
 }
@@ -44,8 +46,16 @@ for(const width of [390,840,1280]){
     await page.setViewportSize({width,height:900});
     const {deniedWrites,served}=await fixture(page);
     await page.goto('/admin/finance');
+    const consent=page.getByRole('button',{name:'Reject optional'});
+    if(await consent.isVisible())await consent.click();
     const heading=page.getByRole('heading',{name:'Finance Console'});
-    await expect(heading).toBeVisible();
+    try {
+      await expect(heading).toBeVisible();
+    } catch(error) {
+      console.log('Synthetic finance fixture gate',new URL(page.url()).pathname,JSON.stringify(served));
+      console.log('Synthetic finance visible headings',await page.getByRole('heading').allTextContents());
+      throw error;
+    }
     await expect.poll(()=>served.overview,{message:'Finance overview fixture requested'}).toBeGreaterThan(0);
     await expect(page.getByText('28 Dec 2026, 10:05:06',{exact:true})).toBeVisible();
     const label=page.getByText('Unresolved reconciliation',{exact:true});
