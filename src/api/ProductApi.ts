@@ -718,10 +718,12 @@ export const productApi = {
   async reorderProductMedia(
     productId: string,
     mediaIds: string[],
+    expectedMediaIds: string[],
   ): Promise<void> {
     try {
       await apiClient.patch(`/products/${productId}/media/reorder`, {
         mediaIds,
+        expectedMediaIds,
       });
     } catch (error) {
       console.error("Failed to reorder product media", error);
