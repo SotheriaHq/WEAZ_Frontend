@@ -12,7 +12,7 @@ const garment='Embroidered festival outerwear with layered sleeves';
 const collection='Ceremony collection with a deliberately long full name';
 const types=[{id:'type-1',slug:'outerwear',name:garment,categoryId},{id:'type-2',slug:'jackets',name:'Jacket',categoryId}];
 
-type ReplacementFixture = { mode:'failure'|'success'|'lost'|'append'|'stale'|'concurrent'|'pendingCover', coverWrites:number, releaseCover?:()=>void, posts:string[], deletes:string[], otherWrites:string[], reads:number, media:Array<{id:string;fileUploadId:string;url:string;viewSlot:string;isPrimary:boolean}> };
+type ReplacementFixture = { mode:'failure'|'success'|'lost'|'append'|'stale'|'concurrent'|'pendingCover', coverWrites:number, releaseCover?:()=>void, reorderMode?:'success'|'conflict', reorders?:Array<{mediaIds:string[];expectedMediaIds:string[]}>, posts:string[], deletes:string[], otherWrites:string[], reads:number, media:Array<{id:string;fileUploadId:string;url:string;viewSlot:string;isPrimary:boolean}> };
 const replacementProduct='11111111-1111-4111-8111-111111111181';
 const oldFront='11111111-1111-4111-8111-111111111182';
 const oldBack='11111111-1111-4111-8111-111111111183';
@@ -71,6 +71,18 @@ async function installOwnerMocks(page:Page,theme:'light'|'dark'='light',textileF
         replacement.media=[...replacement.media].reverse().map(m=>({...m,isPrimary:m.id===oldBack}));
       }
       return ok({id:newFront,url:newUrl,viewSlot:'FRONT'});
+    }
+    if(replacement?.reorderMode && path.endsWith('/products/'+replacementProduct+'/media/reorder') && req.method()==='PATCH'){
+      const body=req.postDataJSON() as {mediaIds:string[];expectedMediaIds:string[]};
+      replacement.reorders!.push(body);
+      if(replacement.reorderMode==='conflict')return route.fulfill({status:409,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic reorder conflict'})});
+      const current=replacement.media.map(m=>m.id);
+      if(JSON.stringify(current)!==JSON.stringify(body.expectedMediaIds) || body.mediaIds.length!==current.length ||
+        new Set(body.mediaIds).size!==current.length || body.mediaIds.some(id=>!current.includes(id)) ||
+        body.mediaIds[0]!==replacement.media.find(m=>m.isPrimary)?.id)
+        return route.fulfill({status:400,headers,contentType:'application/json',body:JSON.stringify({message:'Invalid reorder'})});
+      replacement.media=body.mediaIds.map(id=>replacement.media.find(m=>m.id===id)!);
+      return ok({success:true});
     }
     if(replacement?.mode==='pendingCover' && path.endsWith('/products/'+replacementProduct+'/media/'+oldBack+'/primary') && req.method()==='PATCH'){
       replacement.coverWrites++;
@@ -429,4 +441,36 @@ test('replacement is refused while an earlier persisted cover write is unresolve
   }
   await expect(back).toContainText('Cover');
   expect(fixture.coverWrites).toBe(1);
+});
+
+for(const mode of ['success','conflict'] as const) test(`persisted sequence reorder ${mode} keeps four identities, slots and cover`,async({page})=>{
+  const fixture=replacementFixture('success');
+  fixture.reorderMode=mode;
+  fixture.reorders=[];
+  const left='11111111-1111-4111-8111-111111111186',right='11111111-1111-4111-8111-111111111187';
+  fixture.media.push({id:left,fileUploadId:left,url:newUrl+'?left',viewSlot:'LEFT_SIDE',isPrimary:false},{id:right,fileUploadId:right,url:newUrl+'?right',viewSlot:'RIGHT_SIDE',isPrimary:false});
+  const original=fixture.media.map(m=>({...m}));
+  const front=await openReplacementEditor(page,fixture);
+  const order=page.getByRole('region',{name:'Saved image order'});
+  await expect(order.getByRole('listitem')).toHaveCount(4);
+  await expect(order.getByRole('button',{name:'Move image 1 later'})).toBeDisabled();
+  await order.getByRole('button',{name:'Move image 2 later'}).click();
+  await expect.poll(()=>fixture.reorders!.length).toBe(1);
+  expect(fixture.reorders![0]).toEqual({expectedMediaIds:[oldFront,oldBack,left,right],mediaIds:[oldFront,left,oldBack,right]});
+  if(mode==='success'){
+    await expect(order.getByRole('listitem').nth(1)).toContainText('LEFT SIDE');
+    expect(fixture.media).toEqual([original[0],original[2],original[1],original[3]]);
+    await page.reload();
+    await expect(order.getByRole('listitem').nth(1)).toContainText('LEFT SIDE');
+    await expect(front).toContainText('Cover');
+  }else{
+    await expect(page.getByRole('alert').filter({hasText:'Image order could not be confirmed.'})).toBeVisible();
+    await expect(order.getByRole('listitem').nth(1)).toContainText('BACK');
+    await expect(order.getByRole('button',{name:'Move image 2 later'})).toBeDisabled();
+    expect(fixture.media).toEqual(original);
+  }
+  expect(fixture.posts).toEqual([]);
+  expect(fixture.deletes).toEqual([]);
+  expect(fixture.otherWrites).toEqual([]);
+  expect(fixture.coverWrites).toBe(0);
 });
