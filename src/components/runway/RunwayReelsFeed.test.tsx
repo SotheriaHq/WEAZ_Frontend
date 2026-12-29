@@ -8,6 +8,7 @@ import pageSource from '@/pages/Runway.tsx?raw';
 vi.mock('react-redux', () => ({ useSelector: () => null }));
 vi.mock('./RunwayExposure', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/features/bagging/BagFlowProvider', () => ({ useBagFlow: () => ({}) }));
+vi.mock('@/features/clipping/useDesignClip', () => ({ default: () => ({ clipped: false, busy: false, toggle: vi.fn() }) }));
 vi.mock('@/components/ui/ThreadButton', () => ({ default: () => <button type="button">Thread</button> }));
 vi.mock('@/components/ImageWithFallback', () => ({
   default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} />,
@@ -75,7 +76,7 @@ describe('public Runway mobile-web reels', () => {
     expect(screen.getByText('#adire')).toBeVisible();
     expect(screen.getByText('Handwoven fabric')).toBeVisible();
     expect(screen.getByTestId('runway-always-price')).toBe(price);
-    expect(screen.queryByRole('button', { name: /clip/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clip' })).toHaveAttribute('aria-pressed', 'false');
     const bag = screen.getByRole('button', { name: 'Bag It' });
     expect(bag.querySelector('.runway-reel-bag')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Comments' })).toHaveTextContent('3 Comments');
