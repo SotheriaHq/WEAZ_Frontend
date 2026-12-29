@@ -74,9 +74,17 @@ describe('canonical public storefront route', () => {
 
   it('names the brand in the page title as soon as the brand is known (D2-186)', async () => {
     document.title='ARU';
-    resolveStorefrontBySlug.mockResolvedValue({ownerId:'liners-owner',displayName:'The 02 Liners'});
+    let resolveBrand!: (store: {ownerId:string;displayName:string}) => void;
+    resolveStorefrontBySlug.mockImplementationOnce(() => new Promise(done => { resolveBrand=done; }));
     open('/brand/the02liners');
-    expect(await screen.findByText('liners-owner:Store')).toBeInTheDocument();
+    await waitFor(() => expect(resolveStorefrontBySlug).toHaveBeenCalledWith('the02liners'));
+    expect(screen.getByText('Opening storefront...')).toBeInTheDocument();
+    expect(document.title).toBe('ARU');
+
+    // Flush this resolution and its passive title effect together. No catalog
+    // or SEO response is awaited: the slug resolution alone must name the page.
+    await act(async () => { resolveBrand({ownerId:'liners-owner',displayName:'The 02 Liners'}); });
+    expect(screen.getByText('liners-owner:Store')).toBeInTheDocument();
     expect(document.title).toBe('The 02 Liners on ARU');
   });
 
