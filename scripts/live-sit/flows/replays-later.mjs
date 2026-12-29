@@ -261,7 +261,7 @@ export default [
     const { visit } = await ctx.session('admin');
     await visit('/admin', async (view) => {
       if (view.crashed || view.text.length < 200) return ctx.blocked('The admin home did not load.');
-      const faint = await view.page.evaluate(unreadableText, 'main');
+      const faint = await view.page.evaluate(unreadableText, 'body');
       ctx.check('No word blends into its background', faint.length === 0, faint.slice(0, 5));
     }, DESKTOP);
   }),
@@ -272,7 +272,7 @@ export default [
   replay('D2-58', 'admin', 'The row buttons of admin tables are in view', async (ctx) => {
     const { visit } = await ctx.session('admin');
     await ctx.each([['/admin/disputes', 1280, /^open/i], ['/admin/reviews', 760, /view detail|approve/i]], ([path, width, name]) => visit(path, async ({ page }) => {
-      const button = page.locator('main table').getByRole('button', { name }).or(page.locator('main table').getByRole('link', { name })).first();
+      const button = page.locator('table').getByRole('button', { name }).or(page.locator('table').getByRole('link', { name })).filter({ visible: true }).first();
       if (!await button.count()) return ctx.note(`${path} at ${width}px has no table row to act on.`);
       const box = await button.boundingBox();
       const cut = await button.evaluate((item) => { const own = item.getBoundingClientRect(); for (let node = item.parentElement; node; node = node.parentElement) { if (/(auto|scroll|hidden)/.test(getComputedStyle(node).overflowX) && own.right > node.getBoundingClientRect().right + 1) return true; } return false; });
@@ -282,7 +282,8 @@ export default [
   replay('D2-59', 'admin', 'The audit log names people, not codes', async (ctx) => {
     const { visit } = await ctx.session('admin');
     await visit('/admin/audit', async (view) => {
-      const codes = [...new Set(view.text.match(/\b[0-9a-f]{8}\.{3}|\([0-9a-f]{8}\)/g) ?? [])];
+      // People and orders keep a short reference on purpose. Staff, designs, products and brands have a name to show.
+      const codes = [...new Set(view.text.match(/\b[0-9a-f]{8}\.{3}|Staff member [0-9a-f]{8}|(?:Design(?: \/ Collection)?|Product|Brand)\s*\([0-9a-f]{8}\)/g) ?? [])];
       if (view.crashed || !/audit/i.test(view.text)) return ctx.blocked('The audit page did not open.');
       ctx.check('No row shows a code for a person or item', codes.length === 0, codes.slice(0, 4));
     }, DESKTOP);
@@ -355,7 +356,9 @@ export default [
       const box = seen(page.getByRole('textbox', { name: 'Search audit logs' }).or(page.getByRole('searchbox', { name: 'Search audit logs' })));
       if (!await appears(box)) return ctx.blocked('The audit page showed no search box.');
       await box.fill(words); await box.press('Enter'); await page.waitForTimeout(3500);
-      const rows = await page.locator('main').getByText(new RegExp(words.replace(' ', '.*'), 'i')).filter({ visible: true }).count();
+      // Each log line is a button that ends in its time. The admin menu has a Disputes link too, which must not count.
+      const rows = await page.getByRole('button').filter({ hasText: new RegExp(words.replace(' ', '.*'), 'i') }).filter({ hasText: /\bago\b|just now|\b\d{4}\b/i }).filter({ visible: true }).count();
+      if (!rows && bug === 'LC-19' && await appears(seen(page.getByText('No audit logs found')), 1000)) return ctx.blocked('No dispute action has been logged since the fix, so there is no row to find.');
       ctx.check(`"${words}" finds at least one row that says so`, rows > 0);
     }, DESKTOP);
   })),

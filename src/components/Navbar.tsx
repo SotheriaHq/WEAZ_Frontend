@@ -28,6 +28,7 @@ import '../styles/scrollbar-hide.css';
 import { useCommittedSearch } from '@/features/search/useCommittedSearch';
 import SearchBarWithSuggestions from '@/components/search/SearchBarWithSuggestions';
 import getProfileOrHomeUrl from '../lib/navigation';
+import { signInReturnState } from '../lib/signInReturn';
 import { useEffect, useState } from 'react';
 import { useSyncedThemePreference } from '@/hooks/useSyncedThemePreference';
 import React from 'react';
@@ -673,7 +674,7 @@ export const Navbar: React.FC<NavbarProps> = ({ minimal = false, immersive = fal
           ) : null}
 
           {session === 'guest' ? (
-            <FrostedButton variant="outline" className="btn-frost-outline btn-tight-xs hidden flex-none sm:flex" onClick={() => navigate('/login')}>
+            <FrostedButton variant="outline" className="btn-frost-outline btn-tight-xs hidden flex-none sm:flex" onClick={() => navigate('/login', { state: signInReturnState(location) })}>
               Sign In
             </FrostedButton>
           ) : null}

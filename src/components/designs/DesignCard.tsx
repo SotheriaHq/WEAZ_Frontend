@@ -544,7 +544,7 @@ export const DesignCard: React.FC<DesignCardProps> = ({
                   if (!isAuth) {
                     toast.info('Please sign in to message this brand.');
                     const next = `${window.location.pathname}${window.location.search}`;
-                    navigate(`/login?next=${encodeURIComponent(next)}`);
+                    navigate(`/login?returnTo=${encodeURIComponent(next)}`);
                     return;
                   }
                   const content = directMessageText.trim();
