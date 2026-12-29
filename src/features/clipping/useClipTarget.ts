@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSessionScope, getApiSecurityIdentity, type SessionRequestConfig } from '@/api/httpClient';
 import { queryKeys } from '@/query/queryKeys';
 import {
   CLIP_ADDED_TOAST,
@@ -18,6 +18,7 @@ export function writeClipStatus(
   targetType: ClipTargetType,
   targetId: string,
   clipped: boolean,
+  session?: { scope: number; identity: string },
 ): void {
   if (!targetId) return;
 
@@ -32,7 +33,9 @@ export function writeClipStatus(
     },
   );
 
-  void queryClient.invalidateQueries({ queryKey: ['saved', 'me'], refetchType: 'none' });
+  void queryClient.invalidateQueries(session
+    ? { queryKey: ['saved', 'me', session.scope, session.identity], exact: true, refetchType: 'none' }
+    : { queryKey: ['saved', 'me'], refetchType: 'none' });
 }
 
 export interface ToggleClipInput {
@@ -41,6 +44,7 @@ export interface ToggleClipInput {
   clipped: boolean;
   isAuthenticated?: boolean;
   silent?: boolean;
+  session?: { scope: number; identity: string };
 }
 
 export interface UseClipTargetResult {
@@ -65,28 +69,35 @@ export function useClipTarget(): UseClipTargetResult {
       clipped,
       isAuthenticated = true,
       silent = false,
+      session,
     }: ToggleClipInput): Promise<boolean | null> => {
-      if (!targetId) return null;
+      const current = () => !session || (session.scope === getApiSessionScope() && session.identity === getApiSecurityIdentity());
+      if (!targetId || !current()) return null;
       if (!isAuthenticated) {
         toast.info(CLIP_SIGN_IN_TOAST);
         return null;
       }
 
       const next = !clipped;
-      writeClipStatus(queryClient, targetType, targetId, next);
+      writeClipStatus(queryClient, targetType, targetId, next, session);
 
       try {
+        const request = session ? { _authScope: session.scope, _securityIdentity: session.identity } as SessionRequestConfig : undefined;
         if (clipped) {
-          await apiClient.delete('/saved', { data: { targetType, targetId } });
+          await apiClient.delete('/saved', { data: { targetType, targetId }, ...request });
+        } else if (request) {
+          await apiClient.post('/saved', { targetType, targetId }, request);
         } else {
           await apiClient.post('/saved', { targetType, targetId });
         }
+        if (!current()) return null;
         if (!silent) {
           toast.success(next ? CLIP_ADDED_TOAST : CLIP_REMOVED_TOAST);
         }
         return next;
       } catch {
-        writeClipStatus(queryClient, targetType, targetId, clipped);
+        if (!current()) return null;
+        writeClipStatus(queryClient, targetType, targetId, clipped, session);
         toast.error(CLIP_ERROR_TOAST);
         return null;
       }
