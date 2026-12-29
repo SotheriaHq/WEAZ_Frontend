@@ -1,8 +1,9 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import ProductBrandConversationAction from './ProductBrandConversationAction';
 const fixture=vi.hoisted(()=>({resolve:vi.fn(),send:vi.fn(),navigate:vi.fn(),info:vi.fn(),error:vi.fn(),success:vi.fn(),identity:'buyer:session',epoch:1}));
-vi.mock('react-router-dom',()=>({useNavigate:()=>fixture.navigate}));
+vi.mock('react-router-dom',async()=>({...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),useNavigate:()=>fixture.navigate}));
 vi.mock('sonner',()=>({toast:{info:fixture.info,error:fixture.error,success:fixture.success}}));
 vi.mock('@/api/httpClient',()=>({getApiSecurityIdentity:()=>fixture.identity,getApiSessionScope:()=>fixture.epoch}));
 vi.mock('@/api/MessagingApi',()=>({messagingApi:{sendBrandMessage:fixture.send}}));
@@ -17,12 +18,46 @@ describe('product brand conversation',()=>{
    expect(fixture.resolve).toHaveBeenCalledTimes(1);
    expect(fixture.resolve).toHaveBeenCalledWith('brand-id');
  });
- it('blocks own brand and guest lookup',()=>{
-   const {rerender}=render(<ProductBrandConversationAction brandId="brand-id" actorId="buyer" authenticated blocked/>);
+ it('blocks own brand and opens a guest prompt without lookup or send',async()=>{
+   const {rerender}=render(<MemoryRouter initialEntries={['/p/fixture-product?view=detail']}><ProductBrandConversationAction brandId="brand-id" actorId="buyer" authenticated blocked/></MemoryRouter>);
    expect((screen.getByRole('button',{name:'Message Brand'}) as HTMLButtonElement).disabled).toBe(true);
-   rerender(<ProductBrandConversationAction brandId="brand-id" authenticated={false} blocked={false}/>);
    fireEvent.click(screen.getByRole('button',{name:'Message Brand'}));
-   expect(fixture.info).toHaveBeenCalled();expect(fixture.resolve).not.toHaveBeenCalled();
+   expect(screen.queryByRole('dialog')).toBeNull();
+   rerender(<MemoryRouter initialEntries={['/p/fixture-product?view=detail']}><ProductBrandConversationAction brandId="brand-id" authenticated={false} blocked={false}/></MemoryRouter>);
+   const button=screen.getByRole('button',{name:'Message Brand'});
+   button.focus();fireEvent.click(button);
+   const prompt=await screen.findByRole('dialog',{name:'Sign in to message this brand'},{timeout:5000});
+   expect(within(prompt).getByRole('button',{name:'Sign In'})).toBeDefined();
+   expect(within(prompt).getByRole('button',{name:'Create Account'})).toBeDefined();
+   expect(fixture.info).not.toHaveBeenCalled();expect(fixture.resolve).not.toHaveBeenCalled();expect(fixture.send).not.toHaveBeenCalled();expect(fixture.navigate).not.toHaveBeenCalled();
+   expect(screen.queryByRole('textbox',{name:'Message this brand'})).toBeNull();
+   fireEvent.click(within(prompt).getByRole('button',{name:'Close'}));
+   await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Sign in to message this brand'})).toBeNull());
+   expect(document.activeElement).toBe(button);expect(fixture.navigate).not.toHaveBeenCalled();
+   fireEvent.click(button);await screen.findByRole('dialog',{name:'Sign in to message this brand'});
+   fireEvent.keyDown(document,{key:'Escape'});
+   await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Sign in to message this brand'})).toBeNull());
+   expect(document.activeElement).toBe(button);expect(fixture.navigate).not.toHaveBeenCalled();expect(fixture.resolve).not.toHaveBeenCalled();expect(fixture.send).not.toHaveBeenCalled();
+ });
+ it.each([['Sign In','/login'],['Create Account','/signup']])('routes guest only after explicit %s with exact canonical return path',async(label,path)=>{
+   const opener='/p/fixture-product?view=detail';
+   render(<MemoryRouter initialEntries={[opener]}><ProductBrandConversationAction brandId="brand-id" authenticated={false} blocked={false}/></MemoryRouter>);
+   fireEvent.click(screen.getByRole('button',{name:'Message Brand'}));
+   const prompt=await screen.findByRole('dialog',{name:'Sign in to message this brand'},{timeout:5000});
+   expect(fixture.navigate).not.toHaveBeenCalled();
+   fireEvent.click(within(prompt).getByRole('button',{name:label}));
+   expect(fixture.navigate).toHaveBeenCalledOnce();
+   expect(fixture.navigate).toHaveBeenCalledWith(path+'?returnTo='+encodeURIComponent(opener));
+   expect(fixture.resolve).not.toHaveBeenCalled();expect(fixture.send).not.toHaveBeenCalled();
+ });
+ it('dismisses a guest prompt when identity or brand scope changes, without opening a conversation',async()=>{
+   const route='/p/fixture-product';
+   const {rerender}=render(<MemoryRouter initialEntries={[route]}><ProductBrandConversationAction brandId="brand-id" authenticated={false} blocked={false}/></MemoryRouter>);
+   fireEvent.click(screen.getByRole('button',{name:'Message Brand'}));
+   await screen.findByRole('dialog',{name:'Sign in to message this brand'});
+   rerender(<MemoryRouter initialEntries={[route]}><ProductBrandConversationAction brandId="brand-id" actorId="buyer" authenticated blocked={false}/></MemoryRouter>);
+   await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Sign in to message this brand'})).toBeNull());
+   expect(fixture.navigate).not.toHaveBeenCalled();expect(fixture.resolve).not.toHaveBeenCalled();expect(fixture.send).not.toHaveBeenCalled();
  });
  it('reports absent conversation without writing when new conversation is not authorized',async()=>{
    fixture.resolve.mockResolvedValue(null);
