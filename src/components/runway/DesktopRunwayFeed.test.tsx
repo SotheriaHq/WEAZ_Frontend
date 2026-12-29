@@ -208,10 +208,10 @@ describe('stage navigation buttons', () => {
     expect(activeId()).toBe('Adire');
   });
 
-  it('ignores keys from the help button and discovery fields', () => {
+  it('omits manual guide replay and ignores keys from discovery fields', () => {
     mocks.fetchDiscovery.mockResolvedValue({items:[],nextCursor:undefined});
     render(<DesktopRunwayFeed items={[a,b]} remoteDiscovery/>);
-    fireEvent.keyDown(screen.getByRole('button',{name:'Runway help'}),{key:'ArrowDown'});
+    expect(screen.queryByRole('button',{name:'Runway help'})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Search designs'}));
     fireEvent.keyDown(screen.getByRole('searchbox',{name:'Search discovery'}),{key:'ArrowDown'});
     expect(activeId()).toBe('Adire');
