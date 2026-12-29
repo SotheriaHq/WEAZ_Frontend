@@ -306,11 +306,12 @@ const AdminProductsPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-3">
             {/* Tab switcher */}
-            <div className="inline-flex items-center rounded-full border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
+            <div role="group" aria-label="Product areas" className="inline-flex items-center rounded-full border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
               <button
                 type="button"
                 onClick={() => setActiveTab('products')}
-                className={`rounded-full px-3 py-1.5 transition ${activeTab === 'products' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                aria-pressed={activeTab === 'products'}
+                className={`rounded-full bg-transparent px-3 py-1.5 transition ${activeTab === 'products' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
               >
                 📦 Products
               </button>
@@ -318,25 +319,28 @@ const AdminProductsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('featured')}
-                  className={`rounded-full px-3 py-1.5 transition ${activeTab === 'featured' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                  aria-pressed={activeTab === 'featured'}
+                  className={`rounded-full bg-transparent px-3 py-1.5 transition ${activeTab === 'featured' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
                 >
                   ⭐ Featured
                 </button>
               )}
             </div>
             {activeTab === 'products' && (
-              <div className="inline-flex items-center rounded-full border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
+              <div role="group" aria-label="Product view" className="inline-flex items-center rounded-full border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
                 <button
                   type="button"
                   onClick={() => setViewMode('table')}
-                  className={`rounded-full px-3 py-1.5 transition ${viewMode === 'table' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                  aria-pressed={viewMode === 'table'}
+                  className={`rounded-full bg-transparent px-3 py-1.5 transition ${viewMode === 'table' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
                 >
                   Table
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode('cards')}
-                  className={`rounded-full px-3 py-1.5 transition ${viewMode === 'cards' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                  aria-pressed={viewMode === 'cards'}
+                  className={`rounded-full bg-transparent px-3 py-1.5 transition ${viewMode === 'cards' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
                 >
                   Cards
                 </button>

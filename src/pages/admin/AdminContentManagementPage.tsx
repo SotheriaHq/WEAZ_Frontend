@@ -324,14 +324,14 @@ const AdminContentManagementPage: React.FC = () => {
               Review products, designs and media.
             </p>
           </div>
-          <div className="flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-slate-200/60 bg-slate-100/70 p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
+          <div role="group" aria-label="Content areas" className="flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-slate-200/60 bg-slate-100/70 p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
             {visibleTabs.map((entry) => (
               <button
                 key={entry.key}
                 type="button"
                 aria-pressed={tab === entry.key}
                 onClick={() => updateUrlTab(entry.key)}
-                className={`min-h-9 rounded-lg px-2.5 py-1.5 text-left transition-all duration-150 ${tab === entry.key ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}
+                className={`min-h-9 rounded-lg bg-transparent px-2.5 py-1.5 text-left transition-all duration-150 ${tab === entry.key ? 'aru-selected' : 'text-slate-600 dark:text-slate-300'}`}
               >
                 {entry.emoji} {entry.label}
               </button>
