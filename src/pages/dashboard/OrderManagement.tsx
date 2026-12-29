@@ -616,7 +616,7 @@ const OrderManagement: React.FC = () => {
                 onClick={() => handleStatusChipClick(tab.value)}
                 aria-pressed={active}
                 title={tab.label}
-                className={`min-w-0 flex-1 break-words rounded-lg px-1 py-2 text-[10px] font-bold uppercase tracking-tight focus-visible:ring-2 focus-visible:ring-primary sm:flex-none sm:px-3 sm:text-xs sm:tracking-wider ${
+                className={`min-w-0 flex-1 break-words aru-studio-order-category rounded-lg px-1 py-2 text-[10px] font-bold uppercase tracking-tight sm:flex-none sm:px-3 sm:text-xs sm:tracking-wider ${
                   active
                     ? 'text-theme'
                     : 'text-theme-secondary hover:text-theme'
@@ -637,7 +637,7 @@ const OrderManagement: React.FC = () => {
             type="text"
             placeholder="Search order ID or customer"
             aria-label="Search order ID or customer"
-            className="min-w-0 flex-1 rounded-xl border-0 bg-transparent px-3.5 py-2 text-xs sm:text-sm text-theme outline-none placeholder:text-theme-secondary focus-visible:ring-2 focus-visible:ring-primary"
+            className="aru-studio-order-search min-w-0 flex-1 rounded-xl border-0 bg-transparent px-3.5 py-2 text-xs sm:text-sm text-theme outline-none placeholder:text-theme-secondary"
             value={searchQuery}
             onChange={(event) => {
               setSearchQuery(event.target.value);
