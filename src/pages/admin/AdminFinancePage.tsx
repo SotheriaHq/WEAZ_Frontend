@@ -8,6 +8,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
+import { formatAdminCalendarDate, formatAdminDateTime } from './adminDatePresentation';
 import { plainCode } from '@/lib/plainCode';
 import UniversalSelect from '@/components/forms/UniversalSelect';
 import { MuseLoader } from '@/components/loaders/MuseLoader';
@@ -228,12 +229,12 @@ const relativeTime = (value?: string | null) => {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.round(hours / 24);
   if (days < 30) return `${days}d ago`;
-  return new Date(value).toLocaleDateString();
+  return formatAdminCalendarDate(value);
 };
 
 const prettify = (value?: string | null) => plainCode(value);
 const compactId = (value?: string | null) => (value ? `#${String(value).slice(0, 8).toUpperCase()}` : '—');
-const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleString() : '—');
+const formatDate = formatAdminDateTime;
 const jsonPreview = (value: unknown) => (value == null ? '—' : JSON.stringify(value, null, 2));
 const amountOf = (value: number | string | null | undefined, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));
@@ -988,6 +989,7 @@ const AdminFinancePage: React.FC = () => {
       <section className="neu-recessed-card p-5">
         <AdminPageHeader
           title="Finance Console"
+          stackUntilWide
           description="Admin source of truth for captured payments, escrow, ledger activity, commission rules, reconciliation, and generated finance documents."
           actions={<>
             <a href="#refunds-to-check" className="neu-pressed-button px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -1042,7 +1044,7 @@ const AdminFinancePage: React.FC = () => {
         </div>
 
         {overview ? (
-          <div className="mt-4 grid gap-3 md:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <PillStat label="Pending payouts" value={String(overview.pendingPayouts ?? 0)} />
             <PillStat label="Open escrow" value={String(overview.activeEscrowHolds ?? 0)} />
             <PillStat label="Unresolved reconciliation" value={String(overview.unresolvedReconciliationItems)} />
@@ -2173,9 +2175,9 @@ const MetricCard: React.FC<{ label: string; value: string; note: string }> = ({ 
 );
 
 const PillStat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="chip-inset px-4 py-3">
-    <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</div>
-    <div className="mt-1 text-xl font-bold text-slate-900 dark:text-white">{value}</div>
+  <div className="chip-inset min-w-0 px-4 py-3">
+    <div className="break-words text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</div>
+    <div className="mt-1 break-words text-xl font-bold text-slate-900 dark:text-white">{value}</div>
   </div>
 );
 
