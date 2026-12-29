@@ -1,9 +1,9 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Masonry from 'react-masonry-css';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight } from 'lucide-react';
-import { apiClient } from '@/api/httpClient';
+import { apiClient, getApiSessionScope, getApiSecurityIdentity, type SessionRequestConfig } from '@/api/httpClient';
 import ContentTile from '@/components/catalog/ContentTile';
 import { publicAuthorPresentation, publicBrandIdentity } from '@/utils/publicBrandIdentity';
 import { routeForSavedItem } from '@/utils/savedItemRoute';
@@ -17,6 +17,7 @@ interface SavedItem {
   id: string;
   targetType: ClipTargetType;
   targetId: string;
+  isContentAvailable?: boolean;
   designId?: string;
   productId?: string;
   collectionId?: string;
@@ -68,10 +69,21 @@ const toSavedItems = (raw: unknown): SavedItem[] => {
           ? rawTargetType
           : 'COLLECTION';
 
+      if (item.isContentAvailable === false) {
+        if (!['DESIGN', 'PRODUCT', 'COLLECTION', 'COLLECTION_MEDIA'].includes(rawTargetType)) return null;
+        return {
+          id, targetType, targetId, isContentAvailable: false,
+          title: 'Unavailable item',
+          brand: { id: '', label: '' },
+          createdAt: String(item.createdAt ?? new Date(0).toISOString()),
+        } as SavedItem;
+      }
+
       return {
         id,
         targetType,
         targetId,
+        isContentAvailable: true,
         designId: item.designId ? String(item.designId) : undefined,
         productId: item.productId ? String(item.productId) : undefined,
         collectionId: item.collectionId ? String(item.collectionId) : undefined,
@@ -101,6 +113,9 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   const location = useLocation();
   const queryClient = useQueryClient();
   const { toggleClip } = useClipTarget();
+  const authScope = getApiSessionScope();
+  const securityIdentity = getApiSecurityIdentity();
+  const savedKey = useMemo(() => ['saved', 'me', authScope, securityIdentity] as const, [authScope, securityIdentity]);
 
   const {
     data: savedItems = [],
@@ -108,9 +123,11 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
     error: fetchError,
     refetch,
   } = useCachedResource<SavedItem[]>({
-    queryKey: ['saved', 'me'],
+    queryKey: savedKey,
+    retainPreviousData: false,
     queryFn: async ({ signal }) => {
-      const response = await apiClient.get('/saved/me', { signal });
+      const request: SessionRequestConfig = { signal, _authScope: authScope, _securityIdentity: securityIdentity ?? undefined };
+      const response = await apiClient.get('/saved/me', request);
       return toSavedItems(response.data);
     },
     enabled: isOwner,
@@ -140,29 +157,33 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
 
   const openItem = useCallback(
     (item: SavedItem) => {
+      if (!securityIdentity || authScope !== getApiSessionScope() || securityIdentity !== getApiSecurityIdentity()) return;
       const to = routeForSavedItem(item);
       if (!to) return;
       const returnTo = `${location.pathname}${location.search}` || '/profile';
       navigate(to, { state: { returnTo } });
     },
-    [location.pathname, location.search, navigate],
+    [location.pathname, location.search, navigate, authScope, securityIdentity],
   );
 
   const unclip = useCallback(
     async (item: SavedItem) => {
-      queryClient.setQueryData<SavedItem[]>(['saved', 'me'], (current) =>
+      const current = () => authScope === getApiSessionScope() && securityIdentity === getApiSecurityIdentity();
+      if (!securityIdentity || !current()) return;
+      queryClient.setQueryData<SavedItem[]>(savedKey, (current) =>
         Array.isArray(current) ? current.filter((row) => row.id !== item.id) : current,
       );
       const result = await toggleClip({
         targetType: item.targetType,
         targetId: item.targetId,
         clipped: true,
+        session: { scope: authScope, identity: securityIdentity },
       });
-      if (result === null) {
+      if (result === null && current()) {
         await refetch();
       }
     },
-    [queryClient, refetch, toggleClip],
+    [queryClient, refetch, toggleClip, authScope, securityIdentity, savedKey],
   );
 
   if (!isOwner) {
@@ -221,8 +242,29 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
   return (
     <section data-clips-grid ref={gridRef} className="min-w-0" style={{ '--clip-card-track': layout.track ? `${layout.track}px` : '100%' } as React.CSSProperties}>
       <Masonry breakpointCols={layout.columns} className="flex gap-3 sm:gap-6" columnClassName="clips-masonry-column min-w-0">
-      {savedItems.map((item, index) => (
-        <ContentTile
+      {savedItems.map((item, index) => {
+        const unavailable = item.isContentAvailable === false;
+        const title = unavailable ? 'Unavailable item' : item.title;
+        const actions = (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              void unclip(item);
+            }}
+            aria-label={`${UNCLIP_LABEL} ${title}`}
+            title={UNCLIP_LABEL}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-black/45 text-base leading-none text-white backdrop-blur-sm transition hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <span className="inline-flex items-center justify-center" aria-hidden="true">
+              <AruIcon name="clip" size={17} active theme="dark" />
+            </span>
+          </button>
+        );
+        if (unavailable) {
+          return <ContentTile key={item.id} className="mb-3 sm:mb-6" title={title} disabled actions={actions} />;
+        }
+        return <ContentTile
           key={item.id}
           className="mb-3 sm:mb-6"
           title={item.title}
@@ -235,24 +277,9 @@ export const SavedTab: React.FC<SavedTabProps> = ({ isOwner }) => {
           mediaHeight={item.thumbnailHeight}
           priority={index < 2}
           onOpen={() => openItem(item)}
-          actions={
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                void unclip(item);
-              }}
-              aria-label={`${UNCLIP_LABEL} ${item.title}`}
-              title={UNCLIP_LABEL}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-black/45 text-base leading-none text-white backdrop-blur-sm transition hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <span className="inline-flex items-center justify-center" aria-hidden="true">
-                <AruIcon name="clip" size={17} active theme="dark" />
-              </span>
-            </button>
-          }
-        />
-      ))}
+          actions={actions}
+        />;
+      })}
       </Masonry>
     </section>
   );
