@@ -19,7 +19,7 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }, hydration?: { gate: Promise<void>; detailRequested: number; mediaRequested: number }) {
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }, hydration?: { detailGate: Promise<void>; mediaGate: Promise<void>; detailRequested: number; mediaRequested: number }) {
   const themedImage = (index:number) => theme==='dark' ? 'data:image/svg+xml;utf8,'+encodeURIComponent(decodeURIComponent(image(index).split(',')[1]).replaceAll('#eee5d8','#10131b').replaceAll('#b9a999','#202736')) : image(index);
   let oldRequested = false;
   let releaseOld = () => {};
@@ -44,7 +44,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     const path = url.pathname;
     if (hydration && url.origin === origin && path.startsWith('/__runway_fixture_media/')) {
       hydration.mediaRequested++;
-      await hydration.gate;
+      await hydration.mediaGate;
       const index = Number(path.split('/').pop()?.replace('.svg',''));
       return route.fulfill({status:200,contentType:'image/svg+xml',body:decodeURIComponent(image(index).split(',')[1])});
     }
@@ -92,7 +92,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     if(detail){
       const index=raw.findIndex(item=>item.collectionId===detail[1]);
       if (index >= 0) {
-        if (hydration) { hydration.detailRequested++; await hydration.gate; }
+        if (hydration) { hydration.detailRequested++; await hydration.detailGate; }
         const mediaUrl = (i:number) => hydration ? origin+'/__runway_fixture_media/'+i+'.svg' : themedImage(i);
         return ok({id:detail[1],domain:'DESIGN',title:titles[index],medias:[{id:raw[index].id,mediaType:'POST_IMAGE',file:{url:mediaUrl(index)}},...(index===0?[{id:'media-1-angle',mediaType:'POST_IMAGE',file:{url:mediaUrl(1)}}]:[])]});
       }
@@ -782,8 +782,8 @@ test('signed-in Runway guide is claimed once across separate browser storage', a
 
 test('first Runway stage frame stays fixed while detail and media hydrate', async ({page}) => {
   await page.setViewportSize({width:1363,height:850});
-  let release!:()=>void;
-  const hydration={gate:new Promise<void>(resolve=>{release=resolve;}),detailRequested:0,mediaRequested:0};
+  let releaseDetail!:()=>void, releaseMedia!:()=>void;
+  const hydration={detailGate:new Promise<void>(resolve=>{releaseDetail=resolve;}),mediaGate:new Promise<void>(resolve=>{releaseMedia=resolve;}),detailRequested:0,mediaRequested:0};
   await installMocks(page,false,false,undefined,false,'light',undefined,hydration);
   await page.addInitScript(()=>{
     type Frame = {stage:number[];slide:number[];scroll:number;overflow:number};
@@ -806,11 +806,13 @@ test('first Runway stage frame stays fixed while detail and media hydrate', asyn
     const stage=page.getByRole('region',{name:'Scroll through designs'});
     await expect(stage).toBeVisible();
     await expect.poll(()=>hydration.detailRequested).toBeGreaterThan(0);
-    await expect.poll(()=>hydration.mediaRequested).toBeGreaterThan(0);
     const frames=()=>page.evaluate(()=> (window as typeof window & {runwayMountFrames?:{stage:number[];slide:number[];scroll:number;overflow:number}[]}).runwayMountFrames??[]);
     await expect.poll(async()=>(await frames()).length).toBeGreaterThanOrEqual(5);
     const before=await frames();
-    release();
+    releaseDetail();
+    await expect.poll(()=>hydration.mediaRequested).toBeGreaterThan(0);
+    await expect.poll(async()=>(await frames()).length).toBeGreaterThan(before.length+5);
+    releaseMedia();
     await expect(stage.locator('.desktop-runway-gallery-frame img').first()).toBeVisible();
     await expect.poll(()=>stage.locator('.desktop-runway-gallery-frame img').first().evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
     await expect.poll(async()=>(await frames()).length).toBeGreaterThan(before.length+5);
@@ -819,5 +821,5 @@ test('first Runway stage frame stays fixed while detail and media hydrate', asyn
       for(const key of ['stage','slide'] as const) frame[key].forEach((value,index)=>expect(Math.abs(value-all[0][key][index])).toBeLessThanOrEqual(2));
       expect(frame.scroll).toBe(0); expect(frame.overflow).toBeLessThanOrEqual(3);
     }
-  } finally { release(); }
+  } finally { releaseDetail(); releaseMedia(); }
 });
