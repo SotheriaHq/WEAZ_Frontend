@@ -47,6 +47,8 @@ jobs:
 
       - name: ORDER-06 isolated overdue browser regression
         run: npx playwright test --config playwright.order06-overdue.config.ts
+      - name: Runway guide and integrated controls browser regression
+        run: npx playwright test --config playwright.runway.config.ts --grep 'homepage desktop Gallery and skippable guide are available without removing stage interaction'
 
       - name: Compact Studio Reviews
         run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx src/components/reviews/reviewDisplay.test.ts src/pages/account/MyReviewsPage.test.tsx src/pages/account/myReviewPresentation.test.ts
