@@ -155,16 +155,32 @@ for (const fixture of [{ width: 620, height: 583, theme: 'dark' }, { width: 1280
     await expect.poll(async () => Math.round((await pending.evaluate(readStyle,true)).scale*100)).toBe(108);
     expect((await pending.evaluate(readStyle,true)).color).toBe((await pending.evaluate(readStyle,true)).expectedColor);
     const search = page.getByRole('textbox',{name:'Search order ID or customer'});
-    const normal = await search.evaluate(el=>{const c=getComputedStyle(el);return {borders:[c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth],shadow:c.boxShadow};});
+    const normal = await search.evaluate(el=>{const c=getComputedStyle(el);return {borders:[c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth],shadow:c.boxShadow,filter:c.filter,scale:c.scale};});
     expect(normal.borders).toEqual(['0px','0px','0px','0px']);
     await search.focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
     await expect(search).toBeFocused();
-    await expect.poll(async()=>search.evaluate(el=>({visible:el.matches(':focus-visible'),shadow:getComputedStyle(el).boxShadow}))).toMatchObject({visible:true});
-    const focused = await search.evaluate(el=>{const c=getComputedStyle(el);return {shadow:c.boxShadow,borders:[c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth]};});
-    expect(focused.shadow).not.toBe('none');
-    expect(focused.shadow).not.toBe(normal.shadow);
+    const expected = await search.evaluate(el=>{
+      const marker=document.createElement('span');
+      marker.style.filter='var(--aru-focus-lift)';
+      marker.style.scale='var(--aru-scale-field)';
+      el.parentElement!.append(marker);
+      const c=getComputedStyle(marker);
+      const values={filter:c.filter,scale:c.scale};
+      marker.remove();
+      return values;
+    });
+    expect(expected.filter).not.toBe('none');
+    expect(parseFloat(expected.scale)).toBeGreaterThan(1);
+    await expect.poll(async()=>search.evaluate(el=>{
+      const c=getComputedStyle(el);
+      return {visible:el.matches(':focus-visible'),filter:c.filter,scale:c.scale};
+    })).toEqual({visible:true,...expected});
+    const focused = await search.evaluate(el=>{const c=getComputedStyle(el);return {filter:c.filter,scale:c.scale,shadow:c.boxShadow,borders:[c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth]};});
+    expect(focused.filter).not.toBe(normal.filter);
+    expect(focused.scale).not.toBe(normal.scale);
+    expect(focused.shadow).toBe('none');
     expect(focused.borders).toEqual(['0px','0px','0px','0px']);
     await noHorizontalOverflow(page);
   });
