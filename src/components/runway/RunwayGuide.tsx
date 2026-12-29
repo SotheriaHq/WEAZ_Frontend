@@ -14,7 +14,7 @@ type Rect = { top:number;left:number;width:number;height:number };
 export default function RunwayGuide({actorId, auto, children}: {actorId?: string | null; auto:boolean; children:ReactNode}) {
   const actor = actorId || 'guest';
   const panelId = useId();
-  const help = useRef<HTMLButtonElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const [step, setStep] = useState<number|null>(() => auto && !hasSeenTour(KEY, actor) ? 0 : null);
   const [rect, setRect] = useState<Rect|null>(null);
@@ -23,7 +23,7 @@ export default function RunwayGuide({actorId, auto, children}: {actorId?: string
   const close = () => { markTourSeen(KEY,actor); setStep(null); };
   useLayoutEffect(() => {
     if (step === null) return;
-    const root = help.current?.closest('.desktop-runway-stage');
+    const root = controls.current?.closest('.desktop-runway-stage');
     if (!root) return;
     const measure = () => {
       const target = root.querySelector(steps[step].target);
@@ -48,7 +48,7 @@ export default function RunwayGuide({actorId, auto, children}: {actorId?: string
     panel.current?.focus({preventScroll:true});
     const onKeyDown = (event:KeyboardEvent) => { if(event.key==='Escape' && !document.querySelector('dialog[open]')) {event.preventDefault();setStep(null);} };
     window.addEventListener('keydown',onKeyDown);
-    return () => {window.removeEventListener('keydown',onKeyDown); if(panel.current?.contains(document.activeElement) || document.activeElement===document.body) (previous?.isConnected && previous!==document.body ? previous : help.current)?.focus({preventScroll:true});};
+    return () => {window.removeEventListener('keydown',onKeyDown); if(panel.current?.contains(document.activeElement) || document.activeElement===document.body) (previous?.isConnected && previous!==document.body ? previous : controls.current?.querySelector<HTMLButtonElement>('button:not([aria-disabled=true])'))?.focus({preventScroll:true});};
   },[open]);
   const vw = typeof window === 'undefined' ? 360 : window.innerWidth;
   const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
@@ -60,7 +60,7 @@ export default function RunwayGuide({actorId, auto, children}: {actorId?: string
   const top = rect && below ? Math.max(12,Math.min(vh-112,rect.top+rect.height+12)) : undefined;
   const bottom = rect && !below ? Math.max(12,Math.min(vh-112,vh-rect.top+12)) : rect ? undefined : 12;
   return <>
-    <div className="desktop-runway-stage-controls">{children}<button ref={help} type="button" aria-label="Runway help" title="Runway help" aria-expanded={open} aria-controls={open?panelId:undefined} onClick={()=>open ? close() : setStep(0)}>?</button></div>
+    <div ref={controls} className="desktop-runway-stage-controls">{children}</div>
     {step !== null ? <OverlayPortal>
       <div className="desktop-runway-guide-overlay">
         {rect ? <div aria-hidden="true" className="desktop-runway-guide-spotlight" style={{top:rect.top-4,left:rect.left-4,width:rect.width+8,height:rect.height+8}}/> : null}
