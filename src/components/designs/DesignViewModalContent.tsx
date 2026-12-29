@@ -10,7 +10,9 @@ const AuthRequiredPrompt = React.lazy(() => import('@/components/auth/AuthRequir
 import type { RootState } from '@/store';
 import type { MarketItem } from '@/types/market';
 import { CommentsApi } from '@/api/CommentsApi';
-import { messagingApi } from '@/api/MessagingApi';
+import { messagingApi, type SendMessagePayload } from '@/api/MessagingApi';
+import { getApiSecurityIdentity, getApiSessionScope, subscribeAccessToken, type SessionRequestConfig } from '@/api/httpClient';
+import { useBoundSecurityAuthority } from '@/auth/useBoundSecurityAuthority';
 import { resolveExistingBrandConversation } from '@/lib/resolveExistingBrandConversation';
 import useDesignClip from '@/features/clipping/useDesignClip';
 import DesignCommentsPanel from '@/components/designs/DesignCommentsPanel';
@@ -137,10 +139,13 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   // A guest who taps Message Brand gets the same sign-in box as on products.
   const [messageAuthOpen, setMessageAuthOpen] = React.useState(false);
   const [messageText, setMessageText] = React.useState('');
+  const [messageComposerScope, setMessageComposerScope] = React.useState<string | null>(null);
   const [messageBusy, setMessageBusy] = React.useState(false);
   const [messageRouteBusy, setMessageRouteBusy] = React.useState(false);
   const messageRouteGeneration = React.useRef(0);
   const messageRouteInFlight = React.useRef(false);
+  const messageSendInFlight = React.useRef(false);
+  const messageAttempt = React.useRef<{ scope: string; body: string; payload: SendMessagePayload } | null>(null);
   const [customComposerOpen, setCustomComposerOpen] = React.useState(false);
   const [customConfigurationId, setCustomConfigurationId] = React.useState<string | null>(null);
   const [openingCustomComposer, setOpeningCustomComposer] = React.useState(false);
@@ -195,48 +200,77 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   const patchBusy = brandId ? isPatchLoading(brandId) : false;
   const isOwnBrandContent = ownsDesignBrand(authProfile, item?.brandId);
   const canMessageBrand = Boolean(brandId) && !isOwnBrandContent;
-  const messageScope = `${open}:${currentUserId ?? ''}:${brandId ?? ''}:${itemId ?? ''}`;
+  const { identity: messageIdentity, pending: messageAuthorityPending } = useBoundSecurityAuthority(isAuth ? currentUserId ?? '' : '');
+  const messageAuthScope = React.useSyncExternalStore(subscribeAccessToken, getApiSessionScope, getApiSessionScope);
+  const messageAttemptScope = JSON.stringify([isAuth, currentUserId, brandId, item?.designId ?? itemCollectionId ?? itemId, canMessageBrand, messageIdentity, messageAuthScope]);
+  const priorAttemptScope = React.useRef(messageAttemptScope);
+  const messageScope = JSON.stringify([open, messageAttemptScope]);
   const latestMessageScope = React.useRef(messageScope);
   latestMessageScope.current = messageScope;
+  // The composer text/open state and its scope are committed together by the
+  // reset effect. A new render before that reset may still hold old plaintext.
+  const isCurrentMessageScope = () => messageComposerScope === messageScope && latestMessageScope.current === messageScope &&
+    getApiSecurityIdentity() === messageIdentity && getApiSessionScope() === messageAuthScope;
+  const currentActor = () => isCurrentMessageScope() && Boolean(
+    currentUserId && messageIdentity && messageIdentity.split(':')[0] === currentUserId,
+  );
+  const messageSession = (): SessionRequestConfig => ({
+    _authScope: messageAuthScope, _securityIdentity: messageIdentity ?? undefined,
+  });
   useEffect(() => {
     messageRouteGeneration.current += 1;
     messageRouteInFlight.current = false;
+    messageSendInFlight.current = false;
+    if (priorAttemptScope.current !== messageAttemptScope) {
+      if (messageAttempt.current?.scope !== messageAttemptScope) messageAttempt.current = null;
+      priorAttemptScope.current = messageAttemptScope;
+    }
     setMessageRouteBusy(false);
+    setMessageBusy(false);
     setMessageOpen(false);
+    setMessageAuthOpen(false);
     setMessageText('');
-    return () => { messageRouteGeneration.current += 1; messageRouteInFlight.current = false; };
-  }, [messageScope]);
+    setMessageComposerScope(messageScope);
+    return () => {
+      messageRouteGeneration.current += 1;
+      messageRouteInFlight.current = false;
+      messageSendInFlight.current = false;
+    };
+  }, [messageScope, messageAttemptScope]);
   const handleOpenBrandMessage = async () => {
-    if (!brandId || !canMessageBrand || messageRouteInFlight.current) return;
+    if (!open || !brandId || !canMessageBrand || !isCurrentMessageScope() || messageRouteInFlight.current || messageSendInFlight.current) return;
     if (!isAuth || !currentUserId) {
       setMessageAuthOpen(true);
       return;
     }
+    if (!currentActor()) return;
     if (messageOpen) { setMessageOpen(false); return; }
     const generation = ++messageRouteGeneration.current;
-    const scope = messageScope;
+    const current = () => generation === messageRouteGeneration.current && currentActor();
     messageRouteInFlight.current = true;
     setMessageRouteBusy(true);
     try {
-      const threadId = await resolveExistingBrandConversation(brandId);
-      if (generation !== messageRouteGeneration.current || latestMessageScope.current !== scope) return;
+      const threadId = await resolveExistingBrandConversation(brandId, messageSession());
+      if (!current()) return;
       if (threadId) navigate(`/messages?threadId=${encodeURIComponent(threadId)}`);
       else setMessageOpen(true); // No existing conversation: explicit Send is still required.
     } catch {
-      if (generation === messageRouteGeneration.current && latestMessageScope.current === scope) toast.error('Could not open this brand’s conversation. Please try again.');
+      if (current()) toast.error('Could not open this brand’s conversation. Please try again.');
     } finally {
-      if (generation === messageRouteGeneration.current && latestMessageScope.current === scope) {
+      if (current()) {
         messageRouteInFlight.current = false;
         setMessageRouteBusy(false);
       }
     }
   };
 
-  const handleSendBrandMessage = React.useCallback(async () => {
+  const handleSendBrandMessage = async () => {
+    if (!open || !isCurrentMessageScope() || !messageOpen || messageSendInFlight.current || messageRouteInFlight.current) return;
     if (!isAuth) {
       setMessageAuthOpen(true);
       return;
     }
+    if (!currentActor()) return;
     const content = messageText.trim();
     if (!content || content.length > 4000) {
       toast.error('Message must be 1-4000 characters.');
@@ -246,28 +280,47 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
       toast.error('Brand is unavailable for this design.');
       return;
     }
-    setMessageBusy(true);
-    try {
-      await messagingApi.sendBrandMessage(brandId, {
+    // An uncertain response may already have committed. Never generate a new
+    // idempotency key or change context/body for a retry of this attempt.
+    const priorAttempt = messageAttempt.current?.scope === messageAttemptScope ? messageAttempt.current : null;
+    if (priorAttempt && priorAttempt.body !== content) {
+      toast.info('Check your inbox before sending a different message.');
+      return;
+    }
+    const attempt = priorAttempt ?? {
+      scope: messageAttemptScope,
+      body: content,
+      payload: {
         bodyText: content,
-        clientMessageId:
-          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        clientMessageId: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
         contextDesignId: item?.designId ?? undefined,
         contextDesignTitle: item?.collectionTitle,
         contextDesignCoverFileId: item?.coverMediaId ?? item?.media?.fileId ?? undefined,
         contextDesignCoverUrl: item?.media?.url ?? item?.media?.previewUrl ?? undefined,
-      });
+      },
+    };
+    messageAttempt.current = attempt;
+    const generation = ++messageRouteGeneration.current;
+    const current = () => generation === messageRouteGeneration.current && currentActor();
+    messageSendInFlight.current = true;
+    setMessageBusy(true);
+    try {
+      await messagingApi.sendBrandMessage(brandId, attempt.payload, messageSession());
+      if (!current()) return;
+      messageAttempt.current = null;
       setMessageText('');
       setMessageOpen(false);
       toast.success('Message sent — the reply lands in your inbox.');
-    } catch (sendError: any) {
-      toast.error(sendError?.response?.data?.message ?? 'Failed to send message');
+    } catch {
+      if (current()) toast.error('Message delivery could not be confirmed. Check your inbox, then retry the same message in this view if needed. If you leave and return, check your inbox before starting another message.');
     } finally {
-      setMessageBusy(false);
+      if (current()) {
+        messageSendInFlight.current = false;
+        setMessageBusy(false);
+      }
     }
-  }, [brandId, canMessageBrand, isAuth, item, messageText]);
+  };
   const ordersOff = areBrandOrdersOff(item);
   const brandBagBlocked = isBrandAccountBlockedFromBagging(authProfile) || ordersOff;
   const bagBlockedMessage = ordersOff ? BRAND_ORDERS_OFF_MESSAGE : BRAND_BAG_BLOCKED_MESSAGE;
@@ -589,7 +642,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleOpenBrandMessage()}
-                    disabled={!canMessageBrand || messageRouteBusy}
+                    disabled={!canMessageBrand || messageRouteBusy || messageBusy || messageAuthorityPending || messageComposerScope !== messageScope}
                     aria-label="Message Brand"
                     aria-busy={messageRouteBusy}
                     aria-expanded={messageOpen}
@@ -854,7 +907,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleOpenBrandMessage()}
-                          disabled={!canMessageBrand || messageRouteBusy}
+                          disabled={!canMessageBrand || messageRouteBusy || messageBusy || messageAuthorityPending || messageComposerScope !== messageScope}
                           aria-label="Message Brand"
                           aria-busy={messageRouteBusy}
                           aria-expanded={messageOpen}
@@ -885,20 +938,20 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                         </button>
                       </div>
 
-                      {messageOpen && canMessageBrand ? (
+                      {messageComposerScope === messageScope && messageOpen && canMessageBrand ? (
                         <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-slate-900/5 px-2.5 py-1.5 dark:bg-white/10">
                           <input
                             type="text"
                             value={messageText}
                             autoFocus
-                            onChange={(event) => setMessageText(event.target.value)}
+                            onChange={(event) => { if (isCurrentMessageScope()) setMessageText(event.target.value); }}
                             onKeyDown={(event) => {
                               event.stopPropagation();
                               if (event.key === 'Enter' && !event.shiftKey) {
                                 event.preventDefault();
                                 void handleSendBrandMessage();
                               }
-                              if (event.key === 'Escape') setMessageOpen(false);
+                              if (event.key === 'Escape' && isCurrentMessageScope()) setMessageOpen(false);
                             }}
                             disabled={messageBusy}
                             maxLength={4000}
@@ -909,7 +962,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                           <button
                             type="button"
                             onClick={() => void handleSendBrandMessage()}
-                            disabled={messageBusy || !messageText.trim()}
+                            disabled={messageBusy || messageAuthorityPending || !messageText.trim()}
                             className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-slate-900"
                           >
                             {messageBusy ? 'Sending...' : 'Send'}
@@ -1320,20 +1373,20 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   </button>
                 </div>
 
-                {messageOpen && canMessageBrand ? (
+                {messageComposerScope === messageScope && messageOpen && canMessageBrand ? (
                   <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-slate-900/5 px-2.5 py-1.5 dark:bg-white/10">
                     <input
                       type="text"
                       value={messageText}
                       autoFocus
-                      onChange={(event) => setMessageText(event.target.value)}
+                      onChange={(event) => { if (isCurrentMessageScope()) setMessageText(event.target.value); }}
                       onKeyDown={(event) => {
                         event.stopPropagation();
                         if (event.key === 'Enter' && !event.shiftKey) {
                           event.preventDefault();
                           void handleSendBrandMessage();
                         }
-                        if (event.key === 'Escape') setMessageOpen(false);
+                        if (event.key === 'Escape' && isCurrentMessageScope()) setMessageOpen(false);
                       }}
                       disabled={messageBusy}
                       maxLength={4000}
@@ -1344,7 +1397,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleSendBrandMessage()}
-                      disabled={messageBusy || !messageText.trim()}
+                      disabled={messageBusy || messageAuthorityPending || !messageText.trim()}
                       className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-slate-900"
                     >
                       {messageBusy ? 'Sending...' : 'Send'}

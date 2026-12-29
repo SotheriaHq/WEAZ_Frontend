@@ -1,11 +1,14 @@
 import { messagingApi } from '@/api/MessagingApi';
+import type { SessionRequestConfig } from '@/api/httpClient';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function resolveExistingBrandConversation(brandId: string): Promise<string | null> {
+export async function resolveExistingBrandConversation(brandId: string, session?: SessionRequestConfig): Promise<string | null> {
   if (!UUID.test(brandId)) throw new Error('Invalid brand identity');
   try {
-    const route = await messagingApi.resolveConversation({ brandId });
+    const route = session
+      ? await messagingApi.resolveConversation({ brandId }, session)
+      : await messagingApi.resolveConversation({ brandId });
     // A brand may be known by its own id (product pages) or by its owner's id (Runway, profiles).
     const resolved = route as typeof route & { brandId?: string; brandOwnerUserId?: string };
     const sameBrand = resolved.brandId === brandId || resolved.brandOwnerUserId === brandId;
