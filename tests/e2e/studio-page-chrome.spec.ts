@@ -219,8 +219,21 @@ test.describe('Desktop Studio neutral navigation',()=> {
       await page.setViewportSize({width:1363,height:936});
       await installOwnerMocks(page,'loaded',false,theme);
       const writes:string[]=[];
+      const mockedNoticeClaims:unknown[]=[];
       await page.route('**/*',async route=>{
         const req=route.request(), path=new URL(req.url()).pathname;
+        // Existing Studio shell claims its subscription notice on owner boot.
+        // Stub only the exact synthetic actor's empty claim, never send it.
+        // Dismissal, billing changes and every other mutation remain rejected.
+        if(req.method()==='POST'&&path===`/brands/${brandId}/subscription/notice`){
+          const payload=req.postDataJSON();
+          if(payload&&typeof payload==='object'&&!Array.isArray(payload)&&Object.keys(payload).length===0){
+            mockedNoticeClaims.push(payload);
+            return route.fulfill({status:200,headers:{'access-control-allow-origin':origin,
+              'access-control-allow-credentials':'true'},contentType:'application/json',
+              body:JSON.stringify({statusCode:200,message:'OK',data:{notice:null}})});
+          }
+        }
         if(!['GET','HEAD','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh')){
           writes.push(req.method()+' '+path);return route.abort();
         }
@@ -266,6 +279,8 @@ test.describe('Desktop Studio neutral navigation',()=> {
       await expect(page.getByRole('group',{name:'Analytics period'})).toBeVisible();
       await analytics.evaluate(e=>(e as HTMLElement).blur());
       await verify(analytics,orders);
+      expect(mockedNoticeClaims.length).toBeGreaterThan(0);
+      expect(mockedNoticeClaims.length).toBeLessThanOrEqual(6);
       expect(writes).toEqual([]);
     });
   }
