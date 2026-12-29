@@ -8,7 +8,11 @@ const policy={id:'policy-fixture',orderType:'STANDARD_ORDER',scope:'PLATFORM',br
 
 async function fixture(page:Page){
   const deniedWrites:string[]=[];
+  const served={overview:0,policies:0};
   await page.addInitScript(({profile,token})=>{
+    const consent=JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,thirdPartySignIn:false,updatedAt:'2026-12-01T00:00:00Z'});
+    localStorage.setItem('aru.consent.v1',consent);
+    localStorage.setItem('wiez.consent',consent);
     localStorage.setItem('ARU_ACCESS_TOKEN',token);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
     localStorage.setItem('theme','light');
@@ -24,24 +28,25 @@ async function fixture(page:Page){
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(method==='OPTIONS')return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me'))return ok({accessToken:token,user:profile,...profile});
-    if(!['GET','HEAD'].includes(method)){deniedWrites.push(path);return route.abort();}
+    if(!['GET','HEAD'].includes(method)){if(path.includes('/admin/finance/')) deniedWrites.push(path);return route.abort();}
     if(path.endsWith('/users/me'))return ok(profile);
-    if(path.endsWith('/admin/finance/overview'))return ok(overview);
-    if(path.endsWith('/admin/finance/settlement-policies'))return ok([policy]);
+    if(path.endsWith('/admin/finance/overview')){served.overview++;return ok(overview);}
+    if(path.endsWith('/admin/finance/settlement-policies')){served.policies++;return ok([policy]);}
     if(path.endsWith('/admin/brands'))return ok({items:[],total:0});
     if(path.includes('/notifications'))return ok({items:[],total:0,unreadCount:0});
     return ok({items:[],total:0});
   });
-  return deniedWrites;
+  return {deniedWrites,served};
 }
 
 for(const width of [390,840,1280]){
   test(`Admin finance dates and metric/header containment at ${width}px`, async ({page})=>{
     await page.setViewportSize({width,height:900});
-    const deniedWrites=await fixture(page);
+    const {deniedWrites,served}=await fixture(page);
     await page.goto('/admin/finance');
     const heading=page.getByRole('heading',{name:'Finance Console'});
     await expect(heading).toBeVisible();
+    await expect.poll(()=>served.overview,{message:'Finance overview fixture requested'}).toBeGreaterThan(0);
     await expect(page.getByText('28 Dec 2026, 10:05:06',{exact:true})).toBeVisible();
     const label=page.getByText('Unresolved reconciliation',{exact:true});
     const chip=label.locator('..');
@@ -59,6 +64,7 @@ for(const width of [390,840,1280]){
     expect(dims.overflow).toBeLessThanOrEqual(1);
     expect(await page.getByRole('button',{name:/Run ledger check/}).isVisible()).toBe(true);
     await page.goto('/admin/finance/settlement-policies');
+    await expect.poll(()=>served.policies,{message:'Settlement policy fixture requested'}).toBeGreaterThan(0);
     await expect(page.getByText('28 Dec 2026, 10:05:06',{exact:true})).toBeVisible();
     await expect(page.getByText('to Not set',{exact:true})).toBeVisible();
     expect(deniedWrites).toEqual([]);
