@@ -7,7 +7,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 936 });
       const writes: string[] = [];
       const actorId = '11111111-1111-4111-8111-111111111111';
-      const profile = { id: actorId, type: 'REGULAR', role: 'User', firstName: 'Synthetic', lastName: 'Shopper', username: 'fixture-shopper', email: 'shopper@example.test', isEmailVerified: true, themePreference: theme };
+      const profile = { id: actorId, type: 'REGULAR', role: 'User', firstName: 'Synthetic', lastName: 'Shopper', username: 'fixture-shopper', email: 'shopper@example.test', isEmailVerified: true, gender: 'UNSPECIFIED', themePreference: theme };
       const token = 'eyJhbGciOiJub25lIn0.' + Buffer.from(JSON.stringify({ sub: actorId })).toString('base64url') + '.sig';
       await page.addInitScript(({ profile, token }) => {
         localStorage.setItem('ARU_ACCESS_TOKEN', token);
@@ -68,7 +68,8 @@ for (const theme of ['light', 'dark'] as const) {
       await upper.focus(); await page.keyboard.press('Enter');
       await verify(upper, all, 'aria-pressed');
       expect(await geometry(categories)).toEqual(categoryBefore);
-      await all.click();
+      await all.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+      await all.click({ timeout: 10000 });
       await verify(all, upper, 'aria-pressed');
       const viewBefore = await geometry(views);
       await reference.click();
