@@ -306,11 +306,12 @@ const AdminProductsPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-3">
             {/* Tab switcher */}
-            <div className="inline-flex items-center rounded-full border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
+            <div role="group" aria-label="Product areas" className="inline-flex items-center rounded-full border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
               <button
                 type="button"
                 onClick={() => setActiveTab('products')}
-                className={`rounded-full px-3 py-1.5 transition ${activeTab === 'products' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                aria-pressed={activeTab === 'products'}
+                className={`rounded-full bg-transparent px-3 py-1.5 transition ${activeTab === 'products' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
               >
                 📦 Products
               </button>
@@ -318,25 +319,28 @@ const AdminProductsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('featured')}
-                  className={`rounded-full px-3 py-1.5 transition ${activeTab === 'featured' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                  aria-pressed={activeTab === 'featured'}
+                  className={`rounded-full bg-transparent px-3 py-1.5 transition ${activeTab === 'featured' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
                 >
                   ⭐ Featured
                 </button>
               )}
             </div>
             {activeTab === 'products' && (
-              <div className="inline-flex items-center rounded-full border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
+              <div role="group" aria-label="Product view" className="inline-flex items-center rounded-full border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
                 <button
                   type="button"
                   onClick={() => setViewMode('table')}
-                  className={`rounded-full px-3 py-1.5 transition ${viewMode === 'table' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                  aria-pressed={viewMode === 'table'}
+                  className={`rounded-full bg-transparent px-3 py-1.5 transition ${viewMode === 'table' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
                 >
                   Table
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode('cards')}
-                  className={`rounded-full px-3 py-1.5 transition ${viewMode === 'cards' ? 'bg-purple-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                  aria-pressed={viewMode === 'cards'}
+                  className={`rounded-full bg-transparent px-3 py-1.5 transition ${viewMode === 'cards' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}
                 >
                   Cards
                 </button>
@@ -459,7 +463,7 @@ const AdminProductsPage: React.FC = () => {
                         </div>
                       </td>
                       <td className="px-3 py-3 text-gray-700 dark:text-gray-200">{product.brand?.name ?? product.brandId}</td>
-                      <td className="px-3 py-3 font-semibold text-gray-800 dark:text-gray-100">{formatCurrency(product)}</td>
+                      <td className="px-3 py-3 money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(product)}</td>
                       <td className="px-3 py-3">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
                           product.publicationStatus === 'PUBLISHED' && product.isActive
@@ -526,7 +530,7 @@ const AdminProductsPage: React.FC = () => {
                         {getAdminProductInventoryLabel(product)}
                       </span>
                     </div>
-                    <p className="mt-4 text-xl font-black text-gray-900 dark:text-white">{formatCurrency(product)}</p>
+                    <p className="mt-4 text-xl money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(product)}</p>
                     <div className="mt-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
                       <span>{new Date(product.createdAt).toLocaleDateString()}</span>
                     </div>

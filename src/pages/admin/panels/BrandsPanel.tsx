@@ -296,9 +296,9 @@ const BrandsPanel: React.FC = () => {
             <FilterDropdown value={sortBy} onChange={(value) => setSortBy(value as SortBy)} options={SORT_OPTIONS} className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-white/10 dark:bg-black/20 dark:text-white" />
             <div className="flex gap-2">
               <button type="button" onClick={resetFilters} className="flex-1 rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-white/20 dark:bg-white/5 dark:text-gray-200 dark:hover:bg-white/10">Reset</button>
-              <div className="inline-flex items-center rounded-xl border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
-                <button type="button" onClick={() => setViewMode('table')} className={`rounded-lg px-2 py-1 transition ${viewMode === 'table' ? 'bg-indigo-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}>📋</button>
-                <button type="button" onClick={() => setViewMode('cards')} className={`rounded-lg px-2 py-1 transition ${viewMode === 'cards' ? 'bg-indigo-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}>⊞</button>
+              <div role="group" aria-label="Brand view" className="inline-flex items-center rounded-xl border border-gray-200/80 bg-white p-1 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
+                <button type="button" onClick={() => setViewMode('table')} aria-label="Table view" aria-pressed={viewMode === 'table'} className={`rounded-lg bg-transparent px-2 py-1 transition ${viewMode === 'table' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}>📋</button>
+                <button type="button" onClick={() => setViewMode('cards')} aria-label="Card view" aria-pressed={viewMode === 'cards'} className={`rounded-lg bg-transparent px-2 py-1 transition ${viewMode === 'cards' ? 'aru-selected' : 'text-gray-600 dark:text-gray-300'}`}>⊞</button>
               </div>
             </div>
           </div>

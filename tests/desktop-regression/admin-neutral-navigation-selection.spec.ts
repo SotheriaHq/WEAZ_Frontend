@@ -1,0 +1,121 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+const origin = 'http://127.0.0.1:4199';
+const adminId = '11111111-1111-4111-8111-111111111111';
+const brandId = '22222222-2222-4222-8222-222222222222';
+const ownerId = '33333333-3333-4333-8333-333333333333';
+
+async function installMocks(page: Page, theme: 'light' | 'dark') {
+  const profile = { id: adminId, type: 'REGULAR', role: 'SuperAdmin', firstName: 'Synthetic', lastName: 'Admin', username: 'fixture-admin', email: 'admin@example.test', isEmailVerified: true, themePreference: theme };
+  const token = 'eyJhbGciOiJub25lIn0.' + Buffer.from(JSON.stringify({ sub: adminId })).toString('base64url') + '.sig';
+  const writes: string[] = [];
+  await page.addInitScript(({ profile, token, theme }) => {
+    localStorage.setItem('ARU_ACCESS_TOKEN', token);
+    localStorage.setItem('ARU_USER', JSON.stringify(profile));
+    localStorage.setItem('theme', theme);
+    localStorage.setItem('wiez.theme', theme);
+    localStorage.setItem('aru.consent', JSON.stringify({ version: 1, decidedAt: new Date().toISOString(), analytics: false, thirdPartySignIn: false }));
+  }, { profile, token, theme });
+  await page.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    if (url.origin === origin && !['xhr', 'fetch'].includes(req.resourceType())) return route.continue();
+    const headers = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': req.headers()['access-control-request-headers'] ?? 'authorization,content-type' };
+    const ok = (data: unknown) => route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify({ success: true, statusCode: 200, message: 'OK', data }) });
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (path.endsWith('/auth/refresh')) return ok({ accessToken: token, user: profile });
+    if (!['GET','HEAD'].includes(req.method())) { writes.push(req.method() + ' ' + path); return route.abort(); }
+    if (path.includes('/auth/profile') || path.endsWith('/users/me')) return ok({ user: profile, ...profile });
+    const owner = { id: ownerId, firstName: 'Fixture', lastName: 'Owner', username: 'fixture-owner', email: 'owner@example.test', status: 'ACTIVE' };
+    if (path.endsWith('/admin/brands/verification-queue')) return ok({ items: [{ id: brandId, name: 'Fixture Review Brand', owner, verificationStatus: 'IN_REVIEW', verificationAttemptNumber: 1, verificationSubmittedAt: '2026-01-01T00:00:00Z' }], totalPending: 1 });
+    if (path.endsWith('/admin/brands')) return ok({ items: [{ id: brandId, name: 'Fixture Brand', owner, isStoreOpen: true, verificationStatus: 'APPROVED', createdAt: '2026-01-01T00:00:00Z' }] });
+    if (['/admin/products','/admin/designs','/admin/collections'].some(endpoint => path.endsWith(endpoint))) return ok({ items: [] });
+    if (path.endsWith('/notifications/unread-count')) return ok({ count: 0 });
+    if (path.endsWith('/notifications') || path.endsWith('/admin/users/reactivation-requests')) return ok({ items: [], hasNextPage: false });
+    return ok({});
+  });
+  return writes;
+}
+
+
+const geometry = (group: Locator) => group.getByRole('button').evaluateAll(nodes => nodes.map(n => {
+  const e = n as HTMLElement;
+  return [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight];
+}));
+async function checkGroup(group: Locator, chosen: Locator, initial: number[][]) {
+  await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+  await expect(group.locator('button[aria-pressed=true]')).toHaveCount(1);
+  for (const button of await group.getByRole('button').all()) {
+    await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(button).toHaveCSS('box-shadow', 'none');
+    const pressed = await button.getAttribute('aria-pressed') === 'true';
+    if (pressed) await expect.poll(() => button.evaluate(el => parseFloat(getComputedStyle(el).webkitTextStrokeWidth))).toBeGreaterThan(0);
+    else await expect.poll(() => button.evaluate(el => parseFloat(getComputedStyle(el).webkitTextStrokeWidth))).toBe(0);
+  }
+  await expect(chosen).toHaveCSS('scale', '1.04');
+  expect(await geometry(group)).toEqual(initial);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [390, 1363]) {
+    test(`Content area navigation is neutral and keeps exact routing (${width}, ${theme})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 936 });
+      const writes = await installMocks(page, theme);
+      await page.goto('/admin/content?tab=products&source=fixture');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const group = page.getByRole('group', { name: 'Content areas', exact: true });
+      const products = group.getByRole('button', { name: /Products/ });
+      const designs = group.getByRole('button', { name: /Designs/ });
+      await expect(page.getByPlaceholder('Search products...')).toBeVisible();
+      const initial = await geometry(group);
+      await checkGroup(group, products, initial);
+      await designs.focus();
+      await expect(designs).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByPlaceholder('Search designs...')).toBeVisible();
+      await expect(page).toHaveURL(/tab=designs/);
+      expect(new URL(page.url()).searchParams.get('source')).toBe('fixture');
+      await designs.evaluate(el => (el as HTMLElement).blur());
+      await checkGroup(group, designs, initial);
+      await page.goBack();
+      await expect(page.getByPlaceholder('Search products...')).toBeVisible();
+      await checkGroup(group, products, initial);
+      expect(writes).toEqual([]);
+    });
+    for (const fixture of [
+      { tab: 'brands', group: 'Brand view', title: 'Fixture Brand' },
+      { tab: 'in-review', group: 'Verification queue view', title: 'Fixture Review Brand' },
+    ]) {
+      test(`${fixture.group} selection is neutral and preserves rows/cards (${width}, ${theme})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 936 });
+        const writes = await installMocks(page, theme);
+        await page.goto('/admin/users?tab=' + fixture.tab);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        const group = page.getByRole('group', { name: fixture.group, exact: true });
+        const table = group.getByRole('button', { name: 'Table view', exact: true });
+        const cards = group.getByRole('button', { name: 'Card view', exact: true });
+        const row = page.getByRole('table').getByText(fixture.title, { exact: true });
+        const card = page.locator('article').getByText(fixture.title, { exact: true });
+        await expect(row).toBeVisible();
+        const initial = await geometry(group);
+        await checkGroup(group, table, initial);
+        await cards.focus();
+        await expect(cards).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(card).toBeVisible();
+        await expect(row).toHaveCount(0);
+        await cards.evaluate(el => (el as HTMLElement).blur());
+        await checkGroup(group, cards, initial);
+        await table.focus();
+        await page.keyboard.press('Space');
+        await expect(row).toBeVisible();
+        await expect(card).toHaveCount(0);
+        await table.evaluate(el => (el as HTMLElement).blur());
+        await checkGroup(group, table, initial);
+        expect(new URL(page.url()).searchParams.get('tab')).toBe(fixture.tab);
+        expect(writes).toEqual([]);
+      });
+    }
+  }
+}

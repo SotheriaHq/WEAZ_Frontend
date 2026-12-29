@@ -1284,7 +1284,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
             {configuration.buyerInstructionText ? <div className="mt-5 rounded-2xl bg-black/[0.04] p-4 text-sm text-slate-600 dark:bg-white/[0.04] dark:text-slate-300"><div className="mb-1 font-semibold text-slate-900 dark:text-white">Buyer instructions</div><p>{configuration.buyerInstructionText}</p></div> : null}
             <label className="mt-5 flex items-center gap-3 rounded-2xl bg-black/[0.03] px-4 py-3 text-sm dark:bg-white/[0.04]">
               <input type="checkbox" checked={rushSelected} disabled={!configuration.rushEnabled} onChange={(event) => setRushSelected(event.target.checked)} />
-              <span className="text-slate-700 dark:text-slate-200">Rush production {configuration.rushEnabled ? `(extra ${formatCurrency(Number(configuration.rushFee ?? 0))})` : '(not available)'}</span>
+              <span className="text-slate-700 dark:text-slate-200">Rush production {configuration.rushEnabled ? <>(extra <span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(Number(configuration.rushFee ?? 0))}</span>)</> : '(not available)'}</span>
             </label>
           </section>
 
@@ -1301,22 +1301,22 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
               {intake.data?.jumpAvailable ? <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={queueJumpSelected} onChange={(event) => { setQueueJumpSelected(event.target.checked); setPreview(null); }} /><span>Add paid queue priority for 20% of garment subtotal. Current Up Next stays protected. Paid jumps remain FIFO, with at most two priority promotions before one ordinary order. This does not promise an immediate production slot.</span></label> : <p>Paid priority is unavailable. Only Aru and Igwe brands with paid jumps enabled can offer it.</p>}
             </div>
             <div className="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
-              <div className="flex items-center justify-between"><span>Base production charge</span><span className="font-medium text-slate-900 dark:text-white">{formatCurrency(Number(configuration.baseProductionCharge))}</span></div>
+              <div className="flex items-center justify-between"><span>Base production charge</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(Number(configuration.baseProductionCharge))}</span></div>
               {preview ? (
                 <>
                   {preview.buyerPriceSummary ? (
                     <>
                       {(preview.buyerPriceSummary.fabricCharge ?? 0) > 0 && (
-                        <div className="flex items-center justify-between"><span>Fabric charge</span><span className="font-medium text-slate-900 dark:text-white">{formatCurrency(preview.buyerPriceSummary.fabricCharge ?? 0, preview.currency)}</span></div>
+                        <div className="flex items-center justify-between"><span>Fabric charge</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(preview.buyerPriceSummary.fabricCharge ?? 0, preview.currency)}</span></div>
                       )}
                       {(preview.buyerPriceSummary.rushFee ?? 0) > 0 && (
-                        <div className="flex items-center justify-between"><span>Rush fee</span><span className="font-medium text-slate-900 dark:text-white">{formatCurrency(preview.buyerPriceSummary.rushFee ?? 0, preview.currency)}</span></div>
+                        <div className="flex items-center justify-between"><span>Rush fee</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(preview.buyerPriceSummary.rushFee ?? 0, preview.currency)}</span></div>
                       )}
-                      <div className="flex items-center justify-between"><span>Garment subtotal</span><span className="font-medium text-slate-900 dark:text-white">{formatCurrency(preview.buyerPriceSummary.subtotal ?? preview.buyerPriceSummary.grandTotal, preview.currency)}</span></div>
-                      <div className="flex flex-wrap items-center justify-between gap-2"><span>Paid jump fee</span><span>{formatCurrency(preview.buyerPriceSummary.queueJumpFee ?? 0, preview.currency)}</span></div>
-                      <div className="flex flex-wrap items-center justify-between gap-2"><span>VAT</span><span>{formatCurrency(preview.buyerPriceSummary.vatAmount ?? 0, preview.currency)}</span></div>
-                      <div className="flex items-center justify-between"><span>Shipping</span><span className="font-medium text-slate-900 dark:text-white">{formatCurrency(preview.buyerPriceSummary.shippingFee ?? 0, preview.currency)}</span></div>
-                      <div className="flex items-center justify-between border-t border-black/10 pt-3 text-base dark:border-white/10"><span className="font-semibold text-slate-900 dark:text-white">Grand total</span><span className="font-semibold text-emerald-600 dark:text-emerald-300">{formatCurrency(preview.buyerPriceSummary.grandTotal, preview.currency)}</span></div>
+                      <div className="flex items-center justify-between"><span>Garment subtotal</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(preview.buyerPriceSummary.subtotal ?? preview.buyerPriceSummary.grandTotal, preview.currency)}</span></div>
+                      <div className="flex flex-wrap items-center justify-between gap-2"><span>Paid jump fee</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(preview.buyerPriceSummary.queueJumpFee ?? 0, preview.currency)}</span></div>
+                      <div className="flex flex-wrap items-center justify-between gap-2"><span>VAT</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(preview.buyerPriceSummary.vatAmount ?? 0, preview.currency)}</span></div>
+                      <div className="flex items-center justify-between"><span>Shipping</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(preview.buyerPriceSummary.shippingFee ?? 0, preview.currency)}</span></div>
+                      <div className="flex items-center justify-between border-t border-black/10 pt-3 text-base dark:border-white/10"><span className="font-semibold text-slate-900 dark:text-white">Grand total</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(preview.buyerPriceSummary.grandTotal, preview.currency)}</span></div>
                     </>
                   ) : null}
                   <div className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-200">
