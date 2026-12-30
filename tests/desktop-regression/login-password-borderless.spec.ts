@@ -31,6 +31,11 @@ for (const theme of ['light', 'dark'] as const) {
       // Signed-out ordinary Web is light by default; embedded WebView supports an explicit theme.
       await page.goto(theme === 'dark' ? '/login?surface=mobile-app&theme=dark' : '/login');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const submissions=await page.evaluateHandle(()=>{
+        const trace={count:0};
+        document.addEventListener('submit',()=>trace.count++,true);
+        return trace;
+      });
       const password = page.locator('#login-password');
       await expect(password).toHaveCount(0);
       await page.getByPlaceholder('name@example.com').fill(email);
@@ -70,6 +75,9 @@ for (const theme of ['light', 'dark'] as const) {
       });
       if(diagnostic.border.startsWith('1px'))console.log('SYNTHETIC_PASSWORD_CASCADE '+JSON.stringify(diagnostic));
       const baseline = await geometry();
+      expect(await submissions.jsonValue()).toEqual({count:0});
+      expect(await password.getAttribute('aria-invalid')).toBeNull();
+      await expect(page.locator('#login-password-error')).toHaveCount(0);
       expect(baseline.radius).toBeGreaterThanOrEqual(10);
       expect(baseline.borders).toEqual(['0px','0px','0px','0px']);
       await expect(wrapper).toHaveCSS('border-top-width','0px');
@@ -91,6 +99,8 @@ for (const theme of ['light', 'dark'] as const) {
       // Local blank-submit validation only; the request guard rejects every actual login.
       await page.getByRole('button',{name:'Sign In',exact:true}).click();
       await expect(password).toHaveAttribute('aria-invalid','true');
+      expect(await submissions.jsonValue()).toEqual({count:1});
+      await submissions.dispose();
       await expect(page.locator('#login-password-error')).toHaveText(/Password is required/);
       await expect(password).toHaveClass(/\berror\b/);
       await expect(password).toHaveCSS('border-top-width','1px');
