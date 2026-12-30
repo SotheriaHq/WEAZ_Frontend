@@ -2,6 +2,7 @@ import OrderReviewPrompts from '@/components/reviews/OrderReviewPrompts';
 import { StandardOrderProgress } from '@/components/orders/StandardOrderProgress';
 import { OrderHeroFact, OrderHeroFacts, OrderHeroGallery, OrderHeroLayout } from '@/components/orders/OrderStatusHero';
 import { CancelOrderPanel } from '@/components/orders/CancelOrderPanel';
+import { ReportOrderProblem } from '@/components/orders/ReportOrderProblem';
 import { StandardOrderReceipt } from '@/components/orders/StandardOrderReceipt';
 import { COMPLETED_STANDARD_ORDERS_ROUTE, isMatchingStandardDeliveryConfirmation } from '@/features/orders/standardDeliveryConfirmation';
 import { useSelector } from 'react-redux';
@@ -342,6 +343,11 @@ const OrderDetail: React.FC = () => {
       </OrderHeroLayout>
 
       <StandardOrderProgress order={order} />
+
+      <ReportOrderProblem
+        order={order}
+        onChanged={() => void queryClient.invalidateQueries({ queryKey: orderQueryKey })}
+      />
 
       <section className="relative rounded-[2rem] border border-white/40 bg-white/60 p-5 lg:p-6 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-black/20">
         <div className="mb-4 flex items-center justify-between">

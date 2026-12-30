@@ -333,6 +333,8 @@ export interface Order {
   buyerConfirmedDeliveryAt?: string | null;
   /** Until when the shopper can cancel; null when they can't. */
   cancellableUntil?: string | null;
+  /** When the problem ARU is still looking into was reported; null when there is none. */
+  openProblemReportedAt?: string | null;
   financeBreakdown?: OrderFinanceBreakdown | null;
   buyerReceipt?: OrderBuyerReceipt | null;
   paymentBreakdown?: PaymentBreakdown | null;
