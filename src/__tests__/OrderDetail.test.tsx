@@ -1,6 +1,6 @@
 import { Profiler } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrderDetail from '@/pages/orders/OrderDetail';
@@ -11,11 +11,17 @@ const resolveOrderAccess = vi.fn();
 const getMyOrder = vi.fn();
 const getBuyerCustomOrder = vi.fn();
 const confirmMyOrderDelivery = vi.fn();
+const reportDeliveryProblem = vi.fn();
 const getBuyerPaymentStatus = vi.fn();
-const auth = vi.hoisted(() => ({ buyerId: 'buyer', captureEnabled: false, writeEnabled: true }));
+const auth = vi.hoisted(() => ({ buyerId: 'buyer', scope: 1, captureEnabled: false, writeEnabled: true }));
 const listReviewPrompts = vi.fn();
 vi.mock('@/api/ReviewApi', async (original) => { const actual = await original<typeof import('@/api/ReviewApi')>(); return {...actual, default:{...actual.default, listReviewPrompts: (...args: unknown[]) => listReviewPrompts(...args)}}; });
-vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:auth.buyerId}}}),useDispatch:()=>vi.fn()}));
+vi.mock('react-redux',()=>({useSelector:(fn:(state:unknown)=>unknown)=>fn({user:{profile:{id:auth.buyerId}}}),useDispatch:()=>vi.fn(),useStore:()=>({getState:()=>({user:{profile:{id:auth.buyerId}}})})}));
+vi.mock('@/api/httpClient', async original => ({ ...await original<typeof import('@/api/httpClient')>(),
+  getApiSessionScope: () => auth.scope,
+  getApiSecurityIdentity: () => auth.buyerId ? `${auth.buyerId}:fixture-session-${auth.scope}:1:User` : null,
+  subscribeAccessToken: () => () => undefined,
+}));
 vi.mock('@/api/PaymentApi',()=>({paymentApi:{getPolicy:async()=>({paystack:{cardholderNameMatchMode:null}}),getBuyerPaymentStatus:(...args:unknown[])=>getBuyerPaymentStatus(...args)}}));
 const getMyOrders = vi.fn(async () => ({ items: [] as Array<Record<string, unknown>> }));
 const subscribe = () => () => undefined;
@@ -39,7 +45,7 @@ vi.mock('@/api/CustomOrderApi', async (importOriginal) => ({
 
 vi.mock('@/api/MessagingApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/MessagingApi')>(),
-  messagingApi: { getBulkOrderSummaries: vi.fn(async () => ({ items: [] })), getBulkCustomOrderSummaries: vi.fn(async () => ({ items: [] })) },
+  messagingApi: { reportDeliveryProblem: (...args: unknown[]) => reportDeliveryProblem(...args), getBulkOrderSummaries: vi.fn(async () => ({ items: [] })), getBulkCustomOrderSummaries: vi.fn(async () => ({ items: [] })) },
 }));
 
 vi.mock('@/hooks/useReviewRuntimeFlags', () => ({
@@ -105,6 +111,7 @@ describe('OrderDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auth.buyerId = 'buyer';
+    auth.scope = 1;
     auth.captureEnabled = false;
     auth.writeEnabled = true;
     resolveOrderAccess.mockResolvedValue({ destination: '/orders/order-1' });
@@ -219,7 +226,7 @@ describe('OrderDetail', () => {
     );
 
     await waitFor(() => {
-      expect(getMyOrder).toHaveBeenCalledWith('order-1');
+      expect(getMyOrder).toHaveBeenCalledWith('order-1', expect.objectContaining({ _authScope: 1, _securityIdentity: 'buyer:fixture-session-1:1:User' }));
     });
 
     expect(screen.queryByText('Order QR Code')).not.toBeInTheDocument();
@@ -344,6 +351,107 @@ describe('OrderDetail', () => {
     items: [],
     orderItems: [],
   };
+
+  it('submits an explicitly selected shipped delivery problem only once without confirming receipt', async () => {
+    getMyOrder.mockResolvedValue({ ...shippedOrder, buyerId: 'buyer', hasActiveOrderDispute: false });
+    reportDeliveryProblem.mockResolvedValue({ reviewPending: true, disputeId: 'case-1', messagePosted: null, finalReleaseAlreadyRecorded: true });
+    showOrder();
+    fireEvent.click(await screen.findByRole('button', { name: 'Report non-delivery or damage' }));
+    expect(reportDeliveryProblem).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Problem'), { target: { value: 'DAMAGE' } });
+    fireEvent.change(screen.getByLabelText('Describe the problem'), { target: { value: ' Synthetic package arrived damaged. ' } });
+    const submit = screen.getByRole('button', { name: 'Submit for review' });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(await screen.findByText('Delivery problem submitted for review')).toBeVisible();
+    expect(reportDeliveryProblem).toHaveBeenCalledTimes(1);
+    expect(reportDeliveryProblem).toHaveBeenCalledWith('order-1', { deliveryProblem: 'DAMAGE', description: 'Synthetic package arrived damaged.' }, { _authScope: 1, _securityIdentity: 'buyer:fixture-session-1:1:User' });
+    expect(screen.getByText(/final settlement release was already recorded/)).toBeVisible();
+    expect(screen.getByText(/update in Messages could not be confirmed/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Delivered & Confirmed' })).toBeEnabled();
+    expect(confirmMyOrderDelivery).not.toHaveBeenCalled();
+  });
+
+  it('restores a persisted review without another report and preserves voluntary receipt action', async () => {
+    getMyOrder.mockResolvedValue({ ...shippedOrder, buyerId: 'buyer', hasActiveOrderDispute: true });
+    showOrder();
+    expect(await screen.findByText('An order issue is under review')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Report non-delivery or damage' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delivered & Confirmed' })).toBeEnabled();
+    expect(reportDeliveryProblem).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { status: 'PENDING', buyerId: 'buyer', paymentStatus: 'PAID', hasActiveOrderDispute: false },
+    { status: 'SHIPPED', buyerId: 'buyer', paymentStatus: 'PENDING', hasActiveOrderDispute: false },
+    { status: 'SHIPPED', buyerId: 'other', paymentStatus: 'PAID', hasActiveOrderDispute: false },
+    { status: 'SHIPPED', buyerId: 'buyer', paymentStatus: 'PAID', hasActiveOrderDispute: undefined },
+  ])('does not offer a delivery report for ineligible or unknown state', async orderState => {
+    getMyOrder.mockResolvedValue({ ...shippedOrder, ...orderState });
+    showOrder();
+    await screen.findByText('Order progress');
+    expect(screen.queryByRole('button', { name: 'Report non-delivery or damage' })).not.toBeInTheDocument();
+    expect(reportDeliveryProblem).not.toHaveBeenCalled();
+  });
+
+  it('does not retry an uncertain reporting response or falsely claim review opened', async () => {
+    getMyOrder.mockResolvedValue({ ...shippedOrder, buyerId: 'buyer', hasActiveOrderDispute: false });
+    reportDeliveryProblem.mockRejectedValue(new Error('Synthetic connection lost'));
+    showOrder();
+    fireEvent.click(await screen.findByRole('button', { name: 'Report non-delivery or damage' }));
+    fireEvent.change(screen.getByLabelText('Problem'), { target: { value: 'NON_DELIVERY' } });
+    fireEvent.change(screen.getByLabelText('Describe the problem'), { target: { value: 'Synthetic parcel was not received.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    expect(await screen.findByText(/Submission could not be confirmed/)).toBeVisible();
+    expect(screen.queryByText('Delivery problem submitted for review')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Submit for review' })).not.toBeInTheDocument();
+    expect(reportDeliveryProblem).toHaveBeenCalledTimes(1);
+    expect(confirmMyOrderDelivery).not.toHaveBeenCalled();
+  });
+
+  it.each(['session rotation', 'actor switch'])('refuses a stale report action before rerender after %s', async change => {
+    getMyOrder.mockResolvedValue({ ...shippedOrder, buyerId: 'buyer', hasActiveOrderDispute: false });
+    showOrder();
+    fireEvent.click(await screen.findByRole('button', { name: 'Report non-delivery or damage' }));
+    fireEvent.change(screen.getByLabelText('Problem'), { target: { value: 'NON_DELIVERY' } });
+    fireEvent.change(screen.getByLabelText('Describe the problem'), { target: { value: 'Synthetic parcel not received.' } });
+    if (change === 'session rotation') auth.scope = 2;
+    else auth.buyerId = 'another-buyer';
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    expect(reportDeliveryProblem).not.toHaveBeenCalled();
+  });
+
+  it.each(['success', 'failure'])('ignores a late report %s after same-account session rotation', async outcome => {
+    let finish!: (value: unknown) => void;
+    let reject!: (reason: unknown) => void;
+    reportDeliveryProblem.mockImplementationOnce(() => new Promise((resolve, fail) => { finish = resolve; reject = fail; }));
+    getMyOrder.mockResolvedValue({ ...shippedOrder, buyerId: 'buyer', hasActiveOrderDispute: false });
+    showOrder();
+    fireEvent.click(await screen.findByRole('button', { name: 'Report non-delivery or damage' }));
+    fireEvent.change(screen.getByLabelText('Problem'), { target: { value: 'NON_DELIVERY' } });
+    fireEvent.change(screen.getByLabelText('Describe the problem'), { target: { value: 'Synthetic parcel not received.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    expect(reportDeliveryProblem).toHaveBeenCalledTimes(1);
+    auth.scope = 2;
+    await act(async () => {
+      if (outcome === 'success') finish({ reviewPending: true, disputeId: 'old-case', messagePosted: true, finalReleaseAlreadyRecorded: false });
+      else reject(new Error('old session'));
+    });
+    expect(screen.queryByText('Delivery problem submitted for review')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Submission could not be confirmed/)).not.toBeInTheDocument();
+    expect(reportDeliveryProblem).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not navigate a late order access result from an old session', async () => {
+    let finish!: (value: unknown) => void;
+    resolveOrderAccess.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    showOrder();
+    await waitFor(() => expect(resolveOrderAccess).toHaveBeenCalled());
+    auth.scope = 2;
+    await act(async () => { finish({ destination: '/profile?tab=orders' }); });
+    expect(screen.queryByText('/profile?tab=orders')).not.toBeInTheDocument();
+    expect(getMyOrder).not.toHaveBeenCalled();
+  });
 
   it('replaces the detail with completed standard orders only after confirmed delivery', async () => {
     getMyOrder.mockResolvedValue(shippedOrder);

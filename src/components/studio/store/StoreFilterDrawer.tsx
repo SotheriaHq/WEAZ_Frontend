@@ -10,6 +10,8 @@ import StudioProductLiveSearch, { type StoreLiveSearch } from './StudioProductLi
 
 export type StoreFilterOption = { value: string; label: string; icon?: string };
 
+export type StoreFilterSelection = { search: string; filters: Record<string, string> };
+
 export type StoreFilterGroup = {
   key: string;
   label: string;
@@ -29,6 +31,8 @@ type StoreFilterDrawerProps = {
   groups: StoreFilterGroup[];
   search?: string;
   onSearchChange?: (value: string) => void;
+  /** Optional atomic consumer; ordinary drawers retain the individual callbacks. */
+  onApply?: (selection: StoreFilterSelection) => void;
   liveSearch?: StoreLiveSearch;
   onClose: () => void;
 };
@@ -37,7 +41,7 @@ export function StoreFilterDrawer({ open, ...rest }: StoreFilterDrawerProps) {
   return open ? <OverlayPortal><StoreFilterDrawerPanel {...rest} /></OverlayPortal> : null;
 }
 
-function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, liveSearch, onClose }: Omit<StoreFilterDrawerProps, 'open'>) {
+function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, onApply, liveSearch, onClose }: Omit<StoreFilterDrawerProps, 'open'>) {
   const embedded = useEmbeddedSurface() === 'mobile-app';
   const panelRef = useRef<HTMLDivElement | null>(null);
   const gesture = useRef<number | null>(null);
@@ -58,10 +62,14 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, li
   const canReset = Boolean(draftSearch) || groups.some((group) => valueOf(group) !== group.defaultValue);
 
   const apply = () => {
-    if (draftSearch !== search) onSearchChange?.(draftSearch);
-    for (const group of groups) {
-      const next = valueOf(group);
-      if (next !== group.value) group.onChange(next);
+    if (onApply) {
+      onApply({ search: draftSearch, filters: Object.fromEntries(groups.map(group => [group.key, valueOf(group)])) });
+    } else {
+      if (draftSearch !== search) onSearchChange?.(draftSearch);
+      for (const group of groups) {
+        const next = valueOf(group);
+        if (next !== group.value) group.onChange(next);
+      }
     }
     onClose();
   };

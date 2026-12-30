@@ -47,6 +47,9 @@ vi.mock('@/api/httpClient', () => ({
   apiClient: { get: pending, post: pending, patch: pending, put: pending, delete: pending },
   invalidateGetDedupe: vi.fn(),
   getApiSessionScope: () => 1,
+  getApiSecurityIdentity: () => 'viewer:synthetic-session:0:User',
+  subscribeAccessToken: () => () => undefined,
+  refreshAccessToken: vi.fn().mockResolvedValue(null),
 }));
 vi.mock('@/query/queries', () => ({
   fetchCollectionDetailQuery: pending,

@@ -1,5 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Flag } from 'lucide-react';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import AuthRequiredPrompt from '@/components/auth/AuthRequiredPrompt';
 import { toast } from 'sonner';
 import Modal from '@/components/ui/Modal';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -19,14 +22,21 @@ interface ReportContentButtonProps {
   className?: string;
 }
 
-const ReportContentButton: React.FC<ReportContentButtonProps> = ({
+const ReportContentForm: React.FC<ReportContentButtonProps & { isAuthenticated: boolean }> = ({
   targetType,
   targetId,
   mediaId,
   label = 'Report',
   className,
+  isAuthenticated,
 }) => {
+  const active = useRef(true);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const [open, setOpen] = useState(false);
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const [reasons, setReasons] = useState<Array<{ value: string; label: string }>>([]);
   const [reasonCode, setReasonCode] = useState('');
   const [note, setNote] = useState('');
@@ -34,29 +44,38 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const selectedValidReason = reasons.some((reason) => reason.value === reasonCode);
+
   useEffect(() => {
     let mounted = true;
-    if (!open || reasons.length > 0) return;
+    if (!open || !isAuthenticated || reasons.length > 0) return;
 
     contentIntegrityApi.getReportReasonCodes()
       .then((response) => {
-        if (!mounted) return;
+        if (!mounted || !active.current) return;
         const payload = unwrapApiResponse<ContentReasonOption<ContentReportReasonCode>[]>(
           response.data as any,
         );
         setReasons(payload.map((reason) => ({ value: reason.code, label: reason.label })));
       })
       .catch(() => {
-        if (mounted) setError('Report reasons are unavailable right now.');
+        if (mounted && active.current) setError('Report reasons are unavailable right now.');
       });
 
     return () => {
       mounted = false;
     };
-  }, [open, reasons.length]);
+  }, [open, isAuthenticated, reasons.length]);
 
   const submitReport = async () => {
-    if (!reasonCode) {
+    if (!active.current) return;
+    if (!isAuthenticated) {
+      setOpen(false);
+      setShowAuthPrompt(true);
+      return;
+    }
+    if (submitting || submitted) return;
+    if (!selectedValidReason) {
       setError('Select a report reason.');
       return;
     }
@@ -70,13 +89,14 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
         reasonCode: reasonCode as ContentReportReasonCode,
         note: note.trim() || undefined,
       });
+      if (!active.current) return;
       const report = unwrapApiResponse<{ duplicate?: boolean }>(response.data as any);
       setSubmitted(true);
       toast.success(report?.duplicate ? 'Report already submitted' : 'Report submitted');
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Unable to submit report.');
+      if (active.current) setError(err?.response?.data?.message || 'Unable to submit report.');
     } finally {
-      setSubmitting(false);
+      if (active.current) setSubmitting(false);
     }
   };
 
@@ -84,14 +104,23 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (isAuthenticated) setOpen(true);
+          else setShowAuthPrompt(true);
+        }}
         disabled={submitted}
         className={className}
       >
         <Flag size={14} />
         {submitted ? 'Reported' : label}
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Report content" size="md" backdropStyle="light">
+      <AuthRequiredPrompt
+        isOpen={showAuthPrompt && !isAuthenticated}
+        onClose={() => setShowAuthPrompt(false)}
+        title="Sign in to report content"
+        description="Sign in to send a report to ARU for review."
+      />
+      <Modal open={open && isAuthenticated} onClose={() => setOpen(false)} title="Report content" size="md" backdropStyle="light">
         <div className="space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-300">
             Send this product or design media to ARU review. Reports do not remove content automatically.
@@ -133,7 +162,7 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
             <button
               type="button"
               onClick={() => void submitReport()}
-              disabled={submitting || submitted}
+              disabled={!isAuthenticated || !selectedValidReason || submitting || submitted}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
             >
               {submitting ? 'Reporting...' : 'Submit report'}
@@ -143,6 +172,16 @@ const ReportContentButton: React.FC<ReportContentButtonProps> = ({
       </Modal>
     </>
   );
+};
+
+// A report draft belongs to one actor and one exact target/media. Remount the
+// form at that boundary so private notes and late responses cannot cross it.
+const ReportContentButton: React.FC<ReportContentButtonProps> = (props) => {
+  const authenticated = useSelector((state: RootState) => state.user.isAuthenticated);
+  const actorId = useSelector((state: RootState) => state.user.profile?.id ?? null);
+  const isAuthenticated = Boolean(authenticated && actorId);
+  const scope = JSON.stringify([isAuthenticated ? actorId : null, props.targetType, props.targetId, props.mediaId ?? null]);
+  return <ReportContentForm key={scope} {...props} isAuthenticated={isAuthenticated} />;
 };
 
 export default ReportContentButton;

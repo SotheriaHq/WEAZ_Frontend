@@ -43,7 +43,7 @@ vi.mock('@/components/market/composed/MarketComposedRail', () => ({
   MarketComposedRail: ({ section }: { section: { key: string } }) => <section data-testid={`rail-${section.key}`} />,
 }));
 vi.mock('@/components/market/composed/MarketPagedListSection', () => ({
-  MarketPagedListSection: ({ beforeCatalog, showCatalog, topControls, leadingControls, previewLimit, viewAll, backHref }: { beforeCatalog: React.ReactNode; showCatalog: boolean; topControls: boolean; leadingControls: React.ReactNode; previewLimit?: number; viewAll?: React.ReactNode; backHref?: string }) => <>{topControls ? <div data-testid="market-top-controls" data-back-href={backHref}>{leadingControls}<button>Sort &amp; filter</button></div> : null}{beforeCatalog}{showCatalog ? <section data-testid="catalogue-grid" data-preview-limit={previewLimit}>{viewAll}</section> : null}</>,
+  MarketPagedListSection: ({ id, beforeCatalog, showCatalog, topControls, leadingControls, previewLimit, viewAll, backHref }: { id: string; beforeCatalog: React.ReactNode; showCatalog: boolean; topControls: boolean; leadingControls: React.ReactNode; previewLimit?: number; viewAll?: React.ReactNode; backHref?: string }) => <>{topControls ? <div data-testid="market-top-controls" data-back-href={backHref}>{leadingControls}<button>Sort &amp; filter</button></div> : null}{beforeCatalog}{showCatalog ? <section id={id} data-testid="catalogue-grid" data-preview-limit={previewLimit}>{viewAll}</section> : null}</>,
 }));
 vi.mock('@/features/market-v2/useMarketHome', () => ({
   useMarketHome: () => ({
@@ -118,8 +118,14 @@ describe('Market home layout stability', () => {
 
   it('offers the jump to sorted pieces only where something stands before them (D2-187)', () => {
     sort = 'price_desc';
-    const { unmount } = render(view());
-    expect(screen.getByRole('link', { name: 'Go to sorted pieces' })).toBeInTheDocument();
+    const { rerender, unmount } = render(view());
+    expect(screen.queryByRole('link', { name: 'Go to sorted pieces' })).not.toBeInTheDocument();
+    expect(document.getElementById('market-all-pieces')).toBeNull();
+    home = { ...home, page: { sections: [], epoch: 'e1' } };
+    rerender(view());
+    const jump = screen.getByRole('link', { name: 'Go to sorted pieces' });
+    expect(jump).toHaveAttribute('href', '#market-all-pieces');
+    expect(document.querySelector(jump.getAttribute('href')!)).toBe(screen.getByTestId('catalogue-grid'));
     unmount();
     render(view('/market?view=all'));
     expect(screen.queryByRole('link', { name: 'Go to sorted pieces' })).toBeNull();
