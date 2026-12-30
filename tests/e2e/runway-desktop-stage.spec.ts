@@ -19,7 +19,10 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean; sendScenario?:"retry"|"success"}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }, hydration?: { detailGate: Promise<void>; mediaGate: Promise<void>; detailRequested: number; mediaRequested: number }) {
+type CategoryProbe = { profileRequests: number; profileResolved: number; patchReads: number; invalidPatchReads: number; omitPersistedProfile?: boolean; profileGate?: Promise<void> };
+const categoryProbe = (): CategoryProbe => ({ profileRequests: 0, profileResolved: 0, patchReads: 0, invalidPatchReads: 0 });
+
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean; sendScenario?:"retry"|"success"}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }, hydration?: { detailGate: Promise<void>; mediaGate: Promise<void>; detailRequested: number; mediaRequested: number }, categoryCheck?: CategoryProbe) {
   const themedImage = (index:number) => theme==='dark' ? 'data:image/svg+xml;utf8,'+encodeURIComponent(decodeURIComponent(image(index).split(',')[1]).replaceAll('#eee5d8','#10131b').replaceAll('#b9a999','#202736')) : image(index);
   let oldRequested = false;
   let releaseOld = () => {};
@@ -30,7 +33,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
   const messageWrites:Array<{ path:string; payload:Record<string,unknown>; idempotencyKey:string|null }>=[];
   const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN',themePreference:theme}:null;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId,sid:'44444444-4444-4444-8444-444444444444',authVersion:0,role:'User'})).toString('base64url')+'.sig';
-  if(profile) await page.addInitScript(({profile,token})=>{localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile,token});
+  if(profile) await page.addInitScript(({profile,token,omitProfile})=>{localStorage.setItem('ARU_ACCESS_TOKEN',token);if(!omitProfile)localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile,token,omitProfile:Boolean(categoryCheck?.omitPersistedProfile)});
 
   await page.addInitScript((theme) => {
     const consent = JSON.stringify({version:'2026-04-20',essential:true,analytics:false,personalization:false,updatedAt:'2026-11-25T00:00:00Z'});
@@ -53,7 +56,28 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     const headers = {'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers'] ?? 'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
-    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')||path.endsWith('/users/me/profile')) return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+    if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')||path.endsWith('/users/me/profile')) {
+      if(categoryCheck&&profile&&path.endsWith('/auth/profile')){
+        categoryCheck.profileRequests++;
+        if(categoryCheck.profileGate)await categoryCheck.profileGate;
+        categoryCheck.profileResolved++;
+      }
+      return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+    }
+    // Current Backend PatchingService.checkPatchBatch only reads exact
+    // requester/target connections. Validate the synthetic actor/IDs rather
+    // than treating arbitrary POST calls as harmless.
+    if(categoryCheck&&path==='/brands/patches/check/batch'&&req.method()==='POST'){
+      let targets:unknown;
+      try{targets=req.postDataJSON()?.targetIds;}catch{/* invalid fixture request */}
+      if(profile?.type!=='REGULAR'||req.headers()['authorization']!==`Bearer ${token}`||
+          !Array.isArray(targets)||targets.length!==1||targets[0]!==brandId){
+        categoryCheck.invalidPatchReads++;
+        return route.fulfill({status:400,headers,contentType:'application/json',body:JSON.stringify({message:'Unexpected synthetic patch read'})});
+      }
+      categoryCheck.patchReads++;
+      return ok({items:[{targetId:brandId,isPatched:false}]});
+    }
     if(path.endsWith('/users/me/runway-guide/mark') && req.method()==='POST') {
       if (!profile || !guideState) return ok({});
       guideState.requests += 1;
@@ -879,17 +903,23 @@ for(const theme of ['light','dark'] as const){
     test(`Runway initial category selection has neutral ink and no coloured highlight (${width}, ${theme})`,async({page})=>{
       await page.setViewportSize({width,height:850});
       const auth=theme==='dark'?{type:'REGULAR' as const,existing:true}:undefined;
-      await installMocks(page,false,false,auth,width===390,theme,auth?{seen:true,requests:0}:undefined);
+      const currentProbe=categoryProbe();
+      await installMocks(page,false,false,auth,width===390,theme,auth?{seen:true,requests:0}:undefined,undefined,currentProbe);
       // The guest already saw the guide in this disposable fixture. No app
       // control is clicked and no real browser/profile storage is touched.
       await page.addInitScript(()=>localStorage.setItem('wiez_tour_runway_web:guest','1'));
       const domainWrites:string[]=[];
       page.on('request',req=>{
         const path=new URL(req.url()).pathname;
+        if(req.method()==='POST'&&path==='/brands/patches/check/batch')return; // separately asserted exact actor and payload by currentProbe
         if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:saved|patches|orders|checkout|payments|messaging)(?:\/|$)/.test(path))domainWrites.push(req.method()+' '+path);
       });
       await page.goto('/runway');
       await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+      if(auth){
+        await expect.poll(()=>currentProbe.profileResolved).toBeGreaterThan(0);
+        if(width===1363)await expect(page.getByRole('button',{name:'Profile menu',exact:true})).toBeVisible();
+      }
       const activeName=auth?'Discover':'Explore',inactiveName=auth?'Explore':'Discover';
       const active=page.getByRole('button',{name:activeName,exact:true});
       const inactive=page.getByRole('button',{name:inactiveName,exact:true});
@@ -897,7 +927,7 @@ for(const theme of ['light','dark'] as const){
       await expect(active).toHaveAttribute('aria-pressed','true');
       await expect(inactive).toHaveAttribute('aria-pressed','false');
       await expect.poll(()=>active.evaluate(el=>parseFloat(getComputedStyle(el).scale)||1)).toBe(1.04);
-      const read=async(control:typeof active)=>control.evaluate(el=>{
+      const read=async(control:typeof active)=>control.evaluate(async el=>{
         const s=getComputedStyle(el),n=el as HTMLElement,r=n.getBoundingClientRect();
         const neutral=(value:string)=>{
           if(value==='none'||value==='transparent')return true;
@@ -905,10 +935,34 @@ for(const theme of ['light','dark'] as const){
           if(!colors.length)return false;
           return colors.every(m=>{const v=m[1].match(/-?\d*\.?\d+/g)?.map(Number)??[];return v.length>=3&&(v[3]===0||Math.max(...v.slice(0,3))-Math.min(...v.slice(0,3))<=1);});
         };
+        const background=s.backgroundColor,image=s.backgroundImage,shadow=s.boxShadow;
+        const neutralTexture=async(value:string)=>{
+          if(value==='none'||value==='transparent')return true;
+          if(!value.startsWith('url('))return neutral(value);
+          // The stage's generated lens is a small grayscale PNG, not an
+          // arbitrary URL or any coloured image. Decode every visible pixel.
+          const match=value.match(/^url\("?((?:data:image\/png;base64,)[A-Za-z0-9+/=]+)"?\)$/);
+          if(!match)return false;
+          const texture=new Image();texture.src=match[1];
+          try{await texture.decode();}catch{return false;}
+          if(texture.naturalWidth<1||texture.naturalHeight<1||texture.naturalWidth*texture.naturalHeight>65536)return false;
+          const canvas=document.createElement('canvas');
+          canvas.width=texture.naturalWidth;canvas.height=texture.naturalHeight;
+          const ctx=canvas.getContext('2d');if(!ctx)return false;
+          ctx.drawImage(texture,0,0);
+          const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+          let visible=0;
+          for(let i=0;i<data.length;i+=4){
+            if(data[i+3]===0)continue;
+            visible++;
+            if(Math.max(data[i],data[i+1],data[i+2])-Math.min(data[i],data[i+1],data[i+2])>1)return false;
+          }
+          return visible>0;
+        };
         const context=document.createElement('canvas').getContext('2d');
         let canonicalInk=false;
         if(context){context.fillStyle=s.getPropertyValue('--text-primary').trim();const want=context.fillStyle;context.fillStyle=s.color;canonicalInk=context.fillStyle===want;}
-        return {offset:[n.offsetLeft,n.offsetTop,n.offsetWidth,n.offsetHeight],rect:[r.left,r.top,r.width,r.height],scale:parseFloat(s.scale)||1,stroke:parseFloat(s.webkitTextStrokeWidth)||0,weight:Number(s.fontWeight),color:s.color,canonicalInk,neutralInk:neutral(s.color),background:s.backgroundColor,image:s.backgroundImage,shadow:s.boxShadow,borderWidth:s.borderTopWidth,neutralPaint:neutral(s.backgroundColor)&&neutral(s.backgroundImage)&&neutral(s.boxShadow),hit:(()=>{const top=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);return !!top&&el.contains(top);})()};
+        return {offset:[n.offsetLeft,n.offsetTop,n.offsetWidth,n.offsetHeight],rect:[r.left,r.top,r.width,r.height],scale:parseFloat(s.scale)||1,stroke:parseFloat(s.webkitTextStrokeWidth)||0,weight:Number(s.fontWeight),color:s.color,canonicalInk,neutralInk:neutral(s.color),background,image,shadow,borderWidth:s.borderTopWidth,neutralPaint:neutral(background)&&await neutralTexture(image)&&neutral(shadow),hit:(()=>{const top=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);return !!top&&el.contains(top);})()};
       });
       const first=await Promise.all([read(active),read(inactive)]);
       await page.waitForTimeout(300);
@@ -928,7 +982,53 @@ for(const theme of ['light','dark'] as const){
         expect(a.neutralInk).toBe(true);
         expect(a.neutralPaint,`actual stage selection paint: ${a.background}; ${a.image}; ${a.shadow}`).toBe(true);
       }
+      expect(currentProbe.invalidPatchReads).toBe(0);
+      if(auth&&width===1363)await expect.poll(()=>currentProbe.patchReads).toBeGreaterThan(0);
+      if(!auth)expect(currentProbe.patchReads).toBe(0);
       expect(domainWrites).toEqual([]);
     });
   }
+}
+
+
+// Force direct-route hydration from a real token-only fixture. No user account,
+// credentials, device or provider is involved; every API stays intercepted.
+for(const explicitChoice of [false,true]){
+  test(`Runway confirmed actor hydration ${explicitChoice?'preserves an explicit valid category':'applies the authenticated default once'}`,async({page})=>{
+    await page.setViewportSize({width:1363,height:850});
+    let releaseProfile!:()=>void;
+    const probe=categoryProbe();
+    probe.omitPersistedProfile=true;
+    probe.profileGate=new Promise<void>(resolve=>{releaseProfile=resolve;});
+    await installMocks(page,false,false,{type:'REGULAR',existing:true},false,'dark',{seen:true,requests:0},undefined,probe);
+    await page.addInitScript(()=>localStorage.setItem('wiez_tour_runway_web:guest','1'));
+    const writes:string[]=[];
+    page.on('request',req=>{
+      const path=new URL(req.url()).pathname;
+      if(req.method()==='POST'&&path==='/brands/patches/check/batch')return;
+      if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:saved|patches|orders|checkout|payments|messaging)(?:\/|$)/.test(path))writes.push(req.method()+' '+path);
+    });
+    try{
+      await page.goto('/runway');
+      await expect.poll(()=>probe.profileRequests).toBeGreaterThan(0);
+      await expect(page.getByRole('button',{name:'Explore',exact:true})).toHaveAttribute('aria-pressed','true');
+      if(explicitChoice){
+        const choice=page.getByRole('button',{name:'Adire',exact:true});
+        await choice.click();
+        await expect(choice).toHaveAttribute('aria-pressed','true');
+      }
+      expect(probe.profileResolved).toBe(0);
+      releaseProfile();
+      await expect.poll(()=>probe.profileResolved).toBeGreaterThan(0);
+      await expect(page.getByRole('button',{name:'Profile menu',exact:true})).toBeVisible();
+      await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(true);
+      const selected=page.getByRole('button',{name:explicitChoice?'Adire':'Discover',exact:true});
+      await expect(selected).toHaveAttribute('aria-pressed','true');
+      await expect(page.getByRole('button',{name:'Explore',exact:true})).toHaveAttribute('aria-pressed','false');
+      await page.setViewportSize({width:1280,height:850});
+      await expect(selected).toHaveAttribute('aria-pressed','true');
+      expect(probe.invalidPatchReads).toBe(0);
+      expect(writes).toEqual([]);
+    }finally{releaseProfile();}
+  });
 }
