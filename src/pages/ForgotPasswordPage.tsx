@@ -80,10 +80,11 @@ const ForgotPasswordPage: React.FC = () => {
 
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="space-y-2">
-                    <label className="text-xs font-medium auth-label uppercase tracking-wider ml-1">
+                    <label htmlFor="forgot-password-email" className="text-xs font-medium auth-label uppercase tracking-wider ml-1">
                       Email Address
                     </label>
                     <input
+                      id="forgot-password-email"
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}

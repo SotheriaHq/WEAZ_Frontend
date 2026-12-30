@@ -21,6 +21,8 @@ export interface MarketCatalogGridProps {
   empty: React.ReactNode;
   exhausted: React.ReactNode;
   columnsClassName?: string;
+  /** Finite home preview must measure its real card heights before View All is exposed. */
+  stablePreview?: boolean;
 }
 
 const DEFAULT_COLUMNS = 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4';
@@ -39,6 +41,7 @@ export function MarketCatalogGrid({
   empty,
   exhausted,
   columnsClassName = DEFAULT_COLUMNS,
+  stablePreview = false,
 }: MarketCatalogGridProps) {
   const observe = useMarketImpressions(context, onTrackSignal);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -86,7 +89,7 @@ export function MarketCatalogGrid({
         {items.map((item, index) => (
           <li
             key={`${item.entityType}:${item.id}`}
-            className="[contain-intrinsic-size:auto_420px] [content-visibility:auto]"
+            className={stablePreview ? undefined : "[contain-intrinsic-size:auto_420px] [content-visibility:auto]"}
           >
             <MarketCardCell
               item={item}

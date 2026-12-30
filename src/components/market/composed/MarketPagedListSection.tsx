@@ -222,6 +222,7 @@ export function MarketPagedListSection({
               onTrackSignal={onTrackSignal}
               onOpen={onOpen}
               columnsClassName={topControls ? undefined : GRID_COLUMNS_WITH_PANEL}
+              stablePreview={topControls && previewLimit !== undefined}
               empty={
                 <div className="space-y-3 rounded-3xl bg-black/[0.04] p-10 text-center dark:bg-white/[0.06]">
                   <p className="text-base font-bold text-[color:var(--wiez-text-primary)]">
@@ -237,7 +238,7 @@ export function MarketPagedListSection({
               exhausted={null}
             />
           )}
-          {viewAll ? <div className="mt-3 flex justify-end">{viewAll}</div> : null}
+          {viewAll && (previewLimit === undefined || (list.firstPage && !list.isLoading)) ? <div className="mt-3 flex justify-end">{viewAll}</div> : null}
         </div>
       </div> : null}
 
