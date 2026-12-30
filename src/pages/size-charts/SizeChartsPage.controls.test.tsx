@@ -57,7 +57,7 @@ it('uses UK for a guest and keeps chart exploration local without protected read
   expect(screen.getByText('Active Preference: UK')).toBeVisible();
   expect(api.getDisplayChartPreference).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'International Chart Family' }));
-  fireEvent.click(await screen.findByRole('option', { name: 'US', exact: true }));
+  fireEvent.click(await screen.findByRole('option', { name: 'US' }));
   expect(screen.getByText('Active Preference: US')).toBeVisible();
   expect(api.getDisplayChartPreference).not.toHaveBeenCalled();
   expect(api.updateDisplayChartPreference).not.toHaveBeenCalled();
@@ -71,7 +71,7 @@ it('does not read preference during session restoration, then restores the authe
   view.rerender(<MemoryRouter><SizeChartsPage /></MemoryRouter>);
   await waitFor(() => expect(api.getDisplayChartPreference).toHaveBeenCalledTimes(1));
   fireEvent.click(screen.getByRole('button', { name: 'International Chart Family' }));
-  fireEvent.click(await screen.findByRole('option', { name: 'US', exact: true }));
+  fireEvent.click(await screen.findByRole('option', { name: 'US' }));
   expect(api.updateDisplayChartPreference).toHaveBeenCalledWith(expect.objectContaining({ displayChartFamily: 'US' }));
 });
 
