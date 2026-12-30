@@ -5,13 +5,11 @@ const email = 'fixture-signin@example.test';
 
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [390, 1363]) {
-    test(`Sign-in password is borderless with stable rounded geometry (${width}, ${theme})`, async ({ page }) => {
+    test(`Sign-in password is borderless with stable rounded geometry (${width}, ${theme === 'dark' ? 'embedded dark' : 'guest light'})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 936 });
-      await page.addInitScript(({ theme }) => {
-        localStorage.setItem('theme', theme);
-        localStorage.setItem('wiez.theme', theme);
+      await page.addInitScript(() => {
         localStorage.setItem('aru.consent', JSON.stringify({ version: 1, decidedAt: new Date().toISOString(), analytics: false, thirdPartySignIn: false }));
-      }, { theme });
+      });
       const writes: string[] = [];
       const eligibility: unknown[] = [];
       await page.route('**/*', async route => {
@@ -30,7 +28,8 @@ for (const theme of ['light', 'dark'] as const) {
         if (path.includes('/auth/') || path.endsWith('/users/me')) return ok({},401);
         return ok({});
       });
-      await page.goto('/login');
+      // Signed-out ordinary Web is light by default; embedded WebView supports an explicit theme.
+      await page.goto(theme === 'dark' ? '/login?surface=mobile-app&theme=dark' : '/login');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const password = page.locator('#login-password');
       await expect(password).toHaveCount(0);
@@ -66,8 +65,8 @@ for (const theme of ['light', 'dark'] as const) {
       // Local blank-submit validation only; the request guard rejects every actual login.
       await page.getByRole('button',{name:'Sign In',exact:true}).click();
       await expect(password).toHaveAttribute('aria-invalid','true');
-      await expect(page.getByRole('alert')).toHaveText(/Password is required/);
-      await expect(password).not.toHaveClass(/\bwiez-lg-borderless\b/);
+      await expect(page.locator('#login-password-error')).toHaveText(/Password is required/);
+      await expect(password).toHaveClass(/\berror\b/);
       await expect(password).toHaveCSS('border-top-width','1px');
       expect(eligibility).toHaveLength(1);
       expect(eligibility[0]).toMatchObject({email});
