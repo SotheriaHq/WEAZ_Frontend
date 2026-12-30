@@ -67,8 +67,12 @@ describe('device session modal', () => {
     expect(await within(modal).findByRole('alert')).toHaveTextContent('could not be refreshed');
     vi.mocked(SecuritySessionsApi.sessions).mockResolvedValue({ items: [], nextCursor: null });
     fireEvent.click(within(modal).getByRole('button', { name: 'Retry sessions' }));
-    expect(await within(modal).findByText('No active sessions on this page.')).toBeVisible();
-    expect(within(modal).getByText('No recent sign-in history on this page.')).toBeVisible();
+    // The real Modal enters at opacity zero; presence alone does not prove visibility.
+    await waitFor(() => {
+      expect(within(modal).getByText('No active sessions on this page.')).toBeVisible();
+      expect(within(modal).getByText('No recent sign-in history on this page.')).toBeVisible();
+      expect(within(modal).queryByRole('alert')).toBeNull();
+    });
   });
   it('preserves older/newest paging and reopens at the newest page', async () => {
     vi.mocked(SecuritySessionsApi.sessions).mockImplementation(async (_scope, _device, cursor) => cursor

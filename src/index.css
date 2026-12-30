@@ -4029,6 +4029,48 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   .aru-public-product-footer .aru-public-product-action { width: auto; }
   .aru-public-product-footer .aru-public-bag-it { flex: 0 0 max-content; }
 }
+/* Market rail/grid cards keep a flexible price track and a compact Bag It
+   beside it, even when a card is narrower than the public Store breakpoint. */
+.aru-market-product-footer .aru-product-tile-footer {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: end;
+  column-gap: 0.25rem;
+}
+.aru-market-product-footer .aru-product-tile-footer-actions { flex-wrap: nowrap; }
+.aru-market-product-footer .aru-market-bag-it {
+  flex: 0 0 max-content;
+  min-width: max-content;
+  min-height: 36px;
+}
+.aru-market-product-footer .aru-market-bag-it [data-bag-it-label] {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+@container (max-width: 11rem) {
+  .aru-market-product-footer .aru-market-bag-it {
+    padding-inline: 0.125rem;
+    gap: 0.125rem;
+    letter-spacing: normal;
+  }
+  .aru-market-product-footer .aru-market-bag-it .wiez-bag-it-chip { width: 14px; }
+  .aru-market-product-footer .aru-market-bag-it [data-bag-it-arrow] { display: none; }
+  .aru-market-product-footer .aru-market-product-action:has([data-orders-off-stamp]) .aru-market-bag-it { min-width: 3.2rem; }
+  .aru-market-product-footer [data-orders-off-stamp] > span { padding-inline: 0.2rem; }
+  .aru-market-product-footer [data-product-tile-footer-price] > div { row-gap: 0; }
+  .aru-market-product-footer .aru-price-current { font-size: 0.875rem; line-height: 1.1; }
+  .aru-market-product-footer .aru-price-former { line-height: 1.15; }
+}
+
+/* Preserve the photograph's 100/148 frame and action geometry on narrow
+   Market rails: remove only spare top and inter-section metadata space.
+   The composed product grid uses .grid, while the rail uses .flex. */
+@media (max-width: 639px) {
+  [data-market-return-rail].flex [data-market-card-media] + [data-public-product-body]:has(> .aru-market-product-footer) {
+    padding-top: 0.125rem;
+    gap: 0.125rem;
+  }
+}
+
 /* Studio owners always see price and Bag It beside one another. The price
    keeps the flexible track; the control compacts to its glyph if necessary. */
 .aru-studio-product-footer .aru-product-tile-footer {
