@@ -51,6 +51,9 @@ jobs:
       - name: Admin finance dates and responsive containment regression
         run: npx playwright test --config playwright.admin-finance-presentation.config.ts
 
+      - name: Admin account view selector neutral geometry
+        run: npx playwright test --config playwright.desktop-regression.config.ts admin-account-view-selection.spec.ts
+
       - name: Runway Stage restoration isolated browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'the Stage view control restores the selected design and panel geometry after Gallery'
 
@@ -59,6 +62,9 @@ jobs:
 
       - name: Isolated persisted product image sequence browser regression
         run: npx playwright test --config playwright.studio-create-product.config.ts --grep 'persisted sequence reorder|unsaved view-slot swap defers sequence reorder'
+
+      - name: Owner profile selected tab and panel geometry
+        run: npx playwright test --config playwright.quick-share.config.ts --grep 'owner profile tabs preserve stable selected geometry and panel identity'
 
       - name: Compact Studio Reviews
         run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx src/components/reviews/reviewDisplay.test.ts src/pages/account/MyReviewsPage.test.tsx src/pages/account/myReviewPresentation.test.ts
@@ -162,7 +168,7 @@ jobs:
         run: npx vitest run src/components/runway/DesktopRunwayFeed.test.tsx src/components/runway/RunwayReelsFeed.test.tsx src/components/designs/DesignCommentsPanel.navigation.test.tsx src/components/designs/DesignCard.test.tsx
 
       - name: Mobile owner catalogue and About presentation
-        run: npx vitest run src/pages/catalog/Catalog.phase3.test.ts src/components/profile/tabs/AboutTab.test.tsx src/components/reviews/ReviewsTab.audience.test.tsx
+        run: npx vitest run src/pages/catalog/Catalog.phase3.test.ts src/components/profile/tabs/AboutTab.test.tsx src/components/reviews/ReviewsTab.audience.test.tsx src/pages/profile/tabs/SavedTab.audience.test.tsx src/utils/savedItemRoute.test.ts
       - name: Brand location cascade and explicit dependent clearing
         run: npx vitest run src/components/profile/EditProfileModal.test.tsx
 

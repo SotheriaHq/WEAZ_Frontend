@@ -15,15 +15,16 @@ const collections=names.map((title,i)=>({
 }));
 const liveProductId='33333333-3333-4333-8333-333333333333';
 const liveProduct={id:liveProductId,brandId,name:'Navy handwoven ceremony garment with a deliberately long readable title',title:'Navy handwoven ceremony garment with a deliberately long readable title',description:'Synthetic product',price:82000,currency:'NGN',totalStock:6,isActive:true,publicationStatus:'PUBLISHED',images:[cover],thumbnail:cover,variants:[],sizes:[],colors:[],brand:{id:brandId,name:'Fixture Atelier',ownerId:brandId,isStoreOpen:true}};
-async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded",liveProducts=false){
+async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded",liveProducts=false,theme?: "light" | "dark"){
   let mode = initialMode;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify(liveProducts?{sub:brandId,sid:'22222222-2222-4222-8222-222222222222',authVersion:1,role:'User'}:{sub:brandId})).toString('base64url')+'.sig';
-  await page.addInitScript(({profile,tokenValue})=>{
+  const profile=theme?{...user,themePreference:theme}:user;
+  await page.addInitScript(({profile,tokenValue,initialTheme})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  },{profile:user,tokenValue:token});
+    localStorage.setItem('theme',initialTheme);
+    localStorage.setItem('wiez.theme',initialTheme);
+  },{profile,tokenValue:token,initialTheme:theme??'light'});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -35,7 +36,7 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(!['GET','HEAD'].includes(req.method())&&!path.endsWith('/auth/refresh'))return route.abort();
-    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:profile,...profile});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/brands/'+brandId+'/verification'))return ok({verificationStatus:'APPROVED'});
     if(path.endsWith('/store-collections/user/'+brandId)){
@@ -210,3 +211,77 @@ for(const width of [320,360,390,430]){
   await expect(page.getByRole('heading',{name:liveProduct.name,exact:true})).toBeVisible({timeout:15000});
  });
 }
+
+test.describe('Desktop Studio neutral navigation',()=> {
+  test.use({ serviceWorkers:'block' });
+  for (const theme of ['light','dark'] as const) {
+    test(`Studio desktop current section is neutral without clipping or route changes (${theme})`,async({page})=>{
+      await page.setViewportSize({width:1363,height:936});
+      await installOwnerMocks(page,'loaded',false,theme);
+      const writes:string[]=[];
+      const mockedNoticeClaims:unknown[]=[];
+      await page.route('**/*',async route=>{
+        const req=route.request(), path=new URL(req.url()).pathname;
+        // Existing Studio shell claims its subscription notice on owner boot.
+        // Stub only the exact synthetic actor's empty claim, never send it.
+        // Dismissal, billing changes and every other mutation remain rejected.
+        if(req.method()==='POST'&&path===`/brands/${brandId}/subscription/notice`){
+          const payload=req.postDataJSON();
+          if(payload&&typeof payload==='object'&&!Array.isArray(payload)&&Object.keys(payload).length===0){
+            mockedNoticeClaims.push(payload);
+            return route.fulfill({status:200,headers:{'access-control-allow-origin':origin,
+              'access-control-allow-credentials':'true'},contentType:'application/json',
+              body:JSON.stringify({statusCode:200,message:'OK',data:{notice:null}})});
+          }
+        }
+        if(!['GET','HEAD','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh')){
+          writes.push(req.method()+' '+path);return route.abort();
+        }
+        return route.fallback();
+      });
+      await page.goto('/studio?tab=analytics');
+      await dismissConsent(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+      const nav=page.getByRole('navigation',{name:'Studio sections',exact:true});
+      const analytics=nav.getByRole('button',{name:'Analytics',exact:true});
+      const orders=nav.getByRole('button',{name:'Orders',exact:true});
+      await expect(analytics).toHaveAttribute('aria-current','page');
+      await expect(orders).toBeEnabled();
+      const offsets=()=>nav.getByRole('button').evaluateAll(nodes=>nodes.map(n=>{
+        const e=n as HTMLElement;return [e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight];
+      }));
+      const baseline=await offsets();
+      const verify=async(chosen:typeof analytics,other:typeof analytics)=>{
+        await expect(chosen).toHaveAttribute('aria-current','page');
+        await expect(other).not.toHaveAttribute('aria-current','page');
+        await expect(chosen).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+        await expect(chosen).toHaveCSS('background-image','none');
+        await expect(chosen).toHaveCSS('box-shadow','none');
+        await expect(chosen).toHaveCSS('scale','1.04');
+        await expect.poll(()=>chosen.evaluate(e=>parseFloat(getComputedStyle(e).webkitTextStrokeWidth))).toBeGreaterThan(0);
+        await expect.poll(()=>other.evaluate(e=>parseFloat(getComputedStyle(e).webkitTextStrokeWidth))).toBe(0);
+        expect(await offsets()).toEqual(baseline);
+        const safe=await nav.evaluate(node=>{
+          const aside=node.closest('aside');if(!aside)return false;
+          const frame=aside.getBoundingClientRect(), rs=[...node.querySelectorAll('button')].map(x=>x.getBoundingClientRect());
+          return rs.every((r,i)=>r.left>=frame.left-1&&r.right<=frame.right+1&&r.top>=frame.top-1&&r.bottom<=frame.bottom+1&&(i===0||r.top>=rs[i-1].bottom-1));
+        });
+        expect(safe).toBe(true);
+      };
+      await verify(analytics,orders);
+      await orders.focus();await expect(orders).toBeFocused();await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/studio\?tab=orders$/);
+      await expect(page.getByRole('navigation',{name:'Order types'})).toBeVisible();
+      await orders.evaluate(e=>(e as HTMLElement).blur());
+      await verify(orders,analytics);
+      await analytics.focus();await expect(analytics).toBeFocused();await page.keyboard.press('Space');
+      await expect(page).toHaveURL(/\/studio\?tab=analytics$/);
+      await expect(page.getByRole('group',{name:'Analytics period'})).toBeVisible();
+      await analytics.evaluate(e=>(e as HTMLElement).blur());
+      await verify(analytics,orders);
+      expect(mockedNoticeClaims.length).toBeGreaterThan(0);
+      expect(mockedNoticeClaims.length).toBeLessThanOrEqual(6);
+      expect(writes).toEqual([]);
+    });
+  }
+});

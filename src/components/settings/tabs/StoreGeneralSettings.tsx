@@ -323,13 +323,14 @@ const StoreGeneralSettingsContent: React.FC = () => {
                       type="button"
                       onClick={() => toggleCategory(cat.value)}
                       disabled={isDisabled || isLoading}
+                      aria-pressed={isSelected}
                       className={
                         'rounded-full px-3 py-1.5 text-xs font-medium border transition-all ' +
                         (isSelected
-                          ? 'bg-purple-600 text-white border-purple-600'
+                          ? 'aru-selected text-theme'
                           : isDisabled
                             ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed dark:bg-white/10'
-                            : 'bg-gray-50 text-gray-700 border-gray-200 hover:text-purple-600 dark:bg-white/5 dark:text-gray-300')
+                            : 'bg-gray-50 text-gray-700 border-gray-200 hover:text-theme dark:bg-white/5 dark:text-gray-300')
                       }
                     >
                       {cat.label}

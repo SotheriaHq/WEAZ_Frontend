@@ -64,7 +64,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
             <h2 className="text-sm font-bold text-black dark:text-white uppercase tracking-wider">Studio</h2>
           </div>
 
-          <nav className="space-y-1 px-3">
+          <nav aria-label="Studio sections" className="space-y-1 px-3">
             {groups.map((group) => (
               <div key={group.title}>
                 <div className="space-y-1">
@@ -77,6 +77,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
                         key={key}
                         type="button"
                         disabled={Boolean(isLocked)}
+                        aria-current={isActive && !isLocked ? 'page' : undefined}
                         onClick={() => {
                           if (!isLocked) {
                             handleSelect(key, path);
@@ -86,8 +87,8 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({ active, onSelect }
                           isLocked
                             ? 'cursor-not-allowed opacity-50'
                             : isActive
-                              ? 'bg-gradient-to-r from-purple-500/18 via-purple-500/10 to-transparent font-semibold text-purple-700 dark:text-purple-300 shadow-[0_4px_16px_rgba(168,85,247,0.18)] dark:shadow-[0_4px_20px_rgba(168,85,247,0.25)]'
-                              : 'text-gray-700 hover:bg-purple-500/[0.06] hover:text-black dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white'
+                              ? 'aru-selected'
+                              : 'text-gray-700 hover:bg-black/[0.04] dark:text-gray-300 dark:hover:bg-white/[0.06]'
                         }`}
                         title={isLocked ? 'Complete store setup to unlock this section' : label}
                         aria-label={key === 'messages' && unreadMessages > 0 ? `Messages, ${unreadMessages} unread` : undefined}

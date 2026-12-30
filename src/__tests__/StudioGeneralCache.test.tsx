@@ -21,6 +21,49 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); client.clear(); });
 describe('Studio profile cache', () => {
+  it('uses neutral selected Brand focus roles without changing selection limits or saving', async () => {
+    const initialTags = ['womenswear', 'menswear', 'unisex', 'kidswear'];
+    api.general.mockResolvedValue({ ...settings(), tags: initialTags });
+    render(ui());
+    await screen.findByDisplayValue('Ada Studio');
+    const womenswear = screen.getByRole('button', { name: 'Womenswear' });
+    const couture = screen.getByRole('button', { name: 'Couture' });
+    const bridal = screen.getByRole('button', { name: 'Bridal' });
+    const assertSelected = (button: HTMLElement) => {
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      expect(button.classList.contains('aru-selected')).toBe(true);
+      expect(button.className).not.toMatch(/\b(?:bg|border|text|ring)-purple-\d+/);
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+    };
+    assertSelected(womenswear);
+    expect(couture.getAttribute('aria-pressed')).toBe('false');
+    expect(couture.classList.contains('aru-selected')).toBe(false);
+    expect(couture.className).not.toMatch(/\b(?:bg|border|text|ring)-purple-\d+/);
+    expect((couture as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(couture);
+    assertSelected(couture);
+    expect(screen.getByText('5 of 5 selected')).toBeTruthy();
+    expect(bridal.getAttribute('aria-pressed')).toBe('false');
+    expect((bridal as HTMLButtonElement).disabled).toBe(true);
+    expect(bridal.classList.contains('aru-selected')).toBe(false);
+    fireEvent.click(bridal);
+    expect(screen.getByText('5 of 5 selected')).toBeTruthy();
+
+    fireEvent.click(womenswear);
+    expect(womenswear.getAttribute('aria-pressed')).toBe('false');
+    expect(womenswear.classList.contains('aru-selected')).toBe(false);
+    expect(screen.getByText('4 of 5 selected')).toBeTruthy();
+    expect((bridal as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(bridal);
+    assertSelected(bridal);
+    expect(screen.getByText('5 of 5 selected')).toBeTruthy();
+    expect(api.saveProfile).not.toHaveBeenCalled();
+    expect(api.savePolicies).not.toHaveBeenCalled();
+    expect(api.name).not.toHaveBeenCalled();
+    expect(api.open).not.toHaveBeenCalled();
+    expect(api.close).not.toHaveBeenCalled();
+  });
   it('paints a fresh revisit immediately without another request', async () => {
     render(ui()); await screen.findByDisplayValue('Ada Studio'); cleanup(); render(ui());
     expect(screen.getByDisplayValue('Ada Studio')).toBeTruthy(); expect(api.general).toHaveBeenCalledTimes(1);
