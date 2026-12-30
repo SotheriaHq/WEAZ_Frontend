@@ -59,6 +59,9 @@ jobs:
       - name: Measurement guide selector neutral geometry
         run: npx playwright test --config playwright.desktop-regression.config.ts measurement-guide-selector.spec.ts
 
+      - name: Collections access neutral role navigation
+        run: npx playwright test --config playwright.desktop-regression.config.ts collection-access-selector.spec.ts
+
       - name: Sign-in password field borderless geometry
         run: npx playwright test --config playwright.desktop-regression.config.ts login-password-borderless.spec.ts
 

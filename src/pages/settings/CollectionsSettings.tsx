@@ -182,17 +182,17 @@ const CollectionsSettings: React.FC = () => {
             </p>
           </div>
           
-      <div className="mb-4 inline-flex rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700" role="tablist" aria-label="Collections access tabs">
+      <div className="mb-4 inline-flex max-w-full flex-wrap gap-2" role="tablist" aria-label="Collections access tabs">
         {isBrand ? (
           <>
             {[{k:'requests',label:'Pending Requests'},{k:'approved',label:'Approved'}].map((opt:any) => (
-              <button key={opt.k} role="tab" aria-selected={tab===opt.k} onClick={() => setTab(opt.k)} className={`px-4 py-1.5 text-sm font-medium transition-colors ${tab===opt.k?'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-indigo-600 text-white':'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>{opt.label}</button>
+              <button key={opt.k} role="tab" aria-selected={tab===opt.k} onClick={() => setTab(opt.k)} className={`min-h-11 rounded-xl bg-transparent px-4 py-1.5 text-sm font-medium transition-colors ${tab===opt.k?'aru-selected':'text-theme-secondary hover:text-theme'}`}>{opt.label}</button>
             ))}
           </>
         ) : (
           <>
             {[{k:'myRequests',label:'My Requests'},{k:'myAccess',label:'My Access'}].map((opt:any) => (
-              <button key={opt.k} role="tab" aria-selected={tab===opt.k} onClick={() => setTab(opt.k)} className={`px-4 py-1.5 text-sm font-medium transition-colors ${tab===opt.k?'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-indigo-600 text-white':'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>{opt.label}</button>
+              <button key={opt.k} role="tab" aria-selected={tab===opt.k} onClick={() => setTab(opt.k)} className={`min-h-11 rounded-xl bg-transparent px-4 py-1.5 text-sm font-medium transition-colors ${tab===opt.k?'aru-selected':'text-theme-secondary hover:text-theme'}`}>{opt.label}</button>
             ))}
           </>
         )}
