@@ -30,11 +30,15 @@ describe('measurement selection slots', () => {
     expect(mark?.className).toContain('size-4 shrink-0');
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(chip).toHaveClass('aru-selected');
+    expect(chip).not.toHaveClass('bg-purple-600');
+    expect(chip).not.toHaveClass('text-white');
     expect(chip.querySelector('[aria-hidden="true"]')).toBe(mark);
     expect(within(group).getAllByRole('button')).toEqual(before);
     expect(within(group).getByRole('button', { name: 'Show all 15 points' })).toBe(before[12]);
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-pressed')).toBe('false');
+    expect(chip).not.toHaveClass('aru-selected');
     expect(within(group).getAllByRole('button')).toEqual(before);
   });
 

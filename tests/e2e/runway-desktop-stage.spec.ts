@@ -869,3 +869,66 @@ test('first Runway stage frame stays fixed while detail and media hydrate', asyn
     }
   } finally { releaseDetail(); releaseMedia(); }
 });
+
+/** UI-17: initial selected-vs-inactive category styling without clicking.
+ * Real mounted Runway in a disposable browser; existing fixture intercepts
+ * domain writes and all API calls. Mobile width is emulated, not physical.
+ */
+for(const theme of ['light','dark'] as const){
+  for(const width of [390,1363]){
+    test(`Runway initial category selection has neutral ink and no coloured highlight (${width}, ${theme})`,async({page})=>{
+      await page.setViewportSize({width,height:850});
+      const auth=theme==='dark'?{type:'REGULAR' as const,existing:true}:undefined;
+      await installMocks(page,false,false,auth,width===390,theme,auth?{seen:true,requests:0}:undefined);
+      // The guest already saw the guide in this disposable fixture. No app
+      // control is clicked and no real browser/profile storage is touched.
+      await page.addInitScript(()=>localStorage.setItem('wiez_tour_runway_web:guest','1'));
+      const domainWrites:string[]=[];
+      page.on('request',req=>{
+        const path=new URL(req.url()).pathname;
+        if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:saved|patches|orders|checkout|payments|messaging)(?:\/|$)/.test(path))domainWrites.push(req.method()+' '+path);
+      });
+      await page.goto('/runway');
+      await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+      const activeName=auth?'Discover':'Explore',inactiveName=auth?'Explore':'Discover';
+      const active=page.getByRole('button',{name:activeName,exact:true});
+      const inactive=page.getByRole('button',{name:inactiveName,exact:true});
+      await expect(active).toBeVisible();await expect(inactive).toBeVisible();
+      await expect(active).toHaveAttribute('aria-pressed','true');
+      await expect(inactive).toHaveAttribute('aria-pressed','false');
+      await expect.poll(()=>active.evaluate(el=>parseFloat(getComputedStyle(el).scale)||1)).toBe(1.04);
+      const read=async(control:typeof active)=>control.evaluate(el=>{
+        const s=getComputedStyle(el),n=el as HTMLElement,r=n.getBoundingClientRect();
+        const neutral=(value:string)=>{
+          if(value==='none'||value==='transparent')return true;
+          const colors=[...value.matchAll(/rgba?\(([^)]+)\)/g)];
+          if(!colors.length)return false;
+          return colors.every(m=>{const v=m[1].match(/-?\d*\.?\d+/g)?.map(Number)??[];return v.length>=3&&(v[3]===0||Math.max(...v.slice(0,3))-Math.min(...v.slice(0,3))<=1);});
+        };
+        const context=document.createElement('canvas').getContext('2d');
+        let canonicalInk=false;
+        if(context){context.fillStyle=s.getPropertyValue('--text-primary').trim();const want=context.fillStyle;context.fillStyle=s.color;canonicalInk=context.fillStyle===want;}
+        return {offset:[n.offsetLeft,n.offsetTop,n.offsetWidth,n.offsetHeight],rect:[r.left,r.top,r.width,r.height],scale:parseFloat(s.scale)||1,stroke:parseFloat(s.webkitTextStrokeWidth)||0,weight:Number(s.fontWeight),color:s.color,canonicalInk,neutralInk:neutral(s.color),background:s.backgroundColor,image:s.backgroundImage,shadow:s.boxShadow,borderWidth:s.borderTopWidth,neutralPaint:neutral(s.backgroundColor)&&neutral(s.backgroundImage)&&neutral(s.boxShadow),hit:(()=>{const top=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);return !!top&&el.contains(top);})()};
+      });
+      const first=await Promise.all([read(active),read(inactive)]);
+      await page.waitForTimeout(300);
+      const second=await Promise.all([read(active),read(inactive)]);
+      const [a,b]=second;
+      expect(a.offset).toEqual(first[0].offset);expect(b.offset).toEqual(first[1].offset);
+      for(let i=0;i<2;i++)second[i].rect.forEach((v,j)=>expect(Math.abs(v-first[i].rect[j])).toBeLessThanOrEqual(2));
+      expect(a.scale).toBe(1.04);expect(a.stroke).toBeGreaterThan(0);expect(a.weight).toBeGreaterThanOrEqual(b.weight);
+      expect(b.scale).toBe(1);expect(b.stroke).toBe(0);
+      expect(a.borderWidth).toBe('0px');expect(a.hit&&b.hit).toBe(true);
+      if(width===1363){
+        expect(a.canonicalInk).toBe(true);expect(a.background).toBe('rgba(0, 0, 0, 0)');
+        expect(a.image).toBe('none');expect(a.shadow).toBe('none');
+      }else{
+        // Photo-stage glass may remain as a neutral readable surface, not a
+        // purple/teal selected accent. This checks actual fallback paint too.
+        expect(a.neutralInk).toBe(true);
+        expect(a.neutralPaint,`actual stage selection paint: ${a.background}; ${a.image}; ${a.shadow}`).toBe(true);
+      }
+      expect(domainWrites).toEqual([]);
+    });
+  }
+}

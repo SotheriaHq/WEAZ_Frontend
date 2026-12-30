@@ -45,8 +45,8 @@
 .aru-guide-rail{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;gap:4px}
 .aru-guide-search{height:36px;min-width:0;width:100%;background:transparent;border:0;border-radius:10px;padding:5px;color:var(--guide-ink);font-size:16px}
 .aru-desktop-guide input.aru-guide-search:focus{box-shadow:none!important;outline:none!important}
-.aru-desktop-guide input.aru-guide-search:focus-visible{outline:2px solid var(--guide-accent)!important;outline-offset:-2px}
-@media(forced-colors:active){.aru-desktop-guide input.aru-guide-search:focus-visible{outline-color:Highlight!important}}
+.aru-desktop-guide input.aru-guide-search:focus-visible{outline:none!important;filter:var(--aru-focus-lift)}
+@media(forced-colors:active){.aru-desktop-guide input.aru-guide-search:focus-visible{outline:2px solid Highlight!important;outline-offset:-2px;filter:none}}
 
 .aru-guide-section{display:flex;flex-direction:column;min-width:0;min-height:0}
 .aru-guide-section-title{display:flex;align-items:center;justify-content:space-between;gap:4px;flex:none;color:var(--guide-muted);font-size:11px;line-height:1.25;padding:3px 0}

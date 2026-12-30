@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import { useAuth } from '@/context/AuthContext';
 import { CheckCircle2, ArrowRight } from 'lucide-react';
 import { customOrdersBuyerApi, type CustomOrderChartFamily } from '@/api/CustomOrderApi';
 import UniversalSelect from '@/components/forms/UniversalSelect';
@@ -114,10 +117,18 @@ const SizeTable: React.FC<{
 
 const SizeChartsPage: React.FC = () => {
   const navigate = useNavigate();
-  const [displayChartFamily, setDisplayChartFamily] = useState<CustomOrderChartFamily>('UK');
+  const { loading, restoring, sessionUnconfirmed } = useAuth();
+  const viewerId = useSelector((state: RootState) => state.user.isAuthenticated ? state.user.profile?.id : undefined);
+  const confirmedViewerId = !loading && !restoring && !sessionUnconfirmed ? viewerId : undefined;
+  const [chartPreference, setChartPreference] = useState<{ viewerId: string | undefined; family: CustomOrderChartFamily }>({ viewerId: confirmedViewerId, family: 'UK' });
+  const displayChartFamily = chartPreference.viewerId === confirmedViewerId ? chartPreference.family : 'UK';
   const [unit, setUnit] = useState<'cm' | 'in'>('cm');
 
   useEffect(() => {
+    // The preference endpoint requires a confirmed account. Guests use the
+    // existing UK default, without issuing a protected request/refresh.
+    setChartPreference({ viewerId: confirmedViewerId, family: 'UK' });
+    if (!confirmedViewerId) return;
     let active = true;
     const load = async () => {
       try {
@@ -126,7 +137,7 @@ const SizeChartsPage: React.FC = () => {
           updatedAtMs: Date.now(),
         }));
         if (!active) return;
-        setDisplayChartFamily(preference.displayChartFamily);
+        setChartPreference({ viewerId: confirmedViewerId, family: preference.displayChartFamily });
       } catch {
         // Fallback to UK
       }
@@ -135,7 +146,7 @@ const SizeChartsPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [confirmedViewerId]);
 
   const activeDisplayLabel = useMemo(
     () => DISPLAY_CHART_OPTIONS.find((option) => option.value === displayChartFamily)?.label ?? displayChartFamily,
@@ -143,7 +154,9 @@ const SizeChartsPage: React.FC = () => {
   );
 
   const handleChartPreferenceChange = (next: CustomOrderChartFamily) => {
-    setDisplayChartFamily(next);
+    setChartPreference({ viewerId: confirmedViewerId, family: next });
+    // Guest chart exploration is local to this page, never a protected write.
+    if (!confirmedViewerId) return;
     void customOrdersBuyerApi.updateDisplayChartPreference({
       displayChartFamily: next,
       updatedAtMs: Date.now(),

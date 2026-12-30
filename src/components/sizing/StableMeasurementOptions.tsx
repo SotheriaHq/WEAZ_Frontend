@@ -111,8 +111,8 @@ export function StableMeasurementOptions({ options, selectedKeys, onToggle, disa
                 disabled={disabled}
                 className={`${slotClass} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 disabled:opacity-60 ${
                   pressed
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-black/[0.05] text-slate-700 hover:bg-purple-500/10 dark:bg-white/[0.08] dark:text-slate-200'
+                    ? 'aru-selected'
+                    : 'bg-black/[0.05] text-slate-700 hover:bg-black/[0.08] dark:bg-white/[0.08] dark:text-slate-200 dark:hover:bg-white/[0.12]'
                 }`}
               >
                 {labelContent(label, pressed)}

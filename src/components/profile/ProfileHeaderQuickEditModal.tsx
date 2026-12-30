@@ -338,19 +338,19 @@ const ProfileHeaderQuickEditModal: React.FC<ProfileHeaderQuickEditModalProps> = 
                                         onClick={() => toggleTag(tag.value)}
                                         disabled={saving}
                                         aria-pressed={isSelected}
-                                        className={`group relative px-5 py-2.5 rounded-full text-sm font-medium transition-all duration-300 transform hover:-translate-y-0.5 ${
-                                            isSelected 
-                                                ? 'bg-purple-600 border border-purple-500 text-white shadow-neon' 
-                                                : 'bg-white/60 dark:bg-white/5 border border-theme text-gray-600 dark:text-white/70 hover:bg-white dark:hover:bg-white/10'
+                                        className={`group relative border px-5 py-2.5 rounded-full text-sm font-medium transition-colors ${
+                                            isSelected
+                                                ? 'aru-selected border-transparent'
+                                                : 'bg-white/60 dark:bg-white/5 border-theme text-gray-600 dark:text-white/70 hover:bg-white dark:hover:bg-white/10'
                                         }`}
                                     >
                                         <span className="relative z-10 flex items-center gap-2">
                                             #{tag.label}
-                                            {isSelected && (
+                                            <span aria-hidden="true" className={`inline-grid size-3 shrink-0 place-items-center ${isSelected ? '' : 'invisible'}`}>
                                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                                                     <polyline points="20 6 9 17 4 12"></polyline>
                                                 </svg>
-                                            )}
+                                            </span>
                                         </span>
                                     </button>
                                 );

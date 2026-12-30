@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import NavigationTrailRecorder from '@/components/navigation/NavigationTrailRecorder';
 import { useSmartBack } from '@/hooks/useSmartBack';
 import { StoreFilterDrawer, type StoreFilterSelection } from './StoreFilterDrawer';
+import { StoreProductStatusButtons } from './StoreProductStatusButtons';
 import { useStoreProductStatusFilter, useStoreProductStatusNavigation, type ProductStatusFilter } from './useStoreProductStatusFilter';
 
 const statuses = new Set<ProductStatusFilter>(['all', 'active', 'draft']);
@@ -33,8 +34,11 @@ function Catalog() {
     <select aria-label="Stock" value={stock} onChange={event => setStock(event.target.value)}>
       <option value="all">All</option><option value="low">Low</option>
     </select>
-    <button type="button" onClick={() => selectStatus('draft')}>Product Drafts</button>
-    <button type="button" onClick={() => selectStatus('all')}>All products</button>
+    <StoreProductStatusButtons selected={status} onSelect={selectStatus} options={[
+      { value:'all', label:'All products', icon:'📦' },
+      { value:'active', label:'Published', icon:'✨' },
+      { value:'draft', label:'Product Drafts', icon:'📝' },
+    ]} />
     <button type="button" onClick={() => setStatus('active')}>Automatic status update</button>
     {fixtures.filter(row => status === 'all' || row.status === status).map(row => <article key={row.title}>{row.title}</article>)}
     <Link to="/studio/store/products/synthetic/edit">Open editor</Link>
@@ -64,11 +68,33 @@ describe('Studio product status history', () => {
   beforeEach(() => window.sessionStorage.clear());
   afterEach(cleanup);
 
+  it('mounts the actual neutral status control, preserves buttons and routes selected state without a purple fill', async () => {
+    open('/studio/store?view=products&status=active');
+    const published = screen.getByRole('button', {name:'Published'});
+    const draft = screen.getByRole('button', {name:'Product Drafts'});
+    const all = screen.getByRole('button', {name:'All products'});
+    expect(published).toHaveAttribute('aria-pressed','true');
+    expect(published).toHaveClass('aru-selected','border-transparent');
+    expect(published).not.toHaveClass('from-purple-600','text-white');
+    expect(draft).toHaveAttribute('aria-pressed','false');
+    fireEvent.click(draft);
+    await waitFor(() => expect(draft).toHaveAttribute('aria-pressed','true'));
+    expect(draft).toHaveClass('aru-selected','border-transparent');
+    expect(published).toHaveAttribute('aria-pressed','false');
+    expect(published).not.toHaveClass('aru-selected');
+    expect(screen.getByRole('button',{name:'Product Drafts'})).toBe(draft);
+    expect(new URL(url(),'https://fixture.invalid').searchParams.get('productStatus')).toBe('draft');
+    fireEvent.click(all);
+    await waitFor(() => expect(all).toHaveAttribute('aria-pressed','true'));
+    expect(all).toHaveClass('aru-selected');
+    expect(draft).not.toHaveClass('aru-selected');
+  });
+
   it('restores the same draft-only tab after actual SmartBack, preserving stock, query and other origin params without extra history', async () => {
     open('/studio/store?view=products&status=active&stock=low&q=old&other=keep');
     const length = window.history.length;
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'new query' } });
-    fireEvent.click(screen.getByText('Product Drafts'));
+    fireEvent.click(screen.getByRole('button',{name:'Product Drafts'}));
     await waitFor(() => expect(screen.getByLabelText('selected-status')).toHaveTextContent('draft'));
     const origin = url();
     const p = new URL(origin, 'https://fixture.invalid').searchParams;
@@ -123,7 +149,7 @@ describe('Studio product status history', () => {
     open('/studio/store?status=draft&stock=low&q=old&other=keep');
     fireEvent.change(screen.getByLabelText('Search'), {target:{value:''}});
     fireEvent.change(screen.getByLabelText('Stock'), {target:{value:'all'}});
-    fireEvent.click(screen.getByText('All products'));
+    fireEvent.click(screen.getByRole('button',{name:'All products'}));
     await waitFor(() => expect(screen.getByLabelText('selected-status')).toHaveTextContent('all'));
     const origin = url();
     const p = new URL(origin, 'https://fixture.invalid').searchParams;
