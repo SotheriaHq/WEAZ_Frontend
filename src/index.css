@@ -4061,6 +4061,16 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   .aru-market-product-footer .aru-price-former { line-height: 1.15; }
 }
 
+/* Preserve the photograph's 100/148 frame and action geometry on narrow
+   Market rails: remove only spare top and inter-section metadata space.
+   The composed product grid uses .grid, while the rail uses .flex. */
+@media (max-width: 639px) {
+  [data-market-return-rail].flex [data-market-card-media] + [data-public-product-body]:has(> .aru-market-product-footer) {
+    padding-top: 0.125rem;
+    gap: 0.125rem;
+  }
+}
+
 /* Studio owners always see price and Bag It beside one another. The price
    keeps the flexible track; the control compacts to its glyph if necessary. */
 .aru-studio-product-footer .aru-product-tile-footer {
