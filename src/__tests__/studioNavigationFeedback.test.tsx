@@ -94,13 +94,16 @@ it('preserves each deliberate native Studio hop for in-page Back, with a direct-
   await waitFor(() => expect(screen.getByLabelText('Studio location')).not.toHaveTextContent('tab='));
   expect(history.state.idx).toBe(entryIndex);
 
-  expect(postMessage.mock.calls.map(([raw]) => JSON.parse(raw).path)).toEqual([
+  // Browser history and the DOM can settle before Bridge's passive effect posts
+  // the last route. Await the complete, unchanged sequence rather than racing
+  // that effect; missing, reordered or extra route reports still fail.
+  await waitFor(() => expect(postMessage.mock.calls.map(([raw]) => JSON.parse(raw).path)).toEqual([
     '/studio?surface=mobile-app',
     '/studio?tab=store&surface=mobile-app',
     '/studio?tab=orders&surface=mobile-app',
     '/studio?tab=store&surface=mobile-app',
     '/studio?surface=mobile-app',
-  ]);
+  ]));
 });
 
 it('uses replacement for a non-interactive boot redirect and does not invent a previous Studio page', async () => {
@@ -132,5 +135,33 @@ describe('Studio navbar surface', () => {
     expect(navbar).toContain("'border-b-0 bg-transparent'");
     expect(css).toContain('background-color: var(--wiez-lg-nav-bg);');
     expect(css).toContain('backdrop-filter: blur(var(--wiez-lg-blur-regular))');
+  });
+});
+
+
+describe('Studio standard Orders status and search surfaces', () => {
+  const source = readFileSync(resolve(process.cwd(), 'src/pages/dashboard/OrderManagement.tsx'), 'utf8');
+  const orderCss = readFileSync(resolve(process.cwd(), 'src/pages/dashboard/OrderManagement.responsive.css'), 'utf8');
+  const filters = source.match(/<nav aria-label="Standard order categories"[\s\S]*?<\/nav>/)?.[0] ?? '';
+  const search = source.match(/<input[\s\S]*?aria-label="Search order ID or customer"[\s\S]*?\/>/)?.[0] ?? '';
+  it('keeps status categories neutral and scales only the selected text without underline', () => {
+    expect(filters).toContain("active ? 'scale-[1.08]' : ''");
+    expect(filters).toContain("aria-pressed={active}");
+    expect(filters).toContain('handleStatusChipClick(tab.value)');
+    expect(filters).toContain('motion-reduce:transition-none');
+    expect(filters).toContain('aru-studio-order-category');
+    expect(orderCss).toContain('.aru-studio-order-category:focus-visible');
+    expect(orderCss).toContain('filter: var(--aru-focus-lift)');
+    expect(filters).not.toMatch(/border-b|border-orange|text-orange/);
+  });
+  it('keeps the standard order search borderless, with visible focus and the existing search handler', () => {
+    expect(search).toContain('border-0 bg-transparent');
+    expect(search).toContain('aru-studio-order-search');
+    expect(orderCss).toContain('.aru-studio-order-search:focus-visible');
+    expect(orderCss).toContain('scale: var(--aru-scale-field)');
+    expect(orderCss).toContain('filter: var(--aru-focus-lift)');
+    expect(search).toContain('value={searchQuery}');
+    expect(search).toContain('setSearchQuery(event.target.value)');
+    expect(search).not.toMatch(/border-slate|dark:border|ring-orange/);
   });
 });

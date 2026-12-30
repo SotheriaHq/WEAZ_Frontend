@@ -1,0 +1,38 @@
+name: AUTH03 isolated offline actor browser regression
+on:
+  pull_request:
+    branches: [SIT]
+    paths:
+      - 'playwright.auth03-offline-actor.config.ts'
+      - 'vite.auth03-fixture.config.ts'
+      - 'tests/e2e/auth03-offline-actor.spec.ts'
+      - '.github/workflows/auth03-offline-actor.yml'
+      - 'src/lib/offlineActorQueue.ts'
+      - 'src/lib/offlineComments.ts'
+      - 'src/lib/offlineThreads.ts'
+      - 'src/api/httpClient.ts'
+      - 'src/api/CommentsApi.ts'
+      - 'src/api/ReactionsApi.ts'
+      - 'src/auth/securityChallenge.ts'
+permissions:
+  contents: read
+jobs:
+  isolated-offline-actor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - name: Actual isolated browser offline actor replay regression
+        run: npx playwright test --config playwright.auth03-offline-actor.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auth03-offline-synthetic-evidence
+          path: test-results/auth03-offline-actor
+          retention-days: 3
+          if-no-files-found: ignore

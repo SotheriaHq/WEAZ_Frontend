@@ -125,7 +125,8 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
         `[data-runway-reel-id="${items[next]?.id}"]`,
       );
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // Scroll only the reel container, not the document or an ancestor.
+        root.scrollTo({ top: root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top, behavior: 'smooth' });
       }
     },
     [items, scrollLocked],
@@ -171,11 +172,12 @@ export const RunwayReelsFeed: React.FC<RunwayReelsFeedProps> = ({
         aria-label="Runway reels"
         tabIndex={scrollLocked ? -1 : 0}
         onKeyDown={handleKeyDown}
-        className={`runway-reels-scroller h-full w-full flex-1 overscroll-y-contain ${scrollLocked ? 'overflow-y-hidden' : 'overflow-y-auto'}`}
+        className={`runway-reels-scroller h-full min-h-0 w-full flex-1 overscroll-y-contain ${scrollLocked ? 'overflow-y-hidden' : 'overflow-y-auto'}`}
         style={{
           scrollSnapType: 'y mandatory',
           WebkitOverflowScrolling: 'touch',
           scrollBehavior: 'auto',
+          overflowAnchor: 'none',
         }}
       >
         {items.map((item, index) => (

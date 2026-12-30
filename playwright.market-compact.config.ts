@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/e2e',
   testMatch: ['market-phase1.spec.ts', 'market-return-anchor.spec.ts'],
-  grep: /compact Market top controls/,
+  grep: /compact Market top controls|desktop Market quick view Back/,
   timeout: 60000,
   retries: 0,
   workers: 1,

@@ -3,6 +3,7 @@ import { buildCollectionRoute, buildDesignRoute, buildProductRoute } from '@/uti
 export type SavedItemRouteTarget = {
   targetType: string;
   targetId: string;
+  isContentAvailable?: boolean;
   designId?: string;
   productId?: string;
   collectionId?: string;
@@ -13,6 +14,7 @@ export type SavedItemRouteTarget = {
 };
 
 export const routeForSavedItem = (item: SavedItemRouteTarget): string | null => {
+  if (item.isContentAvailable === false) return null;
   if (item.targetType === 'COLLECTION_MEDIA') {
     const designId = item.collectionId ?? item.designId;
     if (!designId) return null;

@@ -666,6 +666,7 @@ export const productApi = {
     file: File,
     isPrimary = false,
     viewSlot?: MediaViewSlot | string | null,
+    replaceMediaId?: string,
   ): Promise<{ id: string; url: string; viewSlot?: string | null }> {
     try {
       let uploadable = file;
@@ -683,6 +684,7 @@ export const productApi = {
       const formData = new FormData();
       formData.append("file", uploadable);
       formData.append("isPrimary", String(isPrimary));
+      if (replaceMediaId) formData.append("replaceMediaId", replaceMediaId);
       if (viewSlot) {
         formData.append("viewSlot", toBackendMediaViewSlot(viewSlot));
       }
@@ -716,10 +718,12 @@ export const productApi = {
   async reorderProductMedia(
     productId: string,
     mediaIds: string[],
+    expectedMediaIds: string[],
   ): Promise<void> {
     try {
       await apiClient.patch(`/products/${productId}/media/reorder`, {
         mediaIds,
+        expectedMediaIds,
       });
     } catch (error) {
       console.error("Failed to reorder product media", error);

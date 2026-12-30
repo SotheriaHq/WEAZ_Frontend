@@ -54,8 +54,8 @@
 @keyframes desktop-runway-reveal {from {opacity:.78;} to {opacity:1;}}
 .desktop-runway-slide[data-slide-direction=forward] {animation-name:desktop-runway-forward;}
 .desktop-runway-slide[data-slide-direction=backward] {animation-name:desktop-runway-backward;}
-@keyframes desktop-runway-forward {from{opacity:.6;transform:translateY(7%);}to{opacity:1;transform:translateY(0);}}
-@keyframes desktop-runway-backward {from{opacity:.6;transform:translateY(-7%);}to{opacity:1;transform:translateY(0);}}
+@keyframes desktop-runway-forward {from{opacity:.6;}to{opacity:1;}}
+@keyframes desktop-runway-backward {from{opacity:.6;}to{opacity:1;}}
 @media(prefers-reduced-motion:reduce) {.desktop-runway-slide {animation:none!important;}}
 
 .desktop-runway-actions .desktop-runway-action-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;}
@@ -186,19 +186,20 @@
    up and down cues and help sit on the media itself, so the look fills the
    whole centre column. */
 .desktop-runway-center {position:relative;gap:0;}
-.desktop-runway-stage-controls {position:absolute;top:12px;right:12px;z-index:20;flex-direction:column;gap:6px;min-height:0;padding:4px;border-radius:999px;background:rgba(0,0,0,.42);backdrop-filter:blur(6px);}
-.desktop-runway-stage-controls button {min-width:32px;min-height:32px;border:0;border-radius:999px;color:#fff;background:transparent;font-size:15px;font-weight:700;}
+.desktop-runway-stage-controls {position:absolute;top:12px;right:12px;z-index:20;flex-direction:column;gap:6px;min-height:0;padding:0;background:transparent;}
+.desktop-runway-stage-controls button {min-width:32px;min-height:32px;border:0;border-radius:999px;color:#fff;background:transparent;font-size:15px;font-weight:700;text-shadow:0 1px 3px #000,0 0 2px #000;}
 .desktop-runway-stage-controls button:hover {background:rgba(255,255,255,.16);}
 .desktop-runway-scroll-cue {position:absolute;left:50%;bottom:14px;z-index:20;transform:translateX(-50%);padding:5px 12px;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font-size:12px;font-weight:600;pointer-events:none;white-space:nowrap;}
 .desktop-runway-center:has([data-runway-gallery=true]) .desktop-runway-scroll-cue {bottom:calc(5.5rem + 10px);}
 
 /* Threads, their count and Clip ride on the media, as on mobile and native. */
-.desktop-runway-media-rail {position:absolute;right:12px;bottom:56px;z-index:16;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 6px;border-radius:999px;background:rgba(0,0,0,.42);backdrop-filter:blur(6px);color:#fff;}
+.desktop-runway-media-rail {position:absolute;right:12px;bottom:56px;z-index:16;display:flex;flex-direction:column;align-items:center;gap:10px;padding:4px 0;background:transparent;color:#fff;}
 [data-runway-gallery=true] .desktop-runway-media-rail {bottom:calc(5.5rem + 10px);}
 .desktop-runway-media-rail .thread-button-root {display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;}
-.desktop-runway-media-rail .thread-button-root button {color:#fff;font-size:10px;font-weight:700;text-shadow:none;}
+.desktop-runway-media-rail .thread-button-root button {color:#fff;font-size:10px;font-weight:700;text-shadow:0 1px 3px #000,0 0 2px #000;}
 .desktop-runway-media-rail-clip {display:flex;flex-direction:column;align-items:center;gap:2px;min-width:40px;color:#fff;background:transparent;border:0;}
-.desktop-runway-media-rail-label {font-size:10px;font-weight:700;line-height:1.1;}
+.desktop-runway-media-rail-label {font-size:10px;font-weight:700;line-height:1.1;text-shadow:0 1px 3px #000,0 0 2px #000;}
+.desktop-runway-media-rail svg {filter:drop-shadow(0 1px 2px rgba(0,0,0,.8));}
 
 /* Clip moved to the media, so three secondary actions remain in the panel. */
 .desktop-runway-actions .desktop-runway-action-grid {grid-template-columns:repeat(3,minmax(0,1fr));}

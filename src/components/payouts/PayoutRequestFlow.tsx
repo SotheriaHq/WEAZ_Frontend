@@ -211,7 +211,7 @@ const PayoutRequestFlow: React.FC<PayoutRequestFlowProps> = ({
           <div className="space-y-3">
             <p>
               Available to pay out:{" "}
-              <strong>{formatMoney(available, currency)}</strong>
+              <strong className="font-bold text-primary">{formatMoney(available, currency)}</strong>
             </p>
             <div
               className="flex flex-wrap gap-2"
@@ -290,17 +290,17 @@ const PayoutRequestFlow: React.FC<PayoutRequestFlowProps> = ({
             <dl className="space-y-2 rounded-xl border border-gray-200 p-3 dark:border-white/10">
               <div className="flex justify-between gap-3">
                 <dt>Amount</dt>
-                <dd className="font-semibold tabular-nums">
+                <dd className="font-bold text-primary tabular-nums">
                   {formatMoney(amount, currency)}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt>Fee</dt>
-                <dd className="tabular-nums">{formatMoney(0, currency)}</dd>
+                <dd className="font-bold text-primary tabular-nums">{formatMoney(0, currency)}</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt>You receive</dt>
-                <dd className="font-semibold tabular-nums">
+                <dd className="font-bold text-primary tabular-nums">
                   {formatMoney(amount, currency)}
                 </dd>
               </div>
@@ -345,7 +345,7 @@ const PayoutRequestFlow: React.FC<PayoutRequestFlowProps> = ({
               Payout requested
             </p>
             <p>
-              {formatMoney(submittedAmount ?? amount, currency)} to{" "}
+              <span className="font-bold text-primary">{formatMoney(submittedAmount ?? amount, currency)}</span> to{" "}
               {destinationLabel} is waiting for ARU&apos;s approval. You can
               follow it in your payout history.
             </p>

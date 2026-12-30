@@ -34,7 +34,13 @@ describe('minimal unified search surface', () => {
     expect(Array.from(categories.parentElement!.children).find((child) => child.contains(search))).toHaveClass('relative');
     expect(categories).toHaveClass('flex-wrap', 'min-w-0');
     expect(categories.parentElement?.className).not.toMatch(/bg-|border|shadow|rounded/);
-    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    const all = screen.getByRole('button', { name: 'All' });
+    expect(all).toHaveAttribute('aria-pressed', 'true');
+    expect(all).toHaveClass('bg-transparent', 'border-0', 'text-theme');
+    expect(all.firstElementChild).toHaveClass('scale-[1.08]');
+    const products = screen.getByRole('button', { name: 'Products' });
+    expect(products).toHaveClass('bg-transparent', 'border-0', 'text-theme-secondary');
+    expect(products.firstElementChild).not.toHaveClass('scale-[1.08]');
     for (const label of ['All','Profiles','Products','Brands','Designs','Collections','Tags']) {
       expect(screen.getByRole('button', { name: label })).toBeVisible();
     }
@@ -43,7 +49,11 @@ describe('minimal unified search surface', () => {
     await waitFor(() => expect(useSearch).toHaveBeenLastCalledWith(expect.objectContaining({ query:'adire', enabled:true })));
     fireEvent.click(screen.getByRole('button', { name: 'Products' }));
     await waitFor(() => expect(useSearch).toHaveBeenLastCalledWith(expect.objectContaining({ query:'adire', type:'product', includeFacets:true })));
-    expect(screen.getByRole('button', { name: 'Products' })).toHaveAttribute('aria-pressed', 'true');
+    expect(products).toHaveAttribute('aria-pressed', 'true');
+    expect(products).toHaveClass('text-theme');
+    expect(products.firstElementChild).toHaveClass('scale-[1.08]');
+    expect(all).toHaveAttribute('aria-pressed', 'false');
+    expect(all.firstElementChild).not.toHaveClass('scale-[1.08]');
   });
 });
 

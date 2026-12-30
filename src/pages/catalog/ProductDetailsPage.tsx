@@ -951,7 +951,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                 }}
               >
                 <span aria-hidden="true" className="w-9 h-1 rounded-full bg-slate-400"/>
-                <span className="text-sm font-semibold">{detailsExpanded ? 'Collapse details' : 'View details'} · {formatPrice(currentPrice)}</span>
+                <span className="text-sm font-semibold">{detailsExpanded ? 'Collapse details' : 'View details'} · <span className="font-bold aru-price-current">{formatPrice(currentPrice)}</span></span>
               </button>
             )}
             <div id="product-metadata-panel" onKeyDown={event => {

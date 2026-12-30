@@ -4,7 +4,7 @@ const origin = 'http://127.0.0.1:4192';
 const user = { id: '22222222-2222-4222-8222-222222222222', type: 'REGULAR', role: 'USER', firstName: 'Fixture', lastName: 'Shopper', username: 'fixturequickshare', isEmailVerified: true, gender: 'MAN', email: 'synthetic@example.invalid' };
 const fit = { id:'fixture-fit', userId:user.id, visibility:'PRIVATE', sharePolicy:'REQUIRE_PERMISSION', notifyOnShare:true, requireUpdateEveryDays:14, version:1, preferredLengthUnit:'CM', preferredWeightUnit:'KG', fitPreference:'REGULAR', label:'Default', measurements:{}, baselineMeasurementPoints:[], notes:'', lastUpdatedAt:null, nextReminderAt:null, isUpdateDue:false };
 
-async function installMocks(page: Page, theme: "light" | "dark" = "light", updateDue = false) {
+async function installMocks(page: Page, theme: "light" | "dark" = "light", updateDue = false, populatedOrders = false) {
   const viewer = {...user, themePreference: theme};
   const token = 'eyJhbGciOiJub25lIn0.' + Buffer.from(JSON.stringify({ sub:user.id, sid:'33333333-3333-4333-8333-333333333333', authVersion:1, role:'USER' })).toString('base64url') + '.sig';
   const writes: string[] = [];
@@ -27,8 +27,16 @@ async function installMocks(page: Page, theme: "light" | "dark" = "light", updat
     if (path.endsWith('/users/me/size-fit/computed')) return ok({categoryBreakdown:{},missingBaselineMeasurements:[],measurementProblems:[]});
     if (path.endsWith('/users/me/size-fit')) return ok({...fit,isUpdateDue:updateDue});
     if (path.endsWith('/store/cart')) return ok({items:[],itemCount:0,totalQuantity:0,subtotal:0,currency:'NGN'});
-    if (path.endsWith('/store/orders/version')) return ok({version:'fixture',count:0,lastUpdated:null});
-    if (path.endsWith('/store/orders') || path.endsWith('/custom-orders') || path.endsWith('/custom-orders/checkout-bag')) return ok({items:[],total:0,totalPages:0,page:1,limit:50});
+    if (populatedOrders && path.includes('/orders') && !['GET','HEAD','OPTIONS'].includes(request.method()) && !path.endsWith('/messages/summaries')) {
+      writes.push(request.method() + ' ' + path); return route.fulfill({status:409,headers});
+    }
+    if (path.endsWith('/orders/messages/summaries')) return ok({items:[]});
+    if (path.endsWith('/store/orders/version')) return ok({version:'fixture',count:populatedOrders?1:0,lastUpdated:null});
+    if (path.endsWith('/store/orders')) {
+      const items=populatedOrders?[{id:'11111111-1111-4111-8111-111111111111',status:'SHIPPED',currency:'NGN',totalAmount:72500,createdAt:'2026-12-01T12:00:00Z',items:[{name:'Synthetic shipped garment',thumbnail:null}]}]:[];
+      return ok({items,total:items.length,totalPages:items.length?1:0,page:1,limit:50});
+    }
+    if (path.endsWith('/custom-orders') || path.endsWith('/custom-orders/checkout-bag')) return ok({items:[],total:0,totalPages:0,page:1,limit:50});
     if (path.includes('/notification')) return ok({items:[],unreadCount:0,total:0});
     if (path.includes('/saved') || path.includes('/designs/user/') || path.includes('/collections/user/')) return ok({items:[],hasNextPage:false});
     if (['image','font','media'].includes(request.resourceType())) return route.abort();
@@ -121,6 +129,117 @@ for (const theme of ['light','dark'] as const) {
         await expect(page).toHaveURL(/\/runway(?:\?.*)?$/);
       }
       expect(writes).toEqual([]);
+    });
+  }
+}
+
+for (const width of [711,760,800]) {
+  test(`populated shopper Recent Orders filters and Upgrade remain readable at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:850});
+    const writes=await installMocks(page,'light',false,true);
+    await page.goto('/profile');
+    const consent=page.getByRole('button',{name:'Reject optional'});
+    if(await consent.isVisible()) await consent.click();
+    const heading=page.getByRole('heading',{name:'Recent Orders',exact:true});
+    await expect(heading).toBeVisible({timeout:20000});
+    const section=heading.locator('xpath=ancestor::section[1]');
+    await expect(section.getByText('Synthetic shipped garment',{exact:true})).toBeVisible({timeout:20000});
+    const assertContained=async(label:string)=>{
+      const button=section.getByRole('button',{name:label,exact:true});
+      await expect(button).toBeVisible();
+      const clipped=await button.locator('span').evaluate(el=>{
+        const rect=el.getBoundingClientRect();
+        let left=Math.max(0,rect.left), right=Math.min(innerWidth,rect.right);
+        for(let parent=el.parentElement;parent;parent=parent.parentElement){
+          if(/hidden|clip|scroll|auto/.test(getComputedStyle(parent).overflowX)){
+            const bounds=parent.getBoundingClientRect();
+            left=Math.max(left,bounds.left);right=Math.min(right,bounds.right);
+          }
+        }
+        return rect.width-Math.max(0,right-left);
+      });
+      expect(clipped, label+' filter clipping').toBeLessThanOrEqual(1);
+    };
+    for(const label of ['All','Pending','Processing','Shipped','Completed']) await assertContained(label);
+    await section.getByRole('button',{name:'Shipped',exact:true}).click();
+    await expect(section.getByText('Synthetic shipped garment',{exact:true})).toBeVisible();
+    await section.getByRole('button',{name:'Pending',exact:true}).click();
+    await expect(section.getByText('Synthetic shipped garment',{exact:true})).toHaveCount(0);
+    await section.getByRole('button',{name:'All',exact:true}).click();
+    await expect(section.getByText('Synthetic shipped garment',{exact:true})).toBeVisible();
+    const upgrade=page.getByRole('button',{name:'Upgrade Now',exact:true});
+    await expect(upgrade).toBeVisible();
+    for(const block of ['end','center','start'] as const) {
+      await upgrade.evaluate((el,block)=>el.scrollIntoView({block,behavior:'instant'}),block);
+      await expect.poll(()=>upgrade.evaluate(el=>{
+        const r=el.getBoundingClientRect(),x=r.left+r.width/2;
+        const hit=[r.top+3,r.top+r.height/2,r.bottom-3].map(y=>{const target=document.elementFromPoint(x,y);return el.contains(target) ? 'button' : target?.tagName ?? 'outside-viewport';});
+        return hit;
+      }),{message:'Upgrade hit-test after '+block+' alignment'}).toEqual(['button','button','button']);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    expect(writes).toEqual([]);
+  });
+}
+
+for (const theme of ['light','dark'] as const) {
+  for (const width of [390,1363]) {
+    test(`owner profile tabs preserve stable selected geometry and panel identity at ${width}px (${theme})`, async ({page}) => {
+      await page.setViewportSize({width,height:850});
+      const writes=await installMocks(page,theme);
+      // The original synthetic fixture intercepts every HTTP request. Add a
+      // stronger sentinel for any attempted mutation of saved or patch state.
+      const tabWrites:string[]=[];
+      await page.route('**/*',async route=>{
+        const req=route.request(), path=new URL(req.url()).pathname;
+        if(/\/(?:saved|patches)(?:\/|$)/.test(path)&&!['GET','HEAD','OPTIONS'].includes(req.method())){
+          tabWrites.push(req.method()+' '+path);
+          return route.abort();
+        }
+        return route.fallback();
+      });
+      await page.goto('/profile');
+      const consent=page.getByRole('button',{name:'Reject optional'});
+      if(await consent.isVisible()) await consent.click();
+      const controls=['Clips','Patches','Orders'].map(name=>page.getByRole('button',{name,exact:true}));
+      const [clips,patches,orders]=controls;
+      await expect(clips).toBeVisible({timeout:20000});
+      await expect(page.getByText('Nothing clipped yet',{exact:true})).toBeVisible();
+      const layout=async()=>Promise.all(controls.map(control=>control.evaluate(el=>{
+        const node=el as HTMLElement;
+        return {width:node.offsetWidth,height:node.offsetHeight,left:node.offsetLeft,top:node.offsetTop};
+      })));
+      const style=async(control:Locator)=>control.evaluate(el=>{
+        const css=getComputedStyle(el);
+        return {selected:el.classList.contains('aru-selected'),scale:parseFloat(css.scale)||1,
+          stroke:parseFloat(css.webkitTextStrokeWidth)||0,background:css.backgroundColor,
+          border:css.borderWidth,shadow:css.boxShadow};
+      });
+      const stable=await layout();
+      const expectSelection=async(active:Locator,inactive:Locator[])=>{
+        await expect(active).toHaveClass(/\baru-selected\b/);
+        await expect.poll(async()=>{const a=await style(active);return [a.scale,a.stroke>0,a.background,a.border,a.shadow];})
+          .toEqual([1.04,true,'rgba(0, 0, 0, 0)','0px','none']);
+        for(const control of inactive){
+          await expect(control).not.toHaveClass(/\baru-selected\b/);
+          await expect.poll(async()=>{const x=await style(control);return [x.scale,x.stroke];}).toEqual([1,0]);
+        }
+        expect(await layout()).toEqual(stable);
+      };
+      await expectSelection(clips,[patches,orders]);
+      await patches.click();
+      await expect(patches).toBeFocused();
+      await expect(page.getByText('No Patches Yet',{exact:true})).toBeVisible();
+      await expect(page.getByText('Nothing clipped yet',{exact:true})).toHaveCount(0);
+      await expectSelection(patches,[clips,orders]);
+      await clips.click();
+      await expect(clips).toBeFocused();
+      await expect(page.getByText('Nothing clipped yet',{exact:true})).toBeVisible();
+      await expect(page.getByText('No Patches Yet',{exact:true})).toHaveCount(0);
+      await expectSelection(clips,[patches,orders]);
+      await expect(page).toHaveURL(/\/profile(?:\?.*)?$/);
+      expect(writes).toEqual([]);
+      expect(tabWrites).toEqual([]);
     });
   }
 }

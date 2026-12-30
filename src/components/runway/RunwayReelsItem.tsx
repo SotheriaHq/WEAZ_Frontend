@@ -8,6 +8,8 @@ import type { MarketItem } from '@/types/market';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import ThreadButton from '@/components/ui/ThreadButton';
+import useDesignClip from '@/features/clipping/useDesignClip';
+import { CLIP_OWN_CONTENT_TOAST, clipActionLabel } from '@/constants/clipping';
 import BagPulseIcon from '@/components/bagging/BagPulseIcon';
 import { useBagFlow } from '@/features/bagging/BagFlowProvider';
 import {
@@ -62,6 +64,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   const bagFlow = useBagFlow();
   const [bagBusy, setBagBusy] = useState(false);
   const commentsMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
+  const clipMotion = useAruMotionFeedback<HTMLSpanElement>('bounce');
 
   const isCustomAvailable = item.customAvailable === true;
   const brandId = typeof item.brandId === 'string' ? item.brandId.trim() : '';
@@ -84,6 +87,7 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const activeSlideRef = useRef(0);
+  const clip = useDesignClip({ mediaId: slides[activeSlide]?.id ?? item.id, designId: item.collectionId, enabled: isActive, isAuthenticated: Boolean(isAuth) });
   const rafRef = useRef<number | null>(null);
 
   const [stageAspect, setStageAspect] = useState<number | null>(null);
@@ -419,6 +423,20 @@ export const RunwayReelsItem: React.FC<RunwayReelsItemProps> = ({
           <span className="runway-reel-rail-label mt-0.5 whitespace-nowrap text-center text-[10px] font-bold leading-tight text-white">
             {commentCount} {commentCount === 1 ? 'Comment' : 'Comments'}
           </span>
+        </button>
+
+        <button type="button" aria-label={clipActionLabel(clip.clipped)} aria-pressed={clip.clipped}
+          disabled={clip.busy} className="flex w-16 flex-col items-center text-white disabled:opacity-60"
+          onClick={(event) => {
+            event.stopPropagation();
+            if (ownsDesignBrand) { toast.info(CLIP_OWN_CONTENT_TOAST); return; }
+            clipMotion.trigger();
+            void clip.toggle();
+          }}>
+          <span ref={clipMotion.ref} className="aru-motion-wrap flex h-10 w-10 items-center justify-center" aria-hidden="true">
+            <AruIcon name="clip" size={22} active={clip.clipped} theme="dark" />
+          </span>
+          <span className="runway-reel-rail-label mt-0.5 text-[10px] font-bold">{clipActionLabel(clip.clipped)}</span>
         </button>
 
         {/* Patch is NOT here any more — it moved onto the brand avatar in the

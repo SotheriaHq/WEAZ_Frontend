@@ -55,6 +55,36 @@ async function assertPair(pair:Locator){
   expect(m!.height).toBeGreaterThanOrEqual(44);
   return {bag,message};
 }
+test('mobile guest product metadata handle uses the current-price token without recoloring its label',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const {reads,writes,commerceWrites}=await install(page,'guest');
+  await page.goto('/p/fixture-product');
+  await dismissFixtureConsent(page);
+  const handle=page.getByRole('button',{name:/View details/});
+  await expect(handle).toBeVisible();
+  await expect(handle).toHaveAttribute('aria-expanded','false');
+  const price=handle.locator('.aru-price-current');
+  await expect(price).toHaveText(/95[,\s]?000/);
+  const before=await price.evaluate(el=>{
+    const s=getComputedStyle(el),label=getComputedStyle(el.parentElement!);
+    const raw=getComputedStyle(document.documentElement).getPropertyValue('--aru-price-current').trim();
+    const rgb=/^#[0-9a-f]{6}$/i.test(raw)?'rgb('+[1,3,5].map(i=>parseInt(raw.slice(i,i+2),16)).join(', ')+')':raw;
+    return {color:s.color,token:rgb,weight:Number(s.fontWeight),labelColor:label.color,text:el.textContent};
+  });
+  expect(before.color).toBe(before.token);
+  expect(before.weight).toBeGreaterThanOrEqual(700);
+  expect(before.labelColor).not.toBe(before.color);
+  await handle.click();
+  const expanded=page.getByRole('button',{name:/Collapse details/});
+  await expect(expanded).toHaveAttribute('aria-expanded','true');
+  await expect(expanded.locator('.aru-price-current')).toHaveText(before.text!);
+  const detailPrice=page.locator('#product-metadata-panel .text-3xl.aru-price-current');
+  await expect(detailPrice).toBeVisible();
+  await expect(detailPrice).toHaveText(before.text!);
+  await expect(detailPrice).toHaveCSS('color',before.color);
+  expect(reads).toEqual([]);expect(writes).toEqual([]);expect(commerceWrites).toEqual([]);
+});
+
 for(const width of [390,1440])test(`canonical product at ${width}px places shopper actions together and opens existing brand conversation without sending`,async({page})=>{
   await page.setViewportSize({width,height:900});const {reads,writes}=await install(page,'REGULAR');
   await page.goto('/p/fixture-product');
@@ -64,6 +94,25 @@ for(const width of [390,1440])test(`canonical product at ${width}px places shopp
   await expect(bag).toBeEnabled();await message.click();
   await expect(page).toHaveURL(/\/messages\?threadId=33333333-3333-4333-8333-333333333333/);expect(reads).toEqual([brandId]);expect(writes).toEqual([]);
 });
+for(const width of [390,1440])test(`canonical guest product at ${width}px opens the real sign-in prompt without messaging or navigation`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const {reads,writes,commerceWrites}=await install(page,'guest');
+  await page.goto('/p/fixture-product');await dismissFixtureConsent(page);
+  if(width<1024)await page.getByRole('button',{name:/View details/}).click();
+  const pair=page.getByTestId('product-primary-actions');const {message}=await assertPair(pair);
+  const originalUrl=page.url();
+  await message.click();
+  const prompt=page.getByRole('dialog',{name:'Sign in to message this brand'});
+  await expect(prompt).toBeVisible();await expect(prompt).toHaveAttribute('aria-modal','true');
+  await expect(prompt.getByRole('button',{name:'Sign In',exact:true})).toBeVisible();
+  await expect(prompt.getByRole('button',{name:'Create Account',exact:true})).toBeVisible();
+  await expect(prompt.getByRole('button',{name:'Close',exact:true})).toBeFocused();
+  await prompt.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(prompt).not.toBeVisible();await expect(message).toBeFocused();
+  await expect(page).toHaveURL(originalUrl);
+  expect(reads).toEqual([]);expect(writes).toEqual([]);expect(commerceWrites).toEqual([]);
+});
+
 for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px retains correct ${actor} commerce and conversation behavior`,async({page})=>{
   await page.setViewportSize({width:390,height:844});const {reads,writes}=await install(page,actor);await page.goto('/market');
   await dismissFixtureConsent(page);
@@ -85,7 +134,18 @@ for(const actor of ['guest','BRAND'] as const)test(`Market overlay at 390px reta
   if(actor==='BRAND')await expect(bag).toBeDisabled();
   await message.click();
   if(actor==='BRAND'){await expect(page).toHaveURL(/\/messages\?threadId=/);expect(reads).toEqual([brandId]);}
-  else{await expect(page.getByText('Please sign in to message this brand.')).toBeVisible();expect(reads).toEqual([]);}
+  else{
+    const originalUrl=page.url();
+    const parent=page.getByRole('dialog',{name:`Product details: ${title}`});
+    const prompt=page.getByRole('dialog',{name:'Sign in to message this brand'});
+    await expect(prompt).toBeVisible();await expect(prompt).toHaveAttribute('aria-modal','true');
+    await expect(prompt.getByRole('button',{name:'Sign In',exact:true})).toBeVisible();
+    await expect(prompt.getByRole('button',{name:'Create Account',exact:true})).toBeVisible();
+    await expect(prompt.getByRole('button',{name:'Close',exact:true})).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(prompt).not.toBeVisible();await expect(parent).toBeVisible();await expect(message).toBeFocused();
+    await expect(page).toHaveURL(originalUrl);expect(reads).toEqual([]);
+  }
   expect(writes).toEqual([]);
 });
 

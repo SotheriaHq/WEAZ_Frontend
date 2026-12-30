@@ -75,6 +75,8 @@ export type DesignViewModalProps = {
   onClose: () => void;
   onCommentCountChange?: (newCount: number) => void;
   backLabel?: string | null;
+  preferredMediaId?: string | null;
+  onActiveMediaChange?: (mediaId: string) => void;
   embeddedPanel?: { target: HTMLElement; detailsExpanded: boolean; actionsExpanded: boolean; commentsExpanded: boolean; focusComments?: boolean };
 };
 
@@ -92,6 +94,8 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   onClose,
   onCommentCountChange,
   backLabel = null,
+  preferredMediaId,
+  onActiveMediaChange,
   embeddedPanel,
 }) => {
   const isEmbedded = Boolean(embeddedPanel);
@@ -161,9 +165,12 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
 
   const { mediaItems, activeMedia, activeMediaIndex, selectMedia, stepMedia } = useDesignGalleryMedia({
     open, itemId, collectionId: itemCollectionId, initialType: itemMediaType, initialUrl: itemMediaUrl,
-    embedded: isEmbedded, viewerId: isAuth && currentUserId ? currentUserId : null,
+    embedded: isEmbedded, viewerId: isAuth && currentUserId ? currentUserId : null, preferredMediaId,
   });
   const activeMediaId = activeMedia?.id ?? itemId;
+  useEffect(() => {
+    if (open && activeMedia?.id) onActiveMediaChange?.(activeMedia.id);
+  }, [open, activeMedia?.id, onActiveMediaChange]);
   const mediaPending = activeMedia?.status === 'pending';
   const { clipped: isSaved, busy: saveBusy, toggle: toggleDesignClip } = useDesignClip({
     mediaId: activeMediaId, designId: itemCollectionId, enabled: open, isAuthenticated: isAuth,

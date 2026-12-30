@@ -1,15 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render as mount, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render as mount, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MarketItem } from '@/types/market';
 import { createPortal } from 'react-dom';
 import { createRunwayWheelGesture, runwaySwipeDirection } from './desktopRunwayGesture';
+import { hasSeenTour, markTourSeen } from '@/utils/tourPreferences';
+import RunwayGuide from './RunwayGuide';
 import DesktopRunwayFeed, { requiresRunwayDesignRestore, seededRunwayRank, uniqueRunwayDesigns } from './DesktopRunwayFeed';
 
-const mocks = vi.hoisted(() => ({ fetchDiscovery: vi.fn(), mediaKey: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetchDiscovery: vi.fn(), mediaKey: vi.fn(), actor: 'fixture-viewer', auth: {loading:false,restoring:false,sessionUnconfirmed:false}, claim: vi.fn(async (_actor: string): Promise<{seen:true;claimed:boolean}|null> => ({seen:true,claimed:true})) }));
+vi.mock('@/api/RunwayGuideApi', () => ({ claimRunwayGuide: mocks.claim, hasCurrentRunwaySession: () => false }));
 vi.mock('@/api/MarketApi', () => ({ getDesktopRunwayDiscovery: mocks.fetchDiscovery }));
-vi.mock('react-redux', () => ({useSelector: () => 'fixture-viewer'}));
+vi.mock('react-redux', () => ({useSelector: () => mocks.actor}));
+vi.mock('@/context/AuthContext', () => ({useAuth: () => mocks.auth}));
 const render = (child: React.ReactElement) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return mount(child, {wrapper: ({children}) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>});
@@ -32,6 +36,10 @@ const duplicate = {...a, id: 'angle-2'};
 const oldScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollTo');
 
 afterEach(() => {
+  mocks.actor = 'fixture-viewer';
+  mocks.auth = {loading:false,restoring:false,sessionUnconfirmed:false};
+  mocks.claim.mockReset().mockImplementation(async () => ({seen:true,claimed:true}));
+  vi.restoreAllMocks();
   if (oldScroll) Object.defineProperty(HTMLElement.prototype, 'scrollTo', oldScroll);
   else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
 });
@@ -206,10 +214,10 @@ describe('stage navigation buttons', () => {
     expect(activeId()).toBe('Adire');
   });
 
-  it('ignores keys from the help button and discovery fields', () => {
+  it('omits manual guide replay and ignores keys from discovery fields', () => {
     mocks.fetchDiscovery.mockResolvedValue({items:[],nextCursor:undefined});
     render(<DesktopRunwayFeed items={[a,b]} remoteDiscovery/>);
-    fireEvent.keyDown(screen.getByRole('button',{name:'Runway help'}),{key:'ArrowDown'});
+    expect(screen.queryByRole('button',{name:'Runway help'})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Search designs'}));
     fireEvent.keyDown(screen.getByRole('searchbox',{name:'Search discovery'}),{key:'ArrowDown'});
     expect(activeId()).toBe('Adire');
@@ -278,10 +286,51 @@ describe('single-design stage input', () => {
     fireEvent.click(within(rail).getByRole('button',{name:'Retry'}));
     await within(rail).findByRole('button',{name:'Buba'});
   });
-  it('shows a first-use guide once for the active actor, keeps stage navigation available, and can replay', () => {
-    localStorage.removeItem('wiez_tour_runway_web:fixture-viewer');
+  it('keeps guest and signed-in Runway guide flags independent on this browser', () => {
+    const key = 'wiez_tour_runway_web';
+    for (const actor of ['guest', 'fixture-another']) localStorage.removeItem(key + ':' + actor);
+    markTourSeen(key, 'guest');
+    expect(hasSeenTour(key, 'guest')).toBe(true);
+    expect(hasSeenTour(key, 'fixture-another')).toBe(false);
+    markTourSeen(key, 'fixture-another');
+    expect(hasSeenTour(key, 'fixture-another')).toBe(true);
+    for (const actor of ['guest', 'fixture-another']) localStorage.removeItem(key + ':' + actor);
+  });
+  it('waits for resolved auth, suppresses unknown session and stale account results', async () => {
+    mocks.auth = {loading:true,restoring:false,sessionUnconfirmed:false};
+    const view = mount(<RunwayGuide auto actorId={null}><button>Next</button></RunwayGuide>);
+    expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
+    expect(mocks.claim).not.toHaveBeenCalled();
+    mocks.auth = {loading:false,restoring:false,sessionUnconfirmed:true};
+    view.rerender(<RunwayGuide auto actorId={null}><button>Next</button></RunwayGuide>);
+    expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
+    mocks.auth = {loading:false,restoring:false,sessionUnconfirmed:false};
+    let resolve!: (value:{seen:true;claimed:boolean})=>void;
+    mocks.claim.mockImplementationOnce(()=>new Promise(done=>{resolve=done;})).mockResolvedValueOnce(null);
+    view.rerender(<RunwayGuide key="stale" auto actorId="stale-actor"><button>Next</button></RunwayGuide>);
+    view.rerender(<RunwayGuide key="current" auto actorId="unknown-actor"><button>Next</button></RunwayGuide>);
+    await act(async()=>resolve({seen:true,claimed:true}));
+    expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
+    expect(hasSeenTour('wiez_tour_runway_web','stale-actor')).toBe(false);
+    expect(hasSeenTour('wiez_tour_runway_web','unknown-actor')).toBe(false);
+  });
+
+  it('never repeats a shared signed-in claim when local storage is unavailable', async () => {
+    vi.spyOn(Storage.prototype,'getItem').mockImplementation(()=>{throw Error('storage blocked');});
+    vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw Error('storage blocked');});
+    const first = mount(<RunwayGuide auto actorId="storage-blocked-actor"><button>Next</button></RunwayGuide>);
+    await screen.findByRole('region',{name:'Runway guide'});
+    first.unmount();
+    mount(<RunwayGuide auto actorId="storage-blocked-actor"><button>Next</button></RunwayGuide>);
+    await act(async()=>{});
+    expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
+  });
+
+  it('shows a first-use guide once for the active actor, keeps stage navigation available, with no manual replay', async () => {
+    mocks.actor = 'fixture-first-guide';
+    localStorage.removeItem('wiez_tour_runway_web:fixture-first-guide');
     const view=render(<DesktopRunwayFeed items={[a,b]}/>);
-    const guide=screen.getByRole('region',{name:'Runway guide'});
+    const guide=await screen.findByRole('region',{name:'Runway guide'});
     expect(guide).toHaveTextContent('1/3 · Explore looks');
     expect(view.container.contains(guide)).toBe(false);
     expect(guide.closest('.desktop-runway-stage')).toBeNull();
@@ -299,15 +348,9 @@ describe('single-design stage input', () => {
     view.unmount();
     render(<DesktopRunwayFeed items={[a,b]}/>);
     expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
-    const help=screen.getByRole('button',{name:'Runway help'});
-    help.focus();
-    fireEvent.click(help);
-    expect(screen.getByRole('region',{name:'Runway guide'})).toHaveTextContent('1/3 · Explore looks');
-    fireEvent.keyDown(window,{key:'Escape'});
-    expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
-    expect(help).toHaveFocus();
-    fireEvent.click(screen.getByRole('button',{name:'Runway help'}));
-    fireEvent.click(screen.getByRole('button',{name:'Skip tour'}));
+    expect(screen.queryByRole('button',{name:'Runway help'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Next design'}));
+    expect(screen.getByRole('region',{name:'Scroll through designs'}).querySelector('[data-active-design]')).toHaveAttribute('data-active-design','Buba');
     expect(screen.queryByRole('region',{name:'Runway guide'})).not.toBeInTheDocument();
   });
 

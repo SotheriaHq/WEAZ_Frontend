@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CustomOrderTimelineEvent } from '@/api/CustomOrderApi';
+import type { CustomOrderProgressEvent, CustomOrderTimelineEvent } from '@/api/CustomOrderApi';
 import { customOrderActivity } from './customOrderActivity';
 
 const queueEvent = (id: number, kind: string, message: string): CustomOrderTimelineEvent => ({
@@ -34,5 +34,37 @@ describe('custom order activity (D2-199)', () => {
       queueEvent(1, 'SOMETHING_NEW', ''),
     ]);
     expect(entries.map((entry) => entry.label)).toEqual(['Extra time requested', 'Queue updated']);
+  });
+});
+
+describe('ORDER-06 paired progress activity', () => {
+  const at = '2026-12-02T00:00:00.000Z';
+  const progress: CustomOrderProgressEvent = { id: 'p1', stage: 'DESIGN_MODE', note: 'Sewing', changedAt: at, changedById: 'brand-a' };
+  const timeline = (id: string, createdAt: string, note = 'Sewing', actorId = 'brand-a'): CustomOrderTimelineEvent => ({
+    id, eventType: 'PROGRESS_STAGE_CHANGED', actorType: 'BRAND', actorId, createdAt,
+    payloadJson: { stage: 'DESIGN_MODE', note },
+  });
+
+  it('pairs only one matching timeline record with its progress record', () => {
+    const entries = customOrderActivity([progress], [
+      timeline('same', '2026-12-02T00:00:00.010Z'),
+      timeline('unpaired', '2026-12-02T00:00:00.020Z'),
+    ]);
+    expect(entries.map((entry) => entry.id)).toEqual(['timeline-unpaired', 'progress-p1']);
+    expect(entries.map((entry) => entry.label)).toEqual(['Design Mode', 'Design Mode']);
+  });
+
+  it('preserves distinct notes, actors and later updates of the same stage', () => {
+    const entries = customOrderActivity([progress], [
+      timeline('same', at),
+      timeline('note', at, 'Different update'),
+      timeline('actor', at, 'Sewing', 'brand-b'),
+      timeline('later', '2026-12-02T00:00:03.000Z'),
+    ]);
+    expect(entries.map((entry) => entry.id)).toEqual(
+      expect.arrayContaining(['progress-p1', 'timeline-note', 'timeline-actor', 'timeline-later']),
+    );
+    expect(entries).toHaveLength(4);
+    expect(entries.find((entry) => entry.id === 'timeline-note')?.detail).toBe('Different update');
   });
 });

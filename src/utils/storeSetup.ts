@@ -41,7 +41,7 @@ export function normalizeStoreSocialProfile(platform: StoreSocialLinkField, inpu
   if (!value) return '';
   if (value.length > STORE_SOCIAL_INPUT_MAX_LENGTH || unsafeLinkCharacters.test(value)) return null;
   let handle:string;
-  if (/^@?[A-Za-z0-9._]+$/.test(value) && !allSocialHosts.includes(value.replace(/^@/,'').toLowerCase())) {
+  if (/^@?[A-Za-z0-9._]+$/.test(value) && (value.startsWith('@') || !allSocialHosts.includes(value.toLowerCase()))) {
     handle = value.replace(/^@/,'');
   } else {
     // Validate the raw path, not URL-normalized traversal or encoded path segments.
@@ -55,7 +55,7 @@ export function normalizeStoreSocialProfile(platform: StoreSocialLinkField, inpu
   const lower=handle.toLowerCase();
   if (platform === 'instagram' && (!/^[A-Za-z0-9._]{1,30}$/.test(handle) || handle.startsWith('.') || handle.endsWith('.') || handle.includes('..') || instagramReserved.has(lower))) return null;
   if (platform === 'twitter' && (!/^[A-Za-z0-9_]{1,15}$/.test(handle) || twitterReserved.has(lower))) return null;
-  if (platform === 'tiktok' && (!/^[A-Za-z0-9._]{2,24}$/.test(handle) || handle.endsWith('.'))) return null;
+  if (platform === 'tiktok' && (!/^[A-Za-z0-9._]{2,24}$/.test(handle) || handle.endsWith('.') || handle.includes('..'))) return null;
   return `https://${socialHosts[platform][0]}/${platform==='tiktok'?'@':''}${handle}`;
 }
 
