@@ -396,23 +396,30 @@ const Runway: React.FC<RunwayProps> = () => {
       }
     }
     if (!feedCategories.length) return;
-    // Auth restoration can mount Runway before the account is confirmed. Apply
-    // the actual actor default once its own categories settle, unless the user
-    // already chose a valid category. Never reset a valid explicit choice.
+    // Fallback categories are provisional and may omit a real category (for
+    // example Adire). Only a confirmed actor's actual category response may
+    // invalidate their explicit selection, not auth hydration or a query error.
+    const hasAuthoritativeCategories = confirmedCategoryActor !== null &&
+      feedCategoriesQuery.isSuccess && Array.isArray(feedCategoriesQuery.data?.categories);
+    const invalidExplicitChoice = categoryExplicitlyChosen.current && !valid && hasAuthoritativeCategories;
+    // Apply the actual actor default once its own categories settle, preserving
+    // an explicit choice until an authoritative response proves it unavailable.
     if (confirmedCategoryActor && appliedCategoryActor.current !== confirmedCategoryActor &&
         (feedCategoriesQuery.isSuccess || feedCategoriesQuery.isError)) {
       appliedCategoryActor.current = confirmedCategoryActor;
-      if (!categoryExplicitlyChosen.current || !valid) {
+      if (!categoryExplicitlyChosen.current || invalidExplicitChoice) {
+        if (invalidExplicitChoice) categoryExplicitlyChosen.current = false;
         setSelectedCategory(defaultFeedCategory);
         setActiveCategory(defaultFeedCategory);
       }
       return;
     }
-    if (!valid) {
+    if (!valid && (!categoryExplicitlyChosen.current || invalidExplicitChoice)) {
+      if (invalidExplicitChoice) categoryExplicitlyChosen.current = false;
       setSelectedCategory(defaultFeedCategory);
       setActiveCategory(defaultFeedCategory);
     }
-  }, [confirmedCategoryActor, roleCategoryDefault, defaultFeedCategory, feedCategories, selectedCategory, feedCategoriesQuery.isSuccess, feedCategoriesQuery.isError]);
+  }, [confirmedCategoryActor, roleCategoryDefault, defaultFeedCategory, feedCategories, selectedCategory, feedCategoriesQuery.isSuccess, feedCategoriesQuery.isError, feedCategoriesQuery.data?.categories]);
 
   const feedQuery = useRunwayFeed({
       feedKey: selectedCategory,
