@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test';
+
+const origin = 'http://127.0.0.1:4199';
+const email = 'fixture-signin@example.test';
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [390, 1363]) {
+    test(`Sign-in password is borderless with stable rounded geometry (${width}, ${theme})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 936 });
+      await page.addInitScript(({ theme }) => {
+        localStorage.setItem('theme', theme);
+        localStorage.setItem('wiez.theme', theme);
+        localStorage.setItem('aru.consent', JSON.stringify({ version: 1, decidedAt: new Date().toISOString(), analytics: false, thirdPartySignIn: false }));
+      }, { theme });
+      const writes: string[] = [];
+      const eligibility: unknown[] = [];
+      await page.route('**/*', async route => {
+        const req = route.request();
+        const url = new URL(req.url()), path = url.pathname;
+        if (url.origin === origin && ['GET','HEAD'].includes(req.method()) && ['document','script','stylesheet','font','image','media'].includes(req.resourceType())) return route.continue();
+        const headers = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': req.headers()['access-control-request-headers'] ?? 'authorization,content-type' };
+        const ok = (data: unknown, status = 200) => route.fulfill({ status, headers, contentType: 'application/json', body: JSON.stringify({ statusCode: status, message: 'Fixture', data }) });
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+        if (req.method() === 'POST' && path.endsWith('/auth/login-options')) {
+          eligibility.push(req.postDataJSON());
+          return ok({ requestId: 'fixture-choice', methods: {password:true,google:false,passwordSetupAvailable:false}, message:'Continue with an available sign-in method.' });
+        }
+        if (req.method() === 'POST' && path.endsWith('/auth/refresh')) return ok({},401);
+        if (!['GET','HEAD'].includes(req.method())) { writes.push(req.method() + ' ' + path); return route.abort(); }
+        if (path.includes('/auth/') || path.endsWith('/users/me')) return ok({},401);
+        return ok({});
+      });
+      await page.goto('/login');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const password = page.locator('#login-password');
+      await expect(password).toHaveCount(0);
+      await page.getByPlaceholder('name@example.com').fill(email);
+      await page.getByRole('button', {name:'Continue',exact:true}).click();
+      await page.getByRole('button', {name:'Use password',exact:true}).click();
+      await expect(password).toBeVisible();
+      await expect(password).toHaveValue('');
+      const wrapper = password.locator('..');
+      const geometry = () => password.evaluate(el => {
+        const node = el as HTMLElement, css = getComputedStyle(el);
+        return { width:node.offsetWidth,height:node.offsetHeight,radius:parseFloat(css.borderTopLeftRadius),borders:[css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth] };
+      });
+      const baseline = await geometry();
+      expect(baseline.radius).toBeGreaterThanOrEqual(10);
+      expect(baseline.borders).toEqual(['0px','0px','0px','0px']);
+      await expect(wrapper).toHaveCSS('border-top-width','0px');
+      await page.getByText('Password',{exact:true}).click();
+      await expect(password).toBeFocused();
+      await expect.poll(geometry).toEqual(baseline);
+      // The shared focus movement remains visible, without a field border or highlight.
+      await expect(password).toHaveCSS('box-shadow','none');
+      await expect(password).toHaveCSS('scale','1.015');
+      const reveal = page.getByRole('button',{name:'Show password',exact:true});
+      await reveal.focus(); await page.keyboard.press('Enter');
+      await expect(password).toHaveAttribute('type','text');
+      await expect(page.getByRole('button',{name:'Hide password',exact:true})).toHaveAttribute('aria-pressed','true');
+      await expect.poll(geometry).toEqual(baseline);
+      await page.keyboard.press('Enter');
+      await expect(password).toHaveAttribute('type','password');
+      await expect(password).toHaveValue('');
+      await expect.poll(geometry).toEqual(baseline);
+      // Local blank-submit validation only; the request guard rejects every actual login.
+      await page.getByRole('button',{name:'Sign In',exact:true}).click();
+      await expect(password).toHaveAttribute('aria-invalid','true');
+      await expect(page.getByRole('alert')).toHaveText(/Password is required/);
+      await expect(password).not.toHaveClass(/\bwiez-lg-borderless\b/);
+      await expect(password).toHaveCSS('border-top-width','1px');
+      expect(eligibility).toHaveLength(1);
+      expect(eligibility[0]).toMatchObject({email});
+      expect(writes).toEqual([]);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    });
+  }
+}

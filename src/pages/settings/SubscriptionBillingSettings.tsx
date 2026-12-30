@@ -434,9 +434,9 @@ function BrandSubscriptionContent({ isGuestView: _isGuestView = false }: { isGue
               key={value}
               type="button"
               aria-pressed={section === value}
-              className={`flex-1 rounded-xl py-2.5 text-xs sm:text-sm font-semibold transition-all ${
+              className={`flex-1 rounded-xl bg-transparent py-2.5 text-xs sm:text-sm font-semibold transition-all ${
                 section === value
-                  ? 'bg-white text-purple-900 shadow-sm dark:bg-slate-800 dark:text-white'
+                  ? 'aru-selected'
                   : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
               }`}
               onClick={() => setSection(value)}

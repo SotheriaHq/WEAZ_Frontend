@@ -41,7 +41,7 @@ describe('global dropdown notification previews', () => {
     </MemoryRouter>,
   );
 
-  afterEach(() => { scope.item = null; vi.unstubAllGlobals(); });
+  afterEach(() => { scope.item = null; vi.unstubAllGlobals(); vi.useRealTimers(); });
 
   it.each([['DESIGN', 'designs'], ['PRODUCT', 'products']])(
     'uses the canonical public launch sentence and opens its exact %s',
@@ -149,6 +149,42 @@ describe('global dropdown notification previews', () => {
     expect(link).toHaveAttribute('id', 'notification-entity-read-entity-brand');
     fireEvent.click(link);
     expect(props.onOpenEntity).toHaveBeenCalledWith('/profile/brand-1?tab=Store', 'Fixture Brand', link);
+    expect(props.onMarkRead).not.toHaveBeenCalled();
+    expect(props.onBodyClick).not.toHaveBeenCalled();
+  });
+
+
+  it.each([
+    [new Date(2026, 11, 28, 12, 0, 0).toISOString(), 'Just now'],
+    [new Date(2026, 11, 28, 11, 55, 0).toISOString(), '5m ago'],
+    [new Date(2026, 11, 28, 10, 0, 0).toISOString(), '2h ago'],
+    [new Date(2026, 11, 26, 12, 0, 0).toISOString(), '2d ago'],
+    [new Date(2026, 11, 21, 12, 0, 0).toISOString(), '21 Dec 2026'],
+    ['not-a-date', ''],
+  ])('keeps dropdown and full-row notification time consistent for %s', (createdAt, expected) => {
+    vi.setSystemTime(new Date(2026, 11, 28, 12, 0, 0));
+    scope.role = 'User';
+    scope.type = 'REGULAR';
+    scope.item = { id: 'date-fixture', type: 'SIGNUP', message: 'Fixture notice', isRead: false, createdAt };
+    const dropdown = mount();
+    const props = {onAvatarClick:vi.fn(),onUsernameClick:vi.fn(),onBodyClick:vi.fn(),onMarkRead:vi.fn(),fullPage:true};
+    const row = render(<NotificationItem {...props} notification={normalizeNotification(scope.item)}/>);
+    const trigger = screen.getByRole('button', {name:/Unread notification:/});
+    const full = screen.getByTestId('notification-item');
+    expect(trigger).toHaveAttribute('aria-label', expect.stringContaining('Fixture notice'));
+    expect(full).toHaveAttribute('aria-label', expect.stringContaining('Fixture notice'));
+    if(expected){
+      expect(dropdown.container.querySelector('time')).toHaveTextContent(expected);
+      expect(dropdown.container.querySelector('time')).toHaveAttribute('datetime', createdAt);
+      expect(row.container.querySelector('.timestamp')).toHaveTextContent(expected);
+      expect(trigger).toHaveAttribute('aria-label', expect.stringContaining(expected));
+      expect(full).toHaveAttribute('aria-label', expect.stringContaining(expected));
+    }else{
+      expect(dropdown.container.querySelector('time')).toBeNull();
+      expect(row.container.querySelector('.timestamp')).toBeNull();
+      expect(trigger).not.toHaveAttribute('aria-label', expect.stringMatching(/Invalid Date|not-a-date/));
+      expect(full).not.toHaveAttribute('aria-label', expect.stringMatching(/Invalid Date|not-a-date/));
+    }
     expect(props.onMarkRead).not.toHaveBeenCalled();
     expect(props.onBodyClick).not.toHaveBeenCalled();
   });

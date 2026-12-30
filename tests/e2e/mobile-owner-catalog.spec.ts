@@ -1261,6 +1261,93 @@ for(const width of [390,1363]){
   });
 }
 
+
+for(const theme of ['light','dark'] as const){
+  for(const width of [390,1363]){
+    test(`Billing sections use neutral selected geometry at ${width}px (${theme})`,async({page})=>{
+      await page.setViewportSize({width,height:850});
+      await installOwnerMocks(page,false,false,false,false,theme,false,false,false,undefined,true);
+      const writes:string[]=[];
+      const tier={tierKey:'THREAD',label:'Fixture Thread',monthlyPriceNgn:15000,maxActive:2,maxInDelivery:2,queueJumpAllowed:false};
+      const queueSummary={brandId,counts:{PENDING:0,UP_NEXT:0,ACTIVE:0,IN_DELIVERY:0},capacity:{tierKey:'FREE',active:1,inDelivery:1,queueJumpAllowed:false},queueJumpEnabled:false,intakeBlocked:false,intakeAllowed:true,jumpAvailable:false,openOrderCount:0,serverNow:'2026-12-27T00:00:00Z'};
+      await page.route('**/*',async route=>{
+        const request=route.request(),path=new URL(request.url()).pathname,method=request.method();
+        const ok=(data:unknown)=>route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
+        const subscription='/brands/'+brandId+'/subscription';
+        const queue='/custom-orders/queue/brands/'+brandId;
+        if(method==='POST'&&path.endsWith(subscription+'/notice'))return ok({notice:null}); // synthetic view-level notice claim only
+        if(!['GET','HEAD','OPTIONS'].includes(method)&&(/\/(?:subscription|custom-orders\/queue|payments?|saved-cards)(?:\/|$)/.test(path))){
+          writes.push(method+' '+path);return route.abort();
+        }
+        if(method==='GET'&&path.endsWith(subscription))return ok({subscription:null,tiers:[tier],invoices:[],serverNow:'2026-12-27T00:00:00Z'});
+        if(method==='GET'&&path.endsWith(subscription+'/payment-methods'))return ok([]);
+        if(method==='GET'&&path.endsWith(subscription+'/history'))return ok({items:[],nextCursor:null});
+        if(method==='GET'&&path.endsWith(queue))return ok(queueSummary);
+        return route.fallback();
+      });
+      await page.goto('/settings?tab=subscription-billing');
+      await dismissConsent(page);
+      await expect(page.getByRole('heading',{name:'Billing & Subscriptions',exact:true})).toBeVisible({timeout:30000});
+      const nav=page.getByRole('navigation',{name:'Billing sections',exact:true});
+      const names=['Plans & Capacity','Billing History','Payment Methods','Queue Preferences'];
+      const controls=names.map(name=>nav.getByRole('button',{name,exact:true}));
+      const [plans,history,cards,preferences]=controls;
+      const panels=[
+        page.getByRole('heading',{name:'Available Studio Tiers',exact:true}),
+        page.getByRole('heading',{name:'Recent Invoices & Payment Recovery',exact:true}),
+        page.getByRole('heading',{name:'Payment methods',exact:true}),
+        page.getByRole('button',{name:'Expand queue priority settings',exact:true}),
+      ];
+      const price=page.locator('#billing-tiers').getByText(/15,000\.00/);
+      const upgrade=page.locator('#billing-tiers').getByRole('button',{name:'Upgrade',exact:true});
+      await expect(price).toBeVisible();
+      await expect(upgrade).toBeVisible();
+      const priceClass=await price.getAttribute('class');
+      const upgradeClass=await upgrade.getAttribute('class');
+      expect(priceClass).toContain('font-black');
+      expect(upgradeClass).toContain('bg-purple-600');
+      const layout=()=>Promise.all(controls.map(control=>control.evaluate(el=>{
+        const node=el as HTMLElement;return {width:node.offsetWidth,height:node.offsetHeight,left:node.offsetLeft,top:node.offsetTop};
+      })));
+      const baseline=await layout();
+      const check=async(index:number)=>{
+        const active=controls[index];
+        await expect(active).toHaveAttribute('aria-pressed','true');
+        await expect(active).toHaveClass(/\baru-selected\b/);
+        await expect(nav.locator('button[aria-pressed="true"]')).toHaveCount(1);
+        await expect.poll(()=>active.evaluate(el=>{
+          const c=getComputedStyle(el);return [parseFloat(c.scale)||1,parseFloat(c.webkitTextStrokeWidth)>0,c.backgroundColor,c.borderTopColor,c.boxShadow];
+        })).toEqual([1.04,true,'rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)','none']);
+        expect(await active.evaluate(el=>{
+          const c=getComputedStyle(el),ink=document.createElement('canvas').getContext('2d');
+          if(!ink)return false;ink.fillStyle=c.getPropertyValue('--text-primary').trim();const expected=ink.fillStyle;ink.fillStyle=c.color;return ink.fillStyle===expected;
+        })).toBe(true);
+        for(let i=0;i<controls.length;i++){
+          if(i===index)continue;
+          await expect(controls[i]).toHaveAttribute('aria-pressed','false');
+          await expect(controls[i]).not.toHaveClass(/\baru-selected\b/);
+          await expect.poll(()=>controls[i].evaluate(el=>{const c=getComputedStyle(el);return [parseFloat(c.scale)||1,parseFloat(c.webkitTextStrokeWidth)||0];})).toEqual([1,0]);
+          await expect(panels[i]).toHaveCount(0);
+        }
+        await expect(panels[index]).toBeVisible();
+        expect(await layout()).toEqual(baseline);
+        expect(await nav.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+        await noHorizontalOverflow(page);
+      };
+      await check(0);
+      await history.click();await check(1);
+      await expect(page.getByRole('heading',{name:'Your history',exact:true})).toBeVisible();
+      await expect(page.getByText('No billing payments yet.',{exact:true})).toBeVisible();
+      await cards.click();await check(2);
+      await preferences.click();await check(3);
+      await plans.click();await check(0);
+      await expect(price).toHaveAttribute('class',priceClass!);
+      await expect(upgrade).toHaveAttribute('class',upgradeClass!);
+      expect(writes).toEqual([]);
+    });
+  }
+}
+
 for(const [width,guest,visitor] of [[390,true,true],[1440,false,true],[760,false,false]] as const){
   test(`All Collections opens the exact public card by text, cover, and keyboard and restores list at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:800});

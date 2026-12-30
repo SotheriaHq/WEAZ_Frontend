@@ -888,7 +888,7 @@ const LoginPage = () => {
                       autoComplete="current-password"
                       aria-invalid={errors.password ? true : undefined}
                       aria-describedby={errors.password ? 'login-password-error' : undefined}
-                      className={`auth-input w-full rounded-xl py-3.5 pl-11 pr-12 text-sm ${errors.password ? 'error' : ''}`}
+                      className={`auth-input w-full rounded-xl py-3.5 pl-11 pr-12 text-sm ${errors.password ? 'error' : 'wiez-lg-borderless'}`}
                     />
                     <button
                       type="button"
