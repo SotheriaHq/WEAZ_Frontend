@@ -19,9 +19,9 @@ const AdminThemeSwitcher: React.FC = () => {
             key={option.value}
             type="button"
             onClick={() => void setThemePreference(option.value)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`rounded-lg bg-transparent px-3 py-1.5 text-xs font-semibold transition-colors ${
               active
-                ? 'bg-purple-600 text-white'
+                ? 'aru-selected'
                 : 'text-[color:var(--text-secondary)] surface-interactive-hover'
             }`}
             aria-pressed={active}

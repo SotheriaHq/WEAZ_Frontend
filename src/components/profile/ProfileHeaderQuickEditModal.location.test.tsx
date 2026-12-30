@@ -15,6 +15,29 @@ const change = (placeholder: string, value: string) =>
   fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
 
 describe('ProfileHeaderQuickEditModal location check', () => {
+  it('keeps Brand Vibe tags neutral with a stable check slot and no implicit save', () => {
+    const onSubmit = vi.fn();
+    render(<ProfileHeaderQuickEditModal open initialValues={baseValues} onSubmit={onSubmit} onClose={() => {}} />);
+    const couture = screen.getByRole('button', {name: /Couture/});
+    const luxury = screen.getByRole('button', {name: /Luxury/});
+    const mark = luxury.querySelector('span[aria-hidden="true"]');
+    expect(couture).toHaveAttribute('aria-pressed','true');
+    expect(couture).toHaveClass('aru-selected');
+    expect(couture).not.toHaveClass('bg-purple-600','shadow-neon');
+    expect(luxury).toHaveAttribute('aria-pressed','false');
+    expect(luxury).not.toHaveClass('aru-selected');
+    expect(mark).toHaveClass('size-3','shrink-0','invisible');
+    fireEvent.click(luxury);
+    expect(luxury).toHaveAttribute('aria-pressed','true');
+    expect(luxury).toHaveClass('aru-selected');
+    expect(luxury.querySelector('span[aria-hidden="true"]')).toBe(mark);
+    expect(mark).not.toHaveClass('invisible');
+    fireEvent.click(luxury);
+    expect(luxury).toHaveAttribute('aria-pressed','false');
+    expect(mark).toHaveClass('invisible');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('refuses an intentionally edited area that is not in the chosen state', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<ProfileHeaderQuickEditModal open initialValues={{ ...baseValues, brandState: 'Bayelsa State', brandCity: 'Yenagoa' }} onSubmit={onSubmit} onClose={() => {}} />);

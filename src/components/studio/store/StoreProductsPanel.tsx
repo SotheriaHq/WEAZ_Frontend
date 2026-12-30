@@ -64,6 +64,7 @@ import {
 } from '@/features/products/productPublishJob';
 import { ProductPublishFillerCard } from '@/components/studio/store/ProductPublishFillerCard';
 import { useStoreProductStatusFilter, useStoreProductStatusNavigation, type ProductStatusFilter } from './useStoreProductStatusFilter';
+import { StoreProductStatusButtons } from './StoreProductStatusButtons';
 import {
   BagItButton,
   ProductTile,
@@ -2222,23 +2223,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
         {/* Desktop status filter buttons */}
         <div className="hidden border-t border-gray-200/80 bg-white/[0.92] px-5 py-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#111118]/95 xl:sticky xl:top-24 xl:z-20 xl:block">
-          <div className="flex flex-wrap items-center gap-2">
-            {PRODUCT_FILTER_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => selectProductStatus(opt.value)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all ${
-                  filterStatus === opt.value
-                    ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-indigo-600 text-white shadow-md shadow-purple-500/25'
-                    : 'border border-gray-200/80 bg-white/85 text-gray-600 hover:text-gray-900 dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:text-white'
-                }`}
-              >
-                <span>{opt.icon}</span>
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <StoreProductStatusButtons options={PRODUCT_FILTER_OPTIONS} selected={filterStatus} onSelect={selectProductStatus} />
         </div>
       </div>
   );

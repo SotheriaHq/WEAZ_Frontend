@@ -26,6 +26,7 @@ import { selectIsMobile } from '@/features/uiSlice';
 import { toast } from 'sonner';
 import type { RootState } from '@/store';
 import { useBrandPatchState } from '@/context/BrandPatchContext';
+import { useAuth } from '@/context/AuthContext';
 import { patchToastMessage } from '@/lib/patchPresentation';
 import { buildDesignRoute } from '@/utils/catalogRoutes';
 import { buildBrandProfilePathFromMarketItem } from '@/utils/brandProfileRoute';
@@ -267,6 +268,7 @@ interface RunwayProps {
 const Runway: React.FC<RunwayProps> = () => {
   const user = useSelector((s: RootState) => s.user.profile);
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
+  const { loading: authLoading, restoring: authRestoring, sessionUnconfirmed } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -277,12 +279,16 @@ const Runway: React.FC<RunwayProps> = () => {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>(() => isAuth ? 'discover' : 'explore');
   const [activeCategory, setActiveCategory] = useState<string>(() => isAuth ? 'discover' : 'explore');
+  const categoryExplicitlyChosen = useRef(false);
+  const appliedCategoryActor = useRef<string | null>(null);
+  const observedCategoryActor = useRef<string | null>(null);
 
   useEffect(() => {
     setActiveCategory(selectedCategory);
   }, [selectedCategory]);
 
   const handleSelectCategory = (catKey: string) => {
+    categoryExplicitlyChosen.current = true;
     if (desktopDesign) setSearchParams(prev => {const next = new URLSearchParams(prev); next.delete('runwayDesign'); return next;}, {replace:true,state:location.state});
     setActiveCategory(catKey);
     startTransition(() => {
@@ -357,24 +363,63 @@ const Runway: React.FC<RunwayProps> = () => {
         return left.key.localeCompare(right.key);
       });
   }, [feedCategoriesQuery.data?.categories, isAuth]);
-  const defaultFeedCategory =
-    feedCategoriesQuery.data?.defaults?.selected ??
+  const roleCategoryDefault = isAuth ? 'discover' : 'explore';
+  const requestedCategoryDefault = feedCategoriesQuery.data?.defaults?.selected ??
     (isAuth
       ? feedCategoriesQuery.data?.defaults?.authenticatedReturningUser ??
         feedCategoriesQuery.data?.defaults?.authenticatedNewUser
-      : feedCategoriesQuery.data?.defaults?.guest) ??
-    feedCategories[0]?.key ??
-    'discover';
+      : feedCategoriesQuery.data?.defaults?.guest) ?? roleCategoryDefault;
+  const defaultFeedCategory = feedCategories.some(category => category.key === requestedCategoryDefault)
+    ? requestedCategoryDefault : feedCategories.some(category => category.key === roleCategoryDefault)
+      ? roleCategoryDefault : feedCategories[0]?.key ?? roleCategoryDefault;
+  const confirmedCategoryActor = authLoading || authRestoring || sessionUnconfirmed
+    ? null : isAuth ? user?.id ? `actor:${user.id}` : null : 'guest';
   const activeFeedTag = feedTagForCategory(selectedCategory);
   const activeCategoryLabel =
     feedCategories.find((category) => category.key === selectedCategory)?.label ?? selectedCategory;
 
   useEffect(() => {
-    if (!feedCategories.length) return;
-    if (!feedCategories.some((category) => category.key === selectedCategory)) {
-      setSelectedCategory(defaultFeedCategory);
+    const valid = feedCategories.some(category => category.key === selectedCategory);
+    // The first unconfirmed-to-confirmed hydration may preserve the user's
+    // pending choice. A different confirmed actor (including sign-out) must
+    // never inherit the previous actor's explicit category.
+    if (confirmedCategoryActor && observedCategoryActor.current !== confirmedCategoryActor) {
+      const previousActor = observedCategoryActor.current;
+      observedCategoryActor.current = confirmedCategoryActor;
+      if (previousActor !== null) {
+        categoryExplicitlyChosen.current = false;
+        appliedCategoryActor.current = null;
+        const safeDefault = feedCategories.some(category => category.key === roleCategoryDefault)
+          ? roleCategoryDefault : defaultFeedCategory;
+        setSelectedCategory(safeDefault);
+        setActiveCategory(safeDefault);
+      }
     }
-  }, [defaultFeedCategory, feedCategories, selectedCategory]);
+    if (!feedCategories.length) return;
+    // Fallback categories are provisional and may omit a real category (for
+    // example Adire). Only a confirmed actor's actual category response may
+    // invalidate their explicit selection, not auth hydration or a query error.
+    const hasAuthoritativeCategories = confirmedCategoryActor !== null &&
+      feedCategoriesQuery.isSuccess && Array.isArray(feedCategoriesQuery.data?.categories);
+    const invalidExplicitChoice = categoryExplicitlyChosen.current && !valid && hasAuthoritativeCategories;
+    // Apply the actual actor default once its own categories settle, preserving
+    // an explicit choice until an authoritative response proves it unavailable.
+    if (confirmedCategoryActor && appliedCategoryActor.current !== confirmedCategoryActor &&
+        (feedCategoriesQuery.isSuccess || feedCategoriesQuery.isError)) {
+      appliedCategoryActor.current = confirmedCategoryActor;
+      if (!categoryExplicitlyChosen.current || invalidExplicitChoice) {
+        if (invalidExplicitChoice) categoryExplicitlyChosen.current = false;
+        setSelectedCategory(defaultFeedCategory);
+        setActiveCategory(defaultFeedCategory);
+      }
+      return;
+    }
+    if (!valid && (!categoryExplicitlyChosen.current || invalidExplicitChoice)) {
+      if (invalidExplicitChoice) categoryExplicitlyChosen.current = false;
+      setSelectedCategory(defaultFeedCategory);
+      setActiveCategory(defaultFeedCategory);
+    }
+  }, [confirmedCategoryActor, roleCategoryDefault, defaultFeedCategory, feedCategories, selectedCategory, feedCategoriesQuery.isSuccess, feedCategoriesQuery.isError, feedCategoriesQuery.data?.categories]);
 
   const feedQuery = useRunwayFeed({
       feedKey: selectedCategory,
@@ -1083,6 +1128,8 @@ const Runway: React.FC<RunwayProps> = () => {
                   category={activeCategoryLabel}
                   onRetry={() => void loadFeed()}
                   onViewAll={() => {
+                    categoryExplicitlyChosen.current = true;
+                    setActiveCategory(defaultFeedCategory);
                     setSelectedCategory(defaultFeedCategory);
                     setSelectedTag(null);
                   }}
@@ -1196,6 +1243,8 @@ const Runway: React.FC<RunwayProps> = () => {
           category={activeCategoryLabel}
           onRetry={() => void loadFeed()}
           onViewAll={() => {
+            categoryExplicitlyChosen.current = true;
+            setActiveCategory(defaultFeedCategory);
             setSelectedCategory(defaultFeedCategory);
             setSelectedTag(null);
           }}

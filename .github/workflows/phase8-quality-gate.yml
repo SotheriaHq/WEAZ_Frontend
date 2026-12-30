@@ -74,6 +74,9 @@ jobs:
       - name: Runway Stage restoration isolated browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'the Stage view control restores the selected design and panel geometry after Gallery'
 
+      - name: Initial Runway category selection neutral geometry (desktop and responsive)
+        run: npx playwright test --config playwright.runway.config.ts --grep 'Runway initial category selection has neutral ink and no coloured highlight'
+
       - name: Runway guide and integrated controls browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'homepage desktop Gallery and skippable guide are available without removing stage interaction|signed-in Runway guide is claimed once across separate browser storage|unchanged photo and transparent rail at|first Runway stage frame stays fixed while detail and media hydrate|paired Runway actions preserve|a missing brand conversation opens the existing composer but sends nothing automatically|Runway explicit Send retry retains one idempotency key and identical payload without automatic writes'
 
@@ -86,6 +89,9 @@ jobs:
         run: npx playwright test --config playwright.quick-share.config.ts --grep 'owner shopper Settings section selection remains neutral and stable'
       - name: Billing section selector neutral geometry
         run: npx playwright test --config playwright.owner-catalog.config.ts --grep 'Billing sections use neutral selected geometry'
+
+      - name: Neutral Admin theme and Store catalog selection
+        run: npx vitest run src/components/admin/AdminThemeSwitcher.test.tsx src/components/store/wizard/StoreCatalogStep.test.tsx
 
       - name: Compact Studio Reviews
         run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx src/components/reviews/reviewDisplay.test.ts src/pages/account/MyReviewsPage.test.tsx src/pages/account/myReviewPresentation.test.ts

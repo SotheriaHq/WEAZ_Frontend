@@ -219,21 +219,25 @@ const StoreCatalogStep: React.FC<StoreCatalogStepProps> = ({
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-4">
                 <button
+                  type="button"
+                  aria-pressed={data.catalogActiveTab === 'collections'}
                   onClick={() => handleTabChange('collections')}
-                  className={`font-semibold pb-2 border-b-2 transition-colors ${
+                  className={`font-semibold pb-2 border-b-2 border-transparent bg-transparent transition-colors ${
                     data.catalogActiveTab === 'collections'
-                      ? 'text-gray-900 dark:text-white border-purple-600'
-                      : 'text-gray-500 border-transparent hover:text-gray-700 dark:hover:text-gray-300'
+                      ? 'aru-selected'
+                      : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
                   Collections
                 </button>
                 <button
+                  type="button"
+                  aria-pressed={data.catalogActiveTab === 'looks'}
                   onClick={() => handleTabChange('looks')}
-                  className={`font-semibold pb-2 border-b-2 transition-colors ${
+                  className={`font-semibold pb-2 border-b-2 border-transparent bg-transparent transition-colors ${
                     data.catalogActiveTab === 'looks'
-                      ? 'text-gray-900 dark:text-white border-purple-600'
-                      : 'text-gray-500 border-transparent hover:text-gray-700 dark:hover:text-gray-300'
+                      ? 'aru-selected'
+                      : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
                   Looks
