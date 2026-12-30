@@ -59,7 +59,7 @@ export const onRequest: PagesFunction = async (context) => {
   const userAgent = context.request.headers.get('user-agent') ?? '';
   const path = `${url.pathname}${url.search}`;
 
-  const sensitive = /^\/(?:email\/verify|verify-email|change-email|forgot-password|reset-password|login|signup|studio|admin|account|settings|checkout|orders|messages|custom-orders)(?:\/|$)/.test(url.pathname);
+  const sensitive = /^\/(?:email\/(?:verify|sign-in|reset)|verify-email|change-email|forgot-password|reset-password|login|signup|studio|admin|account|settings|checkout|orders|messages|custom-orders)(?:\/|$)/.test(url.pathname);
 
   if (sensitive) {
     const response = await context.next();
