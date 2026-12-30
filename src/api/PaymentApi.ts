@@ -1,4 +1,4 @@
-import { apiClient } from './httpClient';
+import { apiClient, type SessionRequestConfig } from './httpClient';
 import { createIdempotencyKey } from './idempotency';
 import type {
   PaymentData,
@@ -27,6 +27,7 @@ export interface InitializeUnifiedCheckoutRequest {
   validationSessionId?: string;
   expectedTotalMinor?: number;
   standardDeliveryAcceptance?: { quoteId: string; accepted: true };
+  customQueueDisclosureAcceptance?: CustomQueueDisclosureAcceptance;
   expectedCurrency?: string;
   acceptPaystackProviderFee?: boolean;
 }
@@ -44,6 +45,9 @@ export interface UnifiedCheckoutQuoteLine {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  lineTotalMinor?: number;
+  queueJumpFeeMinor?: number;
+  prioritySelected?: boolean;
 }
 
 export type StandardDeliverySelection = { addressId: string; destinationId: string; sellers: { sellerId: string; methodId: string }[] };
@@ -62,8 +66,31 @@ export type StandardDeliveryOptions = {
 } | { status: 'UNAVAILABLE'; reason?: string; destinations?: { destinationId: string; countryLabel: string; subdivisionLabel: string }[] };
 export const STANDARD_DELIVERY_REQUOTE_REQUIRED = 'STANDARD_DELIVERY_REQUOTE_REQUIRED';
 
+export const CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED = 'CUSTOM_QUEUE_DISCLOSURE_REQUOTE_REQUIRED';
+export type CustomQueueDisclosureDestination = {street: string; apartment?: string; city: string; state: string; postalCode?: string; country: string};
+export type CustomQueueDisclosureAcceptance = { quoteId: string; version: 'CUSTOM_QUEUE_WAIT_V1'; digest: string; accepted: true };
+export type CustomQueueDisclosureTerms = {
+  waitingDays: number; retainOpensHoursBeforeExpiry: number; retainClosesHoursBeforeExpiry: number;
+  cancellationVatWithheld: boolean; garmentDeductionPercent: number; jumpDeductionPercent: number;
+  deliveryRefundedInFull: boolean; paidPriorityPercent: number; maxConsecutivePriorityPromotions: number;
+  capturedBeforeActive: boolean; laneAndDatesNotGuaranteed: boolean;
+  paidJumpOptional: boolean; shopperCancellationProcessingFeeRefunded: boolean; companyCausedPaymentRecoverySeparatePolicy: boolean;
+};
+export type CustomQueueDisclosureLine = {
+  lineId: string; brandId: string; brandName: string | null;
+  advisory: 'CAPACITY_AVAILABLE_NOW' | 'WAIT_EXPECTED';
+  protectedUpNext: boolean; waitingCount: number; prioritySelected: boolean; priorityAvailable: boolean;
+  jumpFeeMinor: number; lineTotalMinor: number; currency: string;
+};
+export type CustomQueueDisclosure = {
+  status: 'AVAILABLE'; required: boolean; quoteId: string; version: 'CUSTOM_QUEUE_WAIT_V1';
+  paymentPolicyVersion: string; digest: string; expiresAt: string; quotedAt: string;
+  terms: CustomQueueDisclosureTerms; lines: CustomQueueDisclosureLine[];
+} | { status: 'UNAVAILABLE'; required: boolean; reason: 'QUEUE_ADVISORY_UNAVAILABLE' };
+
 export interface UnifiedCheckoutQuote {
   standardDelivery?: StandardDeliveryQuote;
+  customQueueDisclosure?: CustomQueueDisclosure;
   currency: string;
   payable: boolean;
   items: UnifiedCheckoutQuoteLine[];
@@ -144,6 +171,8 @@ export interface PaymentNextAction {
 }
 
 export interface PaymentInitResult {
+  /** Only explicit false from the current backend permits an automatic provider launch. */
+  reused?: boolean;
   paymentAttemptId: string;
   reference: string;
   gateway: string;
@@ -410,12 +439,13 @@ export const paymentApi = {
   },
   async initializeUnified(
     req: InitializeUnifiedCheckoutRequest,
+    config?: SessionRequestConfig,
   ): Promise<PaymentInitResult> {
     const idempotencyKey = req.idempotencyKey ?? createIdempotencyKey();
     const res = await apiClient.post(
       '/payment/initialize-unified',
       { ...req, idempotencyKey },
-      { headers: { 'Idempotency-Key': idempotencyKey } },
+      { ...config, headers: { 'Idempotency-Key': idempotencyKey } },
     );
     return extract<PaymentInitResult>(res);
   },
@@ -424,11 +454,13 @@ export const paymentApi = {
     shippingState: string,
     signal?: AbortSignal,
     standardDeliverySelection?: StandardDeliverySelection,
+    config?: SessionRequestConfig,
+    customQueueDisclosureDestination?: CustomQueueDisclosureDestination,
   ): Promise<UnifiedCheckoutQuote> {
     const res = await apiClient.post(
       '/payment/quote-unified',
-      { shippingState, ...(standardDeliverySelection ? { standardDeliverySelection } : {}) },
-      { signal },
+      { shippingState, customQueueDisclosureVersion: 'CUSTOM_QUEUE_WAIT_V1', ...(customQueueDisclosureDestination ? { customQueueDisclosureDestination } : {}), ...(standardDeliverySelection ? { standardDeliverySelection } : {}) },
+      { ...config, signal },
     );
     return extract<UnifiedCheckoutQuote>(res);
   },
@@ -552,9 +584,10 @@ export const paymentApi = {
   async validateCard(req: {
     paymentMethod: PaymentMethodType;
     paymentData: PaymentData;
-  }): Promise<CardValidationSessionSummary> {
+  },config?:SessionRequestConfig): Promise<CardValidationSessionSummary> {
     const idempotencyKey = createIdempotencyKey();
     const res = await apiClient.post('/payment/cards/validate', req, {
+      ...config,
       headers: { 'Idempotency-Key': idempotencyKey },
     });
     return extract<CardValidationSessionSummary>(res);
@@ -562,9 +595,11 @@ export const paymentApi = {
 
   async getCardValidationSession(
     sessionId: string,
+    config?:SessionRequestConfig,
   ): Promise<CardValidationSessionSummary> {
     const res = await apiClient.get(
       `/payment/cards/validate/${encodeURIComponent(sessionId)}`,
+      config,
     );
     return extract<CardValidationSessionSummary>(res);
   },
