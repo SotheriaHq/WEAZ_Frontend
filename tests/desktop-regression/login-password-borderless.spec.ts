@@ -43,6 +43,32 @@ for (const theme of ['light', 'dark'] as const) {
         const node = el as HTMLElement, css = getComputedStyle(el);
         return { width:node.offsetWidth,height:node.offsetHeight,radius:parseFloat(css.borderTopLeftRadius),borders:[css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth] };
       });
+      // Capture only synthetic fixture geometry and matching style rules if the
+      // expected border is still present; this is not a relaxation of the assertion.
+      const diagnostic = await password.evaluate(el=>{
+        const style = getComputedStyle(el);
+        const known = ['border','border-width','border-top','border-top-width','border-style','border-color','border-top-color','border-top-style'];
+        const matching:Array<{source:string;selector:string;declarations:string[]}>=[];
+        const visit=(rules:CSSRuleList,source:string)=>{
+          for(const rule of Array.from(rules)){
+            if(rule instanceof CSSStyleRule){
+              let matches=false;
+              try{matches=el.matches(rule.selectorText);}catch{/* pseudo or unsupported selector */}
+              if(matches){
+                const declarations=known.flatMap(prop=>{const value=rule.style.getPropertyValue(prop);return value?[prop+':'+value+(rule.style.getPropertyPriority(prop)?' !important':'')]:[]});
+                if(declarations.length)matching.push({source,selector:rule.selectorText,declarations});
+              }
+            }else if('cssRules' in rule){
+              try{visit((rule as CSSGroupingRule).cssRules,source);}catch{/* inaccessible rule */}
+            }
+          }
+        };
+        for(const sheet of Array.from(document.styleSheets)){
+          try{visit(sheet.cssRules,sheet.href?new URL(sheet.href).pathname:'inline');}catch{/* inaccessible external rules */}
+        }
+        return {id:el.id,className:el.className,ariaInvalid:el.getAttribute('aria-invalid'),border:style.borderTop,inline:(el as HTMLElement).style.borderWidth,matching};
+      });
+      if(diagnostic.border.startsWith('1px'))console.log('SYNTHETIC_PASSWORD_CASCADE '+JSON.stringify(diagnostic));
       const baseline = await geometry();
       expect(baseline.radius).toBeGreaterThanOrEqual(10);
       expect(baseline.borders).toEqual(['0px','0px','0px','0px']);
