@@ -281,6 +281,7 @@ const Runway: React.FC<RunwayProps> = () => {
   const [activeCategory, setActiveCategory] = useState<string>(() => isAuth ? 'discover' : 'explore');
   const categoryExplicitlyChosen = useRef(false);
   const appliedCategoryActor = useRef<string | null>(null);
+  const observedCategoryActor = useRef<string | null>(null);
 
   useEffect(() => {
     setActiveCategory(selectedCategory);
@@ -378,8 +379,23 @@ const Runway: React.FC<RunwayProps> = () => {
     feedCategories.find((category) => category.key === selectedCategory)?.label ?? selectedCategory;
 
   useEffect(() => {
-    if (!feedCategories.length) return;
     const valid = feedCategories.some(category => category.key === selectedCategory);
+    // The first unconfirmed-to-confirmed hydration may preserve the user's
+    // pending choice. A different confirmed actor (including sign-out) must
+    // never inherit the previous actor's explicit category.
+    if (confirmedCategoryActor && observedCategoryActor.current !== confirmedCategoryActor) {
+      const previousActor = observedCategoryActor.current;
+      observedCategoryActor.current = confirmedCategoryActor;
+      if (previousActor !== null) {
+        categoryExplicitlyChosen.current = false;
+        appliedCategoryActor.current = null;
+        const safeDefault = feedCategories.some(category => category.key === roleCategoryDefault)
+          ? roleCategoryDefault : defaultFeedCategory;
+        setSelectedCategory(safeDefault);
+        setActiveCategory(safeDefault);
+      }
+    }
+    if (!feedCategories.length) return;
     // Auth restoration can mount Runway before the account is confirmed. Apply
     // the actual actor default once its own categories settle, unless the user
     // already chose a valid category. Never reset a valid explicit choice.
@@ -396,7 +412,7 @@ const Runway: React.FC<RunwayProps> = () => {
       setSelectedCategory(defaultFeedCategory);
       setActiveCategory(defaultFeedCategory);
     }
-  }, [confirmedCategoryActor, defaultFeedCategory, feedCategories, selectedCategory, feedCategoriesQuery.isSuccess, feedCategoriesQuery.isError]);
+  }, [confirmedCategoryActor, roleCategoryDefault, defaultFeedCategory, feedCategories, selectedCategory, feedCategoriesQuery.isSuccess, feedCategoriesQuery.isError]);
 
   const feedQuery = useRunwayFeed({
       feedKey: selectedCategory,

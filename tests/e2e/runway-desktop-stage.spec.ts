@@ -19,7 +19,7 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-type CategoryProbe = { profileRequests: number; profileResolved: number; patchReads: number; invalidPatchReads: number; omitPersistedProfile?: boolean; profileGate?: Promise<void> };
+type CategoryProbe = { profileRequests: number; profileResolved: number; patchReads: number; invalidPatchReads: number; actorId?: string; actorToken?: string; lastResolvedActor?: string; lastResolvedToken?: string; omitPersistedProfile?: boolean; profileGate?: Promise<void> };
 const categoryProbe = (): CategoryProbe => ({ profileRequests: 0, profileResolved: 0, patchReads: 0, invalidPatchReads: 0 });
 
 async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean; sendScenario?:"retry"|"success"}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }, hydration?: { detailGate: Promise<void>; mediaGate: Promise<void>; detailRequested: number; mediaRequested: number }, categoryCheck?: CategoryProbe) {
@@ -57,12 +57,19 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS') return route.fulfill({status:204,headers});
     if(path.endsWith('/auth/refresh')||path.endsWith('/auth/profile')||path.endsWith('/auth/me')||path.endsWith('/users/me')||path.endsWith('/users/me/profile')) {
-      if(categoryCheck&&profile&&path.endsWith('/auth/profile')){
-        categoryCheck.profileRequests++;
-        if(categoryCheck.profileGate)await categoryCheck.profileGate;
-        categoryCheck.profileResolved++;
+      let resolvedProfile=profile;
+      let resolvedToken=token;
+      if(categoryCheck&&profile){
+        if(path.endsWith('/auth/profile')){
+          categoryCheck.profileRequests++;
+          if(categoryCheck.profileGate)await categoryCheck.profileGate;
+          categoryCheck.profileResolved++;
+        }
+        if(categoryCheck.actorId)resolvedProfile={...profile,id:categoryCheck.actorId};
+        if(categoryCheck.actorToken)resolvedToken=categoryCheck.actorToken;
+        if(path.endsWith('/auth/profile')){categoryCheck.lastResolvedActor=resolvedProfile?.id;categoryCheck.lastResolvedToken=resolvedToken;}
       }
-      return profile?ok({accessToken:token,user:profile,...profile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
+      return resolvedProfile?ok({accessToken:resolvedToken,user:resolvedProfile,...resolvedProfile}):route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({message:'Unauthorized'})});
     }
     // Current Backend PatchingService.checkPatchBatch only reads exact
     // requester/target connections. Validate the synthetic actor/IDs rather
@@ -70,7 +77,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     if(categoryCheck&&path==='/brands/patches/check/batch'&&req.method()==='POST'){
       let targets:unknown;
       try{targets=req.postDataJSON()?.targetIds;}catch{/* invalid fixture request */}
-      if(profile?.type!=='REGULAR'||req.headers()['authorization']!==`Bearer ${token}`||
+      if(profile?.type!=='REGULAR'||req.headers()['authorization']!==`Bearer ${categoryCheck.lastResolvedToken??token}`||
           !Array.isArray(targets)||targets.length!==1||targets[0]!==brandId){
         categoryCheck.invalidPatchReads++;
         return route.fulfill({status:400,headers,contentType:'application/json',body:JSON.stringify({message:'Unexpected synthetic patch read'})});
@@ -1032,3 +1039,63 @@ for(const explicitChoice of [false,true]){
     }finally{releaseProfile();}
   });
 }
+
+
+test('Runway does not inherit an explicit category across confirmed actor switch or sign-out',async({page})=>{
+  await page.setViewportSize({width:1363,height:850});
+  const probe=categoryProbe();
+  await installMocks(page,false,false,{type:'REGULAR',existing:true},false,'dark',{seen:true,requests:0},undefined,probe);
+  await page.addInitScript(()=>localStorage.setItem('wiez_tour_runway_web:guest','1'));
+  const writes:string[]=[];
+  page.on('request',req=>{
+    const path=new URL(req.url()).pathname;
+    if(req.method()==='POST'&&path==='/brands/patches/check/batch')return;
+    if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:saved|patches|orders|checkout|payments|messaging)(?:\/|$)/.test(path))writes.push(req.method()+' '+path);
+  });
+  await page.goto('/runway');
+  const profileMenu=page.getByRole('button',{name:'Profile menu',exact:true});
+  const discover=page.getByRole('button',{name:'Discover',exact:true});
+  const explore=page.getByRole('button',{name:'Explore',exact:true});
+  const adire=page.getByRole('button',{name:'Adire',exact:true});
+  await expect(profileMenu).toBeVisible();
+  await expect(discover).toHaveAttribute('aria-pressed','true');
+  await adire.click();
+  await expect(adire).toHaveAttribute('aria-pressed','true');
+  await expect.poll(()=>probe.patchReads).toBeGreaterThan(0);
+  const initialReads=probe.profileResolved;
+  await page.evaluate(()=>{
+    const key='ARU_USER',value=localStorage.getItem(key);
+    if(!value)throw Error('Synthetic profile not persisted');
+    window.dispatchEvent(new StorageEvent('storage',{key,oldValue:value,newValue:value,storageArea:localStorage}));
+  });
+  await expect.poll(()=>probe.profileResolved).toBeGreaterThan(initialReads);
+  await expect(profileMenu).toBeVisible();
+  await expect(adire).toHaveAttribute('aria-pressed','true');
+  // Synthetic storage event exercises the real AuthContext same-mounted
+  // actor transition without touching any actual account or profile.
+  const laterViewer='55555555-5555-4555-8555-555555555555';
+  const laterToken='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:laterViewer,sid:'66666666-6666-4666-8666-666666666666',authVersion:0,role:'User'})).toString('base64url')+'.sig';
+  probe.actorId=laterViewer;probe.actorToken=laterToken;
+  await page.evaluate(({id,token})=>{
+    const key='ARU_USER',old=localStorage.getItem(key);
+    const next=JSON.stringify({id,type:'REGULAR',role:'USER',firstName:'Synthetic',lastName:'Second',email:'second@example.test',username:'second-fixture',isEmailVerified:true,gender:'MAN',themePreference:'dark'});
+    localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem(key,next);
+    window.dispatchEvent(new StorageEvent('storage',{key,oldValue:old,newValue:next,storageArea:localStorage}));
+  },{id:laterViewer,token:laterToken});
+  await expect.poll(()=>probe.lastResolvedActor).toBe(laterViewer);
+  await expect(profileMenu).toBeVisible();
+  await expect(discover).toHaveAttribute('aria-pressed','true');
+  await expect(adire).toHaveAttribute('aria-pressed','false');
+  await adire.click();
+  await expect(adire).toHaveAttribute('aria-pressed','true');
+  await page.evaluate(()=>{
+    const key='ARU_USER',old=localStorage.getItem(key);
+    localStorage.removeItem('ARU_ACCESS_TOKEN');localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent('storage',{key,oldValue:old,newValue:null,storageArea:localStorage}));
+  });
+  await expect(page.getByRole('button',{name:'Sign In',exact:true})).toBeVisible();
+  await expect(explore).toHaveAttribute('aria-pressed','true');
+  await expect(adire).toHaveAttribute('aria-pressed','false');
+  expect(probe.invalidPatchReads).toBe(0);
+  expect(writes).toEqual([]);
+});
