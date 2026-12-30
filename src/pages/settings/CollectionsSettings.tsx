@@ -182,7 +182,7 @@ const CollectionsSettings: React.FC = () => {
             </p>
           </div>
           
-      <div className="mb-4 inline-flex max-w-full flex-wrap gap-2" role="tablist" aria-label="Collections access tabs">
+      <div className="mb-4 inline-flex max-w-full flex-wrap gap-2 px-2 py-1" role="tablist" aria-label="Collections access tabs">
         {isBrand ? (
           <>
             {[{k:'requests',label:'Pending Requests'},{k:'approved',label:'Approved'}].map((opt:any) => (

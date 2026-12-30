@@ -12,7 +12,7 @@ for (const brandRole of [false,true]) {
         await page.setViewportSize({width,height:936});
         const profile = {id:actorId, type:brandRole?'BRAND':'REGULAR', role:'User', firstName:'Fixture',lastName:'Owner',username:'fixture-owner',isEmailVerified:true, themePreference:theme,
           ...(brandRole?{storeId:brandId,activeBrandId:brandId,brandFullName:'Fixture Brand',brandMemberships:[{brandId,brandName:'Fixture Brand',role:'OWNER',status:'ACTIVE',isOwner:true}]}:{})};
-        const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:actorId})).toString('base64url')+'.sig';
+        const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:actorId,sid:'44444444-4444-4444-8444-444444444444',authVersion:1,role:'USER'})).toString('base64url')+'.sig';
         await page.addInitScript(({profile,token,theme})=>{
           localStorage.setItem('ARU_ACCESS_TOKEN',token);
           localStorage.setItem('ARU_USER',JSON.stringify(profile));
@@ -57,7 +57,21 @@ for (const brandRole of [false,true]) {
         const first=nav.getByRole('tab',{name:brandRole?'Pending Requests':'My Requests',exact:true});
         const second=nav.getByRole('tab',{name:brandRole?'Approved':'My Access',exact:true});
         const list=page.getByRole('list',{name:'Access items',exact:true});
-        await expect(list.getByText(pendingTitle,{exact:true})).toBeVisible();
+        await expect.poll(()=>reads.includes('pending')).toBe(true);
+        const assertExactPanel=async(pending:boolean)=>{
+          const item=list.getByRole('listitem');
+          await expect(item).toHaveCount(1);
+          await expect(item).toBeVisible();
+          // A shopper request appends its status badge within the title div;
+          // the exact direct text is the collection name, not title + badge.
+          await expect.poll(()=>item.evaluate(el=>{
+            const title=el.querySelector('div.text-sm.font-semibold');
+            return title?Array.from(title.childNodes).filter(node=>node.nodeType===Node.TEXT_NODE).map(node=>node.textContent).join('').trim():null;
+          })).toBe(pending?pendingTitle:approvedTitle);
+          if(!brandRole&&pending)await expect(item.getByText('PENDING',{exact:true})).toBeVisible();
+          else await expect(item.getByText('PENDING',{exact:true})).toHaveCount(0);
+        };
+        await assertExactPanel(true);
         const layout=()=>nav.getByRole('tab').evaluateAll(nodes=>nodes.map(el=>{const n=el as HTMLElement;return [n.offsetWidth,n.offsetHeight,n.offsetLeft,n.offsetTop]}));
         const baseline=await layout();
         const verify=async(active:typeof first,inactive:typeof first,pending:boolean)=>{
@@ -71,8 +85,7 @@ for (const brandRole of [false,true]) {
           expect(neutralInk).toBe(true);
           await expect.poll(()=>inactive.evaluate(el=>{const css=getComputedStyle(el);return [parseFloat(css.scale)||1,parseFloat(css.webkitTextStrokeWidth)||0,css.backgroundImage];})).toEqual([1,0,'none']);
           expect(await layout()).toEqual(baseline);
-          await expect(list.getByText(pending?pendingTitle:approvedTitle,{exact:true})).toBeVisible();
-          await expect(list.getByText(pending?approvedTitle:pendingTitle,{exact:true})).toHaveCount(0);
+          await assertExactPanel(pending);
           if(pending){
             await expect(list.getByRole('button',{name:brandRole?'Approve':'Cancel',exact:true})).toBeVisible();
             if(brandRole)await expect(list.getByRole('button',{name:'Reject',exact:true})).toBeVisible();
