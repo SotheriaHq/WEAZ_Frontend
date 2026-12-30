@@ -36,6 +36,25 @@ describe('Audit Log free search',()=>{
     expect(screen.getByText(/Fixture Kaftan/)).toBeInTheDocument();
     expect(screen.getByText('Staff member fixture-')).toBeInTheDocument();
   });
+  it('keeps named targets human-readable and shows neutral unresolved or privacy-hidden references without leaking identifiers',async()=>{
+    const unresolved='aaaaaaaa-0000-4000-8000-000000000001';
+    const privateUser='bbbbbbbb-0000-4000-8000-000000000002';
+    const inaccessible='cccccccc-0000-4000-8000-000000000003';
+    list.mockResolvedValue(result([
+      {...row,id:'named',targetType:'Product',targetLabel:'Fixture Kaftan'},
+      {...row,id:'deleted',targetType:'Product',targetId:unresolved,targetLabel:null},
+      {...row,id:'user',targetType:'User',targetId:privateUser,targetLabel:null},
+      {...row,id:'unknown',targetType:'InternalFixture',targetId:inaccessible,targetLabel:null},
+    ]));
+    render(<MemoryRouter><AdminAuditPage/></MemoryRouter>);
+    expect(await screen.findByText(/Fixture Kaftan/)).toBeInTheDocument();
+    expect(screen.getByText('Account reference hidden')).toBeInTheDocument();
+    expect(screen.getAllByText('Reference unavailable')).toHaveLength(2);
+    for(const id of [row.targetId,unresolved,privateUser,inaccessible]){
+      expect(screen.queryByText(new RegExp(id.slice(0,8),'i'))).not.toBeInTheDocument();
+    }
+    expect(list).toHaveBeenCalledWith({limit:'30'});
+  });
   it('shows a short local error and suppresses stale results or raw enum details',async()=>{
     render(<MemoryRouter><AdminAuditPage/></MemoryRouter>);
     await screen.findByText('Dispute Resolved');

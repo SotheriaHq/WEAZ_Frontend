@@ -1,4 +1,4 @@
-import { apiClient, getApiSessionScope } from './httpClient';
+import { apiClient, getApiSessionScope, type SessionRequestConfig } from './httpClient';
 import { unwrapApiResponse } from '@/types/auth';
 import { WEB_UPLOAD_POLICIES, assertValidUploadFile } from '@/utils/uploadValidation';
 import { prepareImageForUpload } from '@/api/UploadApi';
@@ -515,6 +515,11 @@ export const messagingApi = {
     return unwrapApiResponse<any>(response.data);
   },
 
+  async reportDeliveryProblem(orderId: string, payload: { deliveryProblem: 'NON_DELIVERY' | 'DAMAGE'; description: string }, session: SessionRequestConfig): Promise<unknown> {
+    const response = await apiClient.post(`/orders/${encodeURIComponent(orderId)}/messages/disputes`, payload, session);
+    return unwrapApiResponse<unknown>(response.data);
+  },
+
   async openOrderDispute(orderId: string, payload: { description: string }) {
     const response = await apiClient.post(`/orders/${orderId}/messages/disputes`, payload);
     return unwrapApiResponse<any>(response.data);
@@ -582,9 +587,9 @@ export const messagingApi = {
     customOrderId?: string;
     brandId?: string;
     threadId?: string;
-  }) {
+  }, session?: SessionRequestConfig) {
     const response = await apiClient.get('/messaging/conversations/resolve', {
-      params,
+      ...session, params,
     });
     return unwrapApiResponse<ResolvedThreadRoute>(response.data);
   },
@@ -614,11 +619,11 @@ export const messagingApi = {
     return unwrapApiResponse<{ unreadCount: number }>(response.data);
   },
 
-  async sendBrandMessage(brandId: string, payload: SendMessagePayload) {
+  async sendBrandMessage(brandId: string, payload: SendMessagePayload, session?: SessionRequestConfig) {
     const response = await apiClient.post(
       `/messaging/brands/${brandId}/messages`,
       payload,
-      { headers: { 'Idempotency-Key': payload.clientMessageId } },
+      { ...session, headers: { 'Idempotency-Key': payload.clientMessageId } },
     );
     return unwrapApiResponse<any>(response.data);
   },

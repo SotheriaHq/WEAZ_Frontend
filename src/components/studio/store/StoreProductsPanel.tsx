@@ -19,7 +19,7 @@ import { toast } from 'sonner';
 import { AruIconGlyph } from '@/components/icons/AruIcon';
 import { moreOptionsIconDef } from '@/components/icons/definitions/more-options';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import { StoreFilterDrawer, type StoreFilterGroup } from '@/components/studio/store/StoreFilterDrawer';
+import { StoreFilterDrawer, type StoreFilterGroup, type StoreFilterSelection } from '@/components/studio/store/StoreFilterDrawer';
 import { StoreActiveFilters, StoreFilterTrigger } from '@/components/studio/store/StoreFilterTrigger';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { unwrapApiResponse } from '@/types/auth';
@@ -63,7 +63,7 @@ import {
   clearRetryableProductPublishJob,
 } from '@/features/products/productPublishJob';
 import { ProductPublishFillerCard } from '@/components/studio/store/ProductPublishFillerCard';
-import { useStoreProductStatusFilter, type ProductStatusFilter } from './useStoreProductStatusFilter';
+import { useStoreProductStatusFilter, useStoreProductStatusNavigation, type ProductStatusFilter } from './useStoreProductStatusFilter';
 import {
   BagItButton,
   ProductTile,
@@ -452,6 +452,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const [filterStock, setFilterStock] = useState('all');
   const [productSortBy, setProductSortBy] = useState<ProductSortBy>('newest');
   const [searchQuery, setSearchQuery] = useState('');
+  const selectProductStatus = useStoreProductStatusNavigation(setFilterStatus, filterStock, searchQuery);
   const debouncedSearch = useDebounce(searchQuery.trim(), 300);
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
@@ -1918,7 +1919,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       value: filterStatus,
       defaultValue: 'all',
       options: PRODUCT_FILTER_OPTIONS,
-      onChange: (value) => setFilterStatus(value as ProductStatusFilter),
+      onChange: (value) => selectProductStatus(value as ProductStatusFilter),
     },
     {
       key: 'sort',
@@ -1948,6 +1949,17 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       onChange: setFilterCollection,
     },
   ];
+
+  const applyProductFilters = useCallback(({search, filters}: StoreFilterSelection) => {
+    const nextStatus = filters.status && PRODUCT_STATUS_FILTER_VALUES.has(filters.status as ProductStatusFilter)
+      ? filters.status as ProductStatusFilter : filterStatus;
+    const nextStock = filters.stock && STOCK_FILTER_VALUES.has(filters.stock) ? filters.stock : filterStock;
+    setSearchQuery(search);
+    setFilterStock(nextStock);
+    setFilterCollection(filters.collection ?? filterCollection);
+    setProductSortBy((filters.sort ?? productSortBy) as ProductSortBy);
+    selectProductStatus(nextStatus, { stock: nextStock, query: search });
+  }, [filterStatus, filterStock, filterCollection, productSortBy, selectProductStatus]);
 
   const loadLiveProducts=useCallback(async(query:string,filters:Record<string,string>,signal:AbortSignal)=>{
     if(!searchScope)throw Error('Store search unavailable');
@@ -2215,7 +2227,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
               <button
                 key={opt.value}
                 type="button"
-                onClick={() => setFilterStatus(opt.value)}
+                onClick={() => selectProductStatus(opt.value)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all ${
                   filterStatus === opt.value
                     ? 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-indigo-600 text-white shadow-md shadow-purple-500/25'
@@ -2995,6 +3007,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         groups={outletView === 'collections' ? collectionFilterGroups : productFilterGroups}
         search={outletView === 'collections' ? collectionSearch : searchQuery}
         onSearchChange={outletView === 'collections' ? setCollectionSearch : setSearchQuery}
+        onApply={outletView === 'products' ? applyProductFilters : undefined}
         liveSearch={outletView==='products'&&searchScope?{scopeKey:`${searchScope.actor}:${searchScope.brand}:${searchScope.session}`,search:loadLiveProducts,onSelect:selectLiveProduct}:undefined}
         onClose={() => setShowFiltersMenu(false)}
       />

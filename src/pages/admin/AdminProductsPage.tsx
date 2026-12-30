@@ -377,16 +377,17 @@ const AdminProductsPage: React.FC = () => {
                 placeholder="Search products by name..."
                 className="col-span-2 md:col-span-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
               />
-              <div className="inline-flex overflow-hidden rounded-xl border border-gray-200 dark:border-white/10">
+              <div role="group" aria-label="Product status filter" className="inline-flex overflow-hidden rounded-xl border border-gray-200 dark:border-white/10">
                 {(['ALL', 'ACTIVE', 'INACTIVE'] as StatusFilter[]).map((option) => (
                   <button
                     key={option}
                     type="button"
                     onClick={() => setStatusFilter(option)}
-                    className={`flex-1 px-3 py-2 text-xs font-semibold transition ${
+                    aria-pressed={statusFilter === option}
+                    className={`flex-1 bg-transparent px-3 py-2 text-xs font-semibold transition ${
                       statusFilter === option
-                        ? 'bg-purple-600 text-white'
-                        : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-black/20 dark:text-gray-300 dark:hover:bg-white/10'
+                        ? 'aru-selected'
+                        : 'text-gray-700 dark:text-gray-300'
                     }`}
                   >
                     {option === 'ALL' ? 'All' : option === 'ACTIVE' ? 'Active' : 'Inactive'}
@@ -575,10 +576,10 @@ const AdminProductsPage: React.FC = () => {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setPlacementKey(p.placementKey)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-full bg-transparent px-3 py-1.5 text-xs font-semibold transition ${
                       selected
-                        ? 'bg-purple-600 text-white'
-                        : 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50 dark:bg-white/[0.04] dark:text-gray-300 dark:ring-white/10 dark:hover:bg-white/10'
+                        ? 'aru-selected'
+                        : 'text-gray-700 ring-1 ring-gray-200 dark:text-gray-300 dark:ring-white/10'
                     }`}
                   >
                     {p.title}
@@ -637,14 +638,15 @@ const AdminProductsPage: React.FC = () => {
           <section className="rounded-2xl border border-gray-200/80 bg-white/85 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div className="flex items-center gap-3">
-                <div className="inline-flex overflow-hidden rounded-xl border border-gray-200 dark:border-white/10">
+                <div role="group" aria-label="Featured view" className="inline-flex overflow-hidden rounded-xl border border-gray-200 dark:border-white/10">
                   <button
                     type="button"
                     onClick={() => setFeaturedView('active')}
-                    className={`px-3 py-2 text-xs font-semibold transition ${
+                    aria-pressed={featuredView === 'active'}
+                    className={`bg-transparent px-3 py-2 text-xs font-semibold transition ${
                       featuredView === 'active'
-                        ? 'bg-purple-600 text-white'
-                        : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-black/20 dark:text-gray-300 dark:hover:bg-white/10'
+                        ? 'aru-selected'
+                        : 'text-gray-700 dark:text-gray-300'
                     }`}
                   >
                     ⭐ Active
@@ -653,10 +655,11 @@ const AdminProductsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setFeaturedView('history')}
-                      className={`px-3 py-2 text-xs font-semibold transition ${
+                      aria-pressed={featuredView === 'history'}
+                      className={`bg-transparent px-3 py-2 text-xs font-semibold transition ${
                         featuredView === 'history'
-                          ? 'bg-purple-600 text-white'
-                          : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-black/20 dark:text-gray-300 dark:hover:bg-white/10'
+                          ? 'aru-selected'
+                          : 'text-gray-700 dark:text-gray-300'
                       }`}
                     >
                       📜 History
@@ -664,16 +667,17 @@ const AdminProductsPage: React.FC = () => {
                   )}
                 </div>
                 {featuredView === 'active' && (
-                  <div className="inline-flex overflow-hidden rounded-xl border border-gray-200 dark:border-white/10">
+                  <div role="group" aria-label="Featured status filter" className="inline-flex overflow-hidden rounded-xl border border-gray-200 dark:border-white/10">
                     {FEATURED_STATUS_OPTIONS.map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
                         onClick={() => setFeaturedStatusFilter(opt.value)}
-                        className={`px-3 py-2 text-xs font-semibold transition ${
+                        aria-pressed={featuredStatusFilter === opt.value}
+                        className={`bg-transparent px-3 py-2 text-xs font-semibold transition ${
                           featuredStatusFilter === opt.value
-                            ? 'bg-purple-600 text-white'
-                            : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-black/20 dark:text-gray-300 dark:hover:bg-white/10'
+                            ? 'aru-selected'
+                            : 'text-gray-700 dark:text-gray-300'
                         }`}
                       >
                         {opt.label}

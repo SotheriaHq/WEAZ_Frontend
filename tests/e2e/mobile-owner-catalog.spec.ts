@@ -787,6 +787,34 @@ for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[144
  });
 }
 
+test('desktop Store search transfers focus on explicit open and close without stealing outside focus', async ({page}) => {
+  await page.setViewportSize({width:1440,height:850});
+  await installOwnerMocks(page,true,false,true,true, 'light', false, true, true);
+  await page.goto('/brand/fixtureatelier?tab=Store');
+  await dismissConsent(page);
+  const main=page.locator('main');
+  await expect(main.getByText('Owner Product',{exact:true})).toBeVisible({timeout:20000});
+  const opener=main.getByRole('button',{name:'Open search',exact:true});
+  await opener.focus();
+  await opener.press('Enter');
+  const input=main.getByRole('combobox',{name:'Search',exact:true});
+  await expect(input).toBeFocused();
+  await input.fill('Owner');
+  await expect(main.getByRole('option',{name:'Owner Product',exact:true})).toBeVisible();
+  await input.press('Escape');
+  await expect(input).toBeFocused();
+  const close=main.getByRole('button',{name:'Close search',exact:true});
+  await close.focus();
+  await close.press('Enter');
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(input).toBeFocused();
+  const outside=main.getByRole('button',{name:'All Items',exact:true});
+  await outside.click();
+  await expect(opener).toBeVisible();
+  await expect(outside).toBeFocused();
+});
+
 for(const [state,width,theme] of [['OPEN',390,'light'],['CLOSED',1440,'dark']] as const) {
   test(`public Store tab shows only canonical ${state} glyph without text or pill at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:850});

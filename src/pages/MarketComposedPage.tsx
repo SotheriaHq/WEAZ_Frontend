@@ -139,6 +139,7 @@ function MarketComposedHome({
   const pageCopy = marketErrorCopy(home.pageErrorKind);
   const sectionsSettled = Boolean(page) || Boolean(home.pageErrorKind) || home.pagePaused;
   const emptyMarket = !filtered && catalog.total === 0 && sections.length === 0 && !catalog.isLoading && sectionsSettled;
+  const showCatalog = fullCatalog || (!emptyMarket && sectionsSettled);
 
   return (
     <div data-market-scroll-return-surface className="mx-auto w-full max-w-[1440px] px-4 pb-4 pt-2 sm:px-6 sm:pt-3 lg:px-8 lg:pb-12">
@@ -155,7 +156,7 @@ function MarketComposedHome({
         onTrackSignal={trackMarketSignal}
         topControls
         backHref={fullCatalog ? homeHref : undefined}
-        showCatalog={fullCatalog || (!emptyMarket && sectionsSettled)}
+        showCatalog={showCatalog}
         previewLimit={fullCatalog ? undefined : 3}
         viewAll={!fullCatalog && catalog.items.length > 0 ? <Link id="market-return-full-catalog" to={`/market?${fullQuery.toString()}`} onClickCapture={beforeOpenFullCatalog} className="font-bold text-[color:var(--wiez-text-primary)]">View all</Link> : undefined}
         leadingControls={<div role="group" aria-label="Audience" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
@@ -185,7 +186,7 @@ function MarketComposedHome({
               <MarketNotice emoji="🧩">Some sections could not load just now.</MarketNotice>
             ) : null}
           </div>
-          {!fullCatalog && (filtered || sort) ? (
+          {!fullCatalog && showCatalog && (filtered || sort) ? (
             <a
               href="#market-all-pieces"
               data-market-results-link=""

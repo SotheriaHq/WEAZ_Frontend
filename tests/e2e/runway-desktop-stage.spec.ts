@@ -19,7 +19,7 @@ const raw = titles.map((title,index) => ({
   commentsCount:index,threadsCount:0,
 }));
 
-async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }, hydration?: { detailGate: Promise<void>; mediaGate: Promise<void>; detailRequested: number; mediaRequested: number }) {
+async function installMocks(page:Page, longDescription = false, commentScenario = false, auth?:{type:"REGULAR"|"BRAND"; existing:boolean; sendScenario?:"retry"|"success"}, mobileRail = false, theme: 'light'|'dark' = 'light', guideState?: { seen: boolean; requests: number; unavailable?: boolean }, hydration?: { detailGate: Promise<void>; mediaGate: Promise<void>; detailRequested: number; mediaRequested: number }) {
   const themedImage = (index:number) => theme==='dark' ? 'data:image/svg+xml;utf8,'+encodeURIComponent(decodeURIComponent(image(index).split(',')[1]).replaceAll('#eee5d8','#10131b').replaceAll('#b9a999','#202736')) : image(index);
   let oldRequested = false;
   let releaseOld = () => {};
@@ -27,6 +27,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
   let currentRequests = 0;
   const conversationReads:string[]=[];
   const attemptedSends:string[]=[];
+  const messageWrites:Array<{ path:string; payload:Record<string,unknown>; idempotencyKey:string|null }>=[];
   const profile=auth?{id:viewerId,type:auth.type,role:'USER',firstName:'Synthetic',lastName:'Viewer',email:'viewer@example.test',username:'fixture-viewer',isEmailVerified:true,gender:'MAN',themePreference:theme}:null;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:viewerId,sid:'44444444-4444-4444-8444-444444444444',authVersion:0,role:'User'})).toString('base64url')+'.sig';
   if(profile) await page.addInitScript(({profile,token})=>{localStorage.setItem('ARU_ACCESS_TOKEN',token);localStorage.setItem('ARU_USER',JSON.stringify(profile));},{profile,token});
@@ -68,7 +69,15 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
       return route.fulfill({status:404,headers,contentType:'application/json',body:JSON.stringify({message:'No conversation'})});
     }
     if(path.endsWith(`/messaging/threads/${threadId}/resolve`))return ok({brandId,threadId,contextType:'INQUIRY',targetUrl:`/messages?threadId=${threadId}`});
-    if(path.includes('/messaging/')&&req.method()==='POST'&&(/\/messages$|\/conversations\/start$/.test(path)))attemptedSends.push(path);
+    if(path.includes('/messaging/')&&req.method()==='POST'&&(/\/messages$|\/conversations\/start$/.test(path))){
+      attemptedSends.push(path);
+      if(auth?.sendScenario && path.endsWith(`/messaging/brands/${brandId}/messages`)) {
+        messageWrites.push({path,payload:req.postDataJSON(),idempotencyKey:req.headers()['idempotency-key']??null});
+        if(auth.sendScenario==='retry' && messageWrites.length===1)
+          return route.fulfill({status:503,headers,contentType:'application/json',body:JSON.stringify({message:'Synthetic uncertain send'})});
+        return ok({threadId});
+      }
+    }
     if(path.endsWith('/messaging/inbox'))return ok({items:[],hasNextPage:false});
     if(path.endsWith('/store/status'))return ok({hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
 
@@ -123,7 +132,7 @@ async function installMocks(page:Page, longDescription = false, commentScenario 
     if(req.resourceType()==='image'||req.resourceType()==='font'||req.resourceType()==='media')return route.abort();
     return ok({});
   });
-  return {oldRequested:()=>oldRequested,releaseOld,conversationReads,attemptedSends};
+  return {oldRequested:()=>oldRequested,releaseOld,conversationReads,attemptedSends,messageWrites};
 }
 
 async function dismissFixtureConsent(page:Page) {
@@ -562,6 +571,42 @@ test('a missing brand conversation opens the existing composer but sends nothing
   expect(fixture.attemptedSends).toEqual([]);
 });
 
+
+test('Runway explicit Send retry retains one idempotency key and identical payload without automatic writes', async({page})=>{
+  await page.setViewportSize({width:1363,height:850});
+  const fixture=await installMocks(page,false,false,{type:'REGULAR',existing:false,sendScenario:'retry'});
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  await meta.getByRole('button',{name:'Message Brand'}).click();
+  const input=meta.getByRole('textbox',{name:'Message this brand'});
+  const send=meta.getByRole('button',{name:'Send',exact:true});
+  await expect(input).toBeVisible();
+  await expect(send).toBeDisabled();
+  expect(fixture.messageWrites).toEqual([]);
+  await input.fill('Synthetic isolated question');
+  expect(fixture.messageWrites).toEqual([]);
+  await send.click();
+  await expect.poll(()=>fixture.messageWrites.length).toBe(1);
+  await expect(page.getByText('Message delivery could not be confirmed. Check your inbox, then retry the same message in this view if needed. If you leave and return, check your inbox before starting another message.')).toBeVisible();
+  await expect(input).toHaveValue('Synthetic isolated question');
+  const first=fixture.messageWrites[0];
+  expect(first.payload.bodyText).toBe('Synthetic isolated question');
+  expect(first.idempotencyKey).toBe(first.payload.clientMessageId);
+  expect(first.idempotencyKey).toBeTruthy();
+  await input.fill('Different synthetic question');
+  await send.click();
+  await expect(page.getByText('Check your inbox before sending a different message.')).toBeVisible();
+  expect(fixture.messageWrites).toHaveLength(1);
+  await input.fill('Synthetic isolated question');
+  await send.click();
+  await expect.poll(()=>fixture.messageWrites.length).toBe(2);
+  expect(fixture.messageWrites[1]).toEqual(first);
+  await expect(input).toHaveCount(0);
+  await expect(page.getByText('Message sent — the reply lands in your inbox.')).toBeVisible();
+  expect(fixture.attemptedSends).toHaveLength(2);
+  expect(fixture.conversationReads).toEqual([brandId]);
+});
 
 test.describe('Mobile Runway tap keeps the photo stationary', () => {
   test.use({isMobile:true,hasTouch:true,deviceScaleFactor:1});

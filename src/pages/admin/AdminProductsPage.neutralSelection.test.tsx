@@ -6,15 +6,15 @@ import AdminProductsPage from './AdminProductsPage';
 const fixture = vi.hoisted(() => ({
   product: { id: 'fixture-product', brandId: 'fixture-brand', name: 'Fixture Product', price: 100, currency: 'NGN', publicationStatus: 'PUBLISHED', isActive: true, createdAt: '2026-01-01T00:00:00Z' },
   list: vi.fn(), featured: vi.fn(), getSlots: vi.fn(), listPlacements: vi.fn(),
-  moderate: vi.fn(), remove: vi.fn(), updatePosition: vi.fn(),
-  canFeatured: true,
+  moderate: vi.fn(), remove: vi.fn(), updatePosition: vi.fn(), history: vi.fn(),
+  canFeatured: true, isSuperAdmin: false,
 }));
 vi.mock('@/api/AdminApi', () => ({
   adminProductsApi: { list: fixture.list, moderate: fixture.moderate },
-  adminFeaturedApi: { list: fixture.featured, getSlots: fixture.getSlots, listPlacements: fixture.listPlacements, remove: fixture.remove, updatePosition: fixture.updatePosition, history: vi.fn() },
+  adminFeaturedApi: { list: fixture.featured, getSlots: fixture.getSlots, listPlacements: fixture.listPlacements, remove: fixture.remove, updatePosition: fixture.updatePosition, history: fixture.history },
 }));
 vi.mock('@/hooks/useAdminPermissions', () => ({ useAdminPermissions: () => ({
-  isSuperAdmin: false,
+  isSuperAdmin: fixture.isSuperAdmin,
   hasPermission: (permission: string) => permission === 'FEATURED_MANAGE' && fixture.canFeatured,
 }) }));
 vi.mock('./modals/FeatureItemModal', () => ({ default: () => null }));
@@ -40,7 +40,8 @@ function verify(group: HTMLElement, selected: HTMLElement) {
 describe('legacy AdminProducts direct mounted selectors (route redirects to Content Management)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    fixture.canFeatured = true;
+    fixture.canFeatured = true; fixture.isSuperAdmin = false;
+    fixture.history.mockResolvedValue({ data: { items: [] } });
     fixture.list.mockResolvedValue({ data: { items: [fixture.product] } });
     fixture.featured.mockResolvedValue({ data: { items: [] } });
     fixture.getSlots.mockResolvedValue({ data: null });
@@ -93,4 +94,56 @@ describe('legacy AdminProducts direct mounted selectors (route redirects to Cont
     expect(fixture.remove).not.toHaveBeenCalled();
     expect(fixture.updatePosition).not.toHaveBeenCalled();
   });
+  it.each(['light', 'dark'])('uses neutral tokens for status, placement, view and status-filter selectors in %s; keeps CTA accented', async theme => {
+    document.documentElement.dataset.theme = theme;
+    fixture.isSuperAdmin = true;
+    fixture.listPlacements.mockResolvedValue({ data: [
+      { placementKey: 'HOME_FEATURED', kind: 'HOME', title: 'Home placement', sectionKey: null, status: 'ACTIVE', entityTypes: ['PRODUCT'], capacity: 5, activeCount: 1 },
+      { placementKey: 'MARKET_FIXTURE', kind: 'CURATED', title: 'Market placement', sectionKey: 'fixture', status: 'ACTIVE', entityTypes: ['PRODUCT'], capacity: 5, activeCount: 1 },
+    ] });
+    mount();
+    const statusGroup = screen.getByRole('group', { name: 'Product status filter' });
+    const all = within(statusGroup).getByRole('button', { name: 'All' });
+    const inactive = within(statusGroup).getByRole('button', { name: 'Inactive' });
+    verify(statusGroup, all);
+    fireEvent.click(inactive);
+    verify(statusGroup, inactive);
+    await waitFor(() => expect(fixture.list).toHaveBeenCalledWith(expect.objectContaining({ isActive: 'false' })));
+    fireEvent.click(all);
+    verify(statusGroup, all);
+
+    const areas = screen.getByRole('group', { name: 'Product areas' });
+    fireEvent.click(within(areas).getByRole('button', { name: /Featured/ }));
+    const placements = await screen.findByRole('navigation', { name: 'Featured placement' });
+    const home = within(placements).getByRole('button', { name: /Home placement/ });
+    const market = within(placements).getByRole('button', { name: /Market placement/ });
+    verify(placements, home);
+    fireEvent.click(market);
+    verify(placements, market);
+    await waitFor(() => expect(fixture.featured).toHaveBeenCalledWith(expect.objectContaining({ placementKey: 'MARKET_FIXTURE' })));
+
+    const view = screen.getByRole('group', { name: 'Featured view' });
+    const active = within(view).getByRole('button', { name: /Active/ });
+    const history = within(view).getByRole('button', { name: /History/ });
+    verify(view, active);
+    const featuredFilter = screen.getByRole('group', { name: 'Featured status filter' });
+    const any = within(featuredFilter).getByRole('button', { name: 'All' });
+    const scheduled = within(featuredFilter).getByRole('button', { name: 'Scheduled' });
+    verify(featuredFilter, any);
+    fireEvent.click(scheduled);
+    verify(featuredFilter, scheduled);
+    await waitFor(() => expect(fixture.featured).toHaveBeenCalledWith(expect.objectContaining({ placementKey: 'MARKET_FIXTURE', status: 'scheduled' })));
+    expect(screen.getByRole('button', { name: /Add a product/ })).toHaveClass('bg-purple-600', 'text-white');
+    fireEvent.click(history);
+    verify(view, history);
+    expect(screen.queryByRole('group', { name: 'Featured status filter' })).not.toBeInTheDocument();
+    expect(await screen.findByText('No history yet')).toBeVisible();
+    fireEvent.click(active);
+    verify(view, active);
+    verify(screen.getByRole('group', { name: 'Featured status filter' }), screen.getByRole('button', { name: 'Scheduled' }));
+    expect(fixture.moderate).not.toHaveBeenCalled();
+    expect(fixture.remove).not.toHaveBeenCalled();
+    expect(fixture.updatePosition).not.toHaveBeenCalled();
+  });
+
 });
