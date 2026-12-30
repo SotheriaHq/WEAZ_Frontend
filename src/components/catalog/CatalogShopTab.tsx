@@ -1,4 +1,4 @@
-import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef, useSyncExternalStore } from 'react';
+import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef, useLayoutEffect, useSyncExternalStore } from 'react';
 import { needsDarkMark, resolveColorSwatch } from '@/utils/colorSwatch';
 import { PanelLeftClose } from 'lucide-react';
 import { useSelector } from 'react-redux';
@@ -21,6 +21,7 @@ import { searchIconDef } from '@/components/icons/definitions/search';
 import { sortFilterIconDef } from '@/components/icons/definitions/sort-filter';
 import InlineProductDetail from './InlineProductDetail';
 import InlineStoreCollectionView from './InlineStoreCollectionView';
+import { captureCollectionProductReturn, restoreCollectionProductReturn, type CollectionProductReturn } from './collectionProductReturn';
 import MarketSuggestionBlocks from '@/components/market/MarketSuggestionBlocks';
 import type { RootState } from '@/store';
 import ImageWithFallback from '@/components/ImageWithFallback';
@@ -307,6 +308,7 @@ function CatalogShopTabSession({
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const featuredTargetRef = useRef<HTMLDivElement>(null);
+  const collectionProductReturnRef = useRef<CollectionProductReturn | null>(null);
   const featuredReturnRef = useRef<{ id: string; opened: boolean; trigger?: HTMLElement; x: number; y: number; ancestors: { element: HTMLElement; x: number; y: number }[] } | null>(null);
   const [viewContext, setViewContext] = useState<'store' | 'collection'>('store');
   const requestedProductId = searchParams.get('productId')?.trim() || null;
@@ -369,6 +371,9 @@ function CatalogShopTabSession({
   }, [location.state, navigate, searchParams, setSearchParams]);
 
   const openStoreProduct = useCallback((product: StoreProduct, context: 'store' | 'collection') => {
+    collectionProductReturnRef.current = context === 'collection' && requestedCollectionId && featuredTargetRef.current
+      ? captureCollectionProductReturn(featuredTargetRef.current, requestedCollectionId, product.id, sessionScope, identity)
+      : null;
     // The address change opens it, through the effect above, so the list and
     // the address can never disagree.
     openedProductsRef.current.set(product.id, product);
@@ -377,7 +382,29 @@ function CatalogShopTabSession({
       next.set('productId', product.id);
       if (context === 'store') next.delete('collectionId');
     });
-  }, [pushStoreDetail]);
+  }, [pushStoreDetail, requestedCollectionId, sessionScope, identity]);
+
+  // A nested product temporarily hides (rather than unmounts) its collection.
+  // Restore only the same in-page opener on its actual product-to-collection return,
+  // after the retained grid has re-entered layout. No restoration for deep links
+  // or navigation to a different collection/product.
+  useLayoutEffect(() => {
+    const entry = collectionProductReturnRef.current;
+    if (!entry) return;
+    if (requestedCollectionId !== entry.collectionId || (requestedProductId && requestedProductId !== entry.productId) || entry.sessionScope !== sessionScope || entry.identity !== identity || getApiSessionScope() !== entry.sessionScope || getApiSecurityIdentity() !== entry.identity) {
+      collectionProductReturnRef.current = null;
+      return;
+    }
+    if (selectedProduct?.id === entry.productId && requestedProductId === entry.productId) {
+      entry.opened = true;
+      return;
+    }
+    if (!entry.opened || selectedProduct || requestedProductId || selectedCollectionId !== entry.collectionId) return;
+    collectionProductReturnRef.current = null;
+    if (featuredTargetRef.current) restoreCollectionProductReturn(entry, featuredTargetRef.current);
+  }, [requestedCollectionId, requestedProductId, selectedCollectionId, selectedProduct, sessionScope, identity]);
+
+  useEffect(() => { collectionProductReturnRef.current = null; }, [brandId]);
 
   const savedStatusQuery = useSavedBatchStatusQuery('COLLECTION', collectionTargetIds, {
     enabled: isAuth && collectionTargetIds.length > 0,
@@ -849,7 +876,21 @@ function CatalogShopTabSession({
   // Both Store list modes share the same guarded detail and nested product flow.
   // Keep the All Collections list mounted while hidden, so Back can restore its
   // original card and scroll rather than reopen a different list.
-  const selectedDetail = (selectedProduct ? (
+  const selectedDetail = selectedProduct || selectedCollectionId ? (
+    <>
+      {selectedCollectionId ? (
+    <div key={`${brandId}:${selectedCollectionId}:${sessionScope}`} ref={featuredTargetRef} tabIndex={-1} aria-label="Collection details" hidden={Boolean(selectedProduct)} inert={Boolean(selectedProduct)} aria-hidden={selectedProduct ? true : undefined} className="w-full scroll-mt-24 outline-none">
+      <InlineStoreCollectionView
+        collectionId={selectedCollectionId}
+        onBack={handleBackFromCollection}
+        onViewProduct={(product) => openStoreProduct(product, 'collection')}
+        brandName={undefined}
+        brandId={brandId}
+        isOwner={isOwner}
+      />
+    </div>
+      ) : null}
+      {selectedProduct ? (
     <div className="w-full">
       <InlineProductDetail
         product={selectedProduct}
@@ -862,18 +903,9 @@ function CatalogShopTabSession({
         brandName={selectedProduct.brand?.name}
       />
     </div>
-  ) : selectedCollectionId ? (
-    <div ref={featuredTargetRef} tabIndex={-1} aria-label="Collection details" className="w-full scroll-mt-24 outline-none">
-      <InlineStoreCollectionView
-        collectionId={selectedCollectionId}
-        onBack={handleBackFromCollection}
-        onViewProduct={(product) => openStoreProduct(product, 'collection')}
-        brandName={undefined}
-        brandId={brandId}
-        isOwner={isOwner}
-      />
-    </div>
-  ) : null);
+      ) : null}
+    </>
+  ) : null;
 
   if (storeClosedPlaceholder) {
     return <div className="w-full">{storeClosedPlaceholder}</div>;
