@@ -4056,7 +4056,9 @@ html[data-embedded-surface="mobile-app"] .divide-x > :not([hidden]) ~ :not([hidd
   .aru-market-product-footer .aru-market-bag-it [data-bag-it-arrow] { display: none; }
   .aru-market-product-footer .aru-market-product-action:has([data-orders-off-stamp]) .aru-market-bag-it { min-width: 3.2rem; }
   .aru-market-product-footer [data-orders-off-stamp] > span { padding-inline: 0.2rem; }
-  .aru-market-product-footer .aru-price-current { font-size: 0.875rem; }
+  .aru-market-product-footer [data-product-tile-footer-price] > div { row-gap: 0; }
+  .aru-market-product-footer .aru-price-current { font-size: 0.875rem; line-height: 1.1; }
+  .aru-market-product-footer .aru-price-former { line-height: 1.15; }
 }
 
 /* Studio owners always see price and Bag It beside one another. The price

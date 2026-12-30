@@ -556,16 +556,13 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
   }
 
   for (const theme of ['light', 'dark'] as const) for (const [width, height] of [[390, 844], [760, 936], [936, 414], [1363, 936], [1440, 900]] as const) {
-    test(`Fresh Drops cards share one height and aligned Bag It with mixed media at ${width}x${height} in ${theme}`, async ({ page }) => {
+    test(`Fresh Drops cards share one height and aligned Bag It with mixed media at ${width}x${height} in ${theme === 'dark' ? 'embedded dark' : 'guest light'}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
-      await page.addInitScript((fixtureTheme) => {
-        localStorage.setItem('theme', fixtureTheme);
-        localStorage.setItem('wiez.theme', fixtureTheme);
-        localStorage.setItem('vite-ui-theme', fixtureTheme);
-      }, theme);
       await installMarketMocks(page, { localOnly: true, heterogeneousFixture: true });
-      await page.goto('/market', { waitUntil: 'domcontentloaded' });
+      // Ordinary signed-out Web is light; the supported embedded surface accepts explicit dark.
+      await page.goto(theme === 'dark' ? '/market?surface=mobile-app&theme=dark' : '/market', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await dismissCookieBanner(page);
       const rail = page.locator('section[aria-labelledby="market-section-fresh-drops"]');
       const cards = rail.locator('[data-market-cell]');
@@ -610,6 +607,11 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         expect(item.stampContained).toBe(true);
         expect(item.priceTrackWidth).toBeGreaterThanOrEqual(item.buttonWidth);
         // The photograph takes most of the card; metadata stays compact.
+        if (item.mediaHeight / item.height <= 0.6) console.log('SYNTHETIC_MARKET_CARD_GEOMETRY', {
+          width, height, theme, cardHeight: item.height, mediaHeight: item.mediaHeight,
+          footerWidth: item.footerWidth, priceTrackWidth: item.priceTrackWidth,
+          buttonWidth: item.buttonWidth, bottomGap: item.bottomGap, metadataGap: item.metadataGap,
+        });
         expect(item.mediaHeight / item.height).toBeGreaterThan(0.6);
       }
       expect(m[0].disabled).toBe(false);
