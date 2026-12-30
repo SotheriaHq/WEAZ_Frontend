@@ -146,6 +146,11 @@ html[data-theme='dark'] {
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+/* Keep the sign-in password field borderless without masking its validation state. */
+#login-password.auth-input:not([aria-invalid='true']) {
+  border-width: 0 !important;
+}
+
 .auth-input::placeholder {
   color: var(--auth-text-muted);
   font-weight: 500;

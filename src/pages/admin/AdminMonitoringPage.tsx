@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -27,6 +27,20 @@ type AlertFilters = {
   to: string;
   search: string;
 };
+
+// AdminAlertsService returns the final displayed row id as the opaque next
+// cursor, or null when exhausted. Older short-page fixtures may omit it.
+function checkedAlertCursor(payload: AdminOperationalAlertListResponse | undefined, used: Array<string | null>): string | null {
+  if (!payload || !Array.isArray(payload.items) || payload.items.length > 50) throw Error('Invalid alert page');
+  const ids = payload.items.map(item => item?.id);
+  if (ids.some(id => typeof id !== 'string' || !id.trim()) || new Set(ids).size !== ids.length) throw Error('Invalid alert identities');
+  const cursor = payload.nextCursor;
+  if (cursor === null || (cursor === undefined && ids.length < 50)) return null;
+  if (typeof cursor !== 'string' || !cursor.trim() || cursor !== ids[ids.length - 1] || used.includes(cursor)) {
+    throw Error('Unconfirmed next alert cursor');
+  }
+  return cursor;
+}
 
 type MonitoringLoadError = {
   message: string;
@@ -189,8 +203,16 @@ const AdminMonitoringPage: React.FC = () => {
     search: '',
   });
   const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [actionState, setActionState] = useState<{scope:string;sequence:number;action:string}|null>(null);
+  const actionSequence = useRef(0);
   const [error, setError] = useState<MonitoringLoadError | null>(null);
+  const [pageCursors, setPageCursors] = useState<Array<string | null>>([null]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [pageLoading, setPageLoading] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [loadedScope, setLoadedScope] = useState<string | null>(null);
+  const pageRequest = useRef(false);
+  const generation = useRef(0);
 
   const queryParams = useMemo(() => {
     const params: Record<string, string> = { limit: '50' };
@@ -203,8 +225,20 @@ const AdminMonitoringPage: React.FC = () => {
     return params;
   }, [filters]);
 
+  const scope = JSON.stringify([actorId, canRead, queryParams]);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const actionLoading = actionState?.scope === scope ? actionState.action : null;
   const loadAlerts = useCallback(async () => {
-    if (!canRead) return;
+    if (!canRead || scopeRef.current !== scope) return;
+    const request = ++generation.current;
+    const current = () => scopeRef.current === scope && generation.current === request;
+    if (!current()) return;
+    pageRequest.current = false;
+    setPageLoading(false);
+    setPageError(null);
+    setPageCursors([null]);
+    setNextCursor(null);
     setLoading(true);
     setError(null);
     try {
@@ -222,9 +256,17 @@ const AdminMonitoringPage: React.FC = () => {
       const alertsPayload = unwrapApiResponse<AdminOperationalAlertListResponse>(
         alertsResponse.data as any,
       );
+      if (!current()) return;
+      const cursor = checkedAlertCursor(alertsPayload, [null]);
+      setLoadedScope(scope);
       setSummary(summaryPayload ?? null);
-      setAlerts(alertsPayload?.items ?? []);
+      setAlerts(alertsPayload.items);
+      setNextCursor(cursor);
     } catch (err: any) {
+      if (!current()) return;
+      setLoadedScope(scope);
+      setSummary(null);
+      setAlerts([]);
       setError({
         message: getApiErrorMessage(
           err,
@@ -236,9 +278,38 @@ const AdminMonitoringPage: React.FC = () => {
         status: err?.response?.status ? String(err.response.status) : 'n/a',
       });
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [canRead, queryParams]);
+  }, [canRead, queryParams, scope]);
+
+  const changePage = async (direction: 'next' | 'previous') => {
+    if (!canRead || scopeRef.current !== scope || loadedScope !== scope || loading || pageRequest.current || actionLoading) return;
+    const stack = direction === 'next' && nextCursor ? [...pageCursors, nextCursor]
+      : direction === 'previous' && pageCursors.length > 1 ? pageCursors.slice(0, -1) : null;
+    if (!stack) return;
+    const cursor = stack[stack.length - 1];
+    const request = ++generation.current;
+    const current = () => scopeRef.current === scope && generation.current === request;
+    pageRequest.current = true;
+    setPageLoading(true);
+    setPageError(null);
+    try {
+      const response = await adminAlertsApi.list({ ...queryParams, ...(cursor ? { cursor } : {}) });
+      const payload = unwrapApiResponse<AdminOperationalAlertListResponse>(response.data as any);
+      if (!current()) return;
+      const following = checkedAlertCursor(payload, stack);
+      setAlerts(payload.items);
+      setPageCursors(stack);
+      setNextCursor(following);
+    } catch {
+      if (current()) setPageError('Could not load the requested alert page. The previous page is unchanged.');
+    } finally {
+      if (current()) {
+        pageRequest.current = false;
+        setPageLoading(false);
+      }
+    }
+  };
 
   const hasActiveFilters =
     filters.severity !== 'ALL' ||
@@ -259,6 +330,7 @@ const AdminMonitoringPage: React.FC = () => {
 
   useEffect(() => {
     void loadAlerts();
+    return () => { generation.current++; };
   }, [loadAlerts]);
 
   const selectAlert = async (alert: AdminOperationalAlert) => {
@@ -278,22 +350,27 @@ const AdminMonitoringPage: React.FC = () => {
     action: 'acknowledge' | 'resolve' | 'ignore',
     alert: AdminOperationalAlert,
   ) => {
-    if (!canManage || !actorId || selectedAlert?.id!==alert.id) return;
-    setActionLoading(action);
+    if (!canManage || !actorId || selectedAlert?.id!==alert.id || scopeRef.current !== scope || loadedScope !== scope) return;
+    const sequence=++actionSequence.current, request=generation.current;
+    const sameAction=()=>scopeRef.current===scope&&actionSequence.current===sequence;
+    const current=()=>sameAction()&&generation.current===request;
+    setActionState({scope,sequence,action});
     try {
       const response = await adminAlertsApi[action](alert.id);
       const updated = unwrapApiResponse<AdminOperationalAlert>(response.data as any);
       if(!updated||updated.id!==alert.id)throw Error('Unconfirmed alert update');
+      if(!current())return;
       setSelection(previous=>previous?.actorId===actorId&&previous.record.id===alert.id?{...previous,record:updated}:previous);
       setAlerts((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
+      const expectedRefresh=generation.current+1;
       await loadAlerts();
-      toast.success(`Alert ${action}d.`);
+      if(sameAction()&&generation.current===expectedRefresh)toast.success(`Alert ${action}d.`);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? `Failed to ${action} alert.`);
+      if(current())toast.error(err?.response?.data?.message ?? `Failed to ${action} alert.`);
     } finally {
-      setActionLoading(null);
+      setActionState(previous=>previous?.sequence===sequence?null:previous);
     }
   };
 
@@ -359,7 +436,7 @@ const AdminMonitoringPage: React.FC = () => {
               {card.label}
             </p>
             <p className="mt-2 text-2xl font-bold text-slate-950 dark:text-white">
-              {loading ? 'Loading…' : typeof card.value === 'number' && Number.isSafeInteger(card.value) && card.value >= 0 ? card.value.toLocaleString() : 'Unavailable'}
+              {loading || loadedScope !== scope ? 'Loading…' : typeof card.value === 'number' && Number.isSafeInteger(card.value) && card.value >= 0 ? card.value.toLocaleString() : 'Unavailable'}
             </p>
           </div>
         ))}
@@ -442,7 +519,7 @@ const AdminMonitoringPage: React.FC = () => {
           <div className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Alert list</h2>
           </div>
-          {loading ? (
+          {loading || loadedScope !== scope ? (
             <div className="space-y-2 p-4">
               {[1, 2, 3].map((item) => (
                 <div key={item} className="h-16 animate-pulse rounded-xl bg-slate-100 dark:bg-white/10" />
@@ -494,6 +571,20 @@ const AdminMonitoringPage: React.FC = () => {
               ))}
             </div>
           )}
+          {!loading && loadedScope === scope && !error && (nextCursor || pageCursors.length > 1 || pageError) ? (
+            <div className="border-t border-slate-200/70 px-4 py-3 dark:border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span role="status">{pageLoading ? 'Loading alert page…' : `Page ${pageCursors.length}`}</span>
+                <div className="flex gap-2">
+                  <button type="button" disabled={pageLoading || Boolean(actionLoading) || pageCursors.length < 2}
+                    onClick={() => void changePage('previous')} className="rounded-lg border border-theme px-3 py-2 disabled:opacity-50">Previous page</button>
+                  <button type="button" disabled={pageLoading || Boolean(actionLoading) || !nextCursor}
+                    onClick={() => void changePage('next')} className="rounded-lg border border-theme px-3 py-2 disabled:opacity-50">Next page</button>
+                </div>
+              </div>
+              {pageError ? <p role="alert" className="mt-2 text-sm text-theme-secondary">{pageError}</p> : null}
+            </div>
+          ) : null}
         </div>
 
         <aside className="rounded-2xl border border-slate-200/70 bg-white/80 p-4 dark:border-white/10 dark:bg-white/[0.04]">

@@ -8,23 +8,11 @@ import type { NormalizedNotification } from '@/utils/notificationAdapter';
 import { resolveBagNotificationLinks, isAdminVerificationVisitNotification, notificationActionLabel } from '@/utils/notificationRouting';
 import { trackOnce, createTelemetryEvent } from '@/utils/notificationTelemetry';
 import './NotificationItem.css';
+import { formatNotificationTime } from '@/lib/dayTime';
 
 function isRouteyPreview(preview?: string | null): boolean {
   if (!preview) return false;
   return preview.startsWith('/') || /^https?:\/\//i.test(preview);
-}
-
-function timeAgo(dateString: string): string {
-  const date = new Date(dateString);
-  const now = new Date();
-  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-  
-  if (seconds < 60) return 'Just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-  
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 export interface NotificationItemProps {
@@ -131,9 +119,10 @@ export const NotificationItem = React.memo<NotificationItemProps>(
       }
     }, [id, handleMarkRead, onBodyClick, notification]);
 
+    const timestamp = formatNotificationTime(notification.createdAt);
     const ariaLabel = useServerSentence
-      ? `${isRead ? 'Read' : 'Unread'} notification: ${serverSentence} ${timeAgo(notification.createdAt)}`
-      : `${isRead ? 'Read' : 'Unread'} notification from ${displayName}: ${message}. ${timeAgo(notification.createdAt)}`;
+      ? `${isRead ? 'Read' : 'Unread'} notification: ${serverSentence}${timestamp ? ` ${timestamp}` : ''}`
+      : `${isRead ? 'Read' : 'Unread'} notification from ${displayName}: ${message}.${timestamp ? ` ${timestamp}` : ''}`;
 
     const Row = fullPage ? 'div' : 'li';
     return (
@@ -245,9 +234,9 @@ export const NotificationItem = React.memo<NotificationItemProps>(
           ) : null}
 
           {/* Timestamp */}
-          <span className="timestamp" aria-hidden="true">
-            {timeAgo(notification.createdAt)}
-          </span>
+          {timestamp ? <span className="timestamp" aria-hidden="true">
+            {timestamp}
+          </span> : null}
           
           {/* Screen reader only full context */}
           <span className="sr-only">

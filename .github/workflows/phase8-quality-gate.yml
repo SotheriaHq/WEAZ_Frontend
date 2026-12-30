@@ -59,6 +59,9 @@ jobs:
       - name: Measurement guide selector neutral geometry
         run: npx playwright test --config playwright.desktop-regression.config.ts measurement-guide-selector.spec.ts
 
+      - name: Sign-in password field borderless geometry
+        run: npx playwright test --config playwright.desktop-regression.config.ts login-password-borderless.spec.ts
+
       - name: Runway Stage restoration isolated browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'the Stage view control restores the selected design and panel geometry after Gallery'
 
@@ -72,6 +75,8 @@ jobs:
         run: npx playwright test --config playwright.quick-share.config.ts --grep 'owner profile tabs preserve stable selected geometry and panel identity'
       - name: Owner shopper Settings selected section and geometry
         run: npx playwright test --config playwright.quick-share.config.ts --grep 'owner shopper Settings section selection remains neutral and stable'
+      - name: Billing section selector neutral geometry
+        run: npx playwright test --config playwright.owner-catalog.config.ts --grep 'Billing sections use neutral selected geometry'
 
       - name: Compact Studio Reviews
         run: npx vitest run src/pages/studio/BrandReviewsDashboardPage.compact.test.tsx src/components/reviews/reviewDisplay.test.ts src/pages/account/MyReviewsPage.test.tsx src/pages/account/myReviewPresentation.test.ts
@@ -163,7 +168,7 @@ jobs:
         run: node --test scripts/test-product-media-preview.cjs
 
       - name: Product draft save and retry regression
-        run: npx vitest run --maxWorkers=3 src/pages/redirects/BrandCanonicalPage.test.tsx src/lib/__tests__/navigationTrail.test.ts src/hooks/__tests__/useSmartBack.test.tsx src/components/studio/store/StoreProductStatusNavigation.test.tsx src/utils/__tests__/studioReadySignal.test.ts src/components/forms/PhoneNumberField.test.tsx src/components/studio/store/__tests__/StoreFilterDrawer.test.tsx src/components/tags/HashtagPickerModal.test.tsx src/components/navigation/__tests__/MobileExitGuard.test.tsx src/query/queryPersistor.test.ts src/components/messaging/pendingAttachments.test.ts src/pages/messages/conversationReceipts.test.ts src/components/messaging/useThreadScroll.test.tsx src/features/products/productPublishJob.test.ts src/features/designs/designPublishRecovery.test.ts src/pages/studio/products/productVariantSize.test.ts src/pages/studio/products/productPublishValidation.test.ts src/features/products/collectionCreateRecovery.test.ts
+        run: npx vitest run --maxWorkers=3 src/pages/redirects/BrandCanonicalPage.test.tsx src/lib/__tests__/navigationTrail.test.ts src/hooks/__tests__/useSmartBack.test.tsx src/components/studio/store/StoreProductStatusNavigation.test.tsx src/utils/__tests__/studioReadySignal.test.ts src/components/forms/PhoneNumberField.test.tsx src/components/studio/store/__tests__/StoreFilterDrawer.test.tsx src/components/tags/HashtagPickerModal.test.tsx src/components/navigation/__tests__/MobileExitGuard.test.tsx src/query/queryPersistor.test.ts src/components/messaging/pendingAttachments.test.ts src/pages/messages/conversationReceipts.test.ts src/components/messaging/useThreadScroll.test.tsx src/features/products/productPublishJob.test.ts src/features/designs/designPublishRecovery.test.ts src/features/designs/existingDraftMedia.test.ts src/pages/studio/products/productVariantSize.test.ts src/pages/studio/products/productPublishValidation.test.ts src/features/products/collectionCreateRecovery.test.ts
 
       - name: H I J private cache regressions
         run: npx vitest run --maxWorkers=3 src/auth/sessionCleanup.test.ts src/api/DesignApi.cache.test.ts src/__tests__/dashboard/OrderManagement.test.tsx src/pages/dashboard/dashboardMetrics.test.ts src/pages/dashboard/DashboardHome.test.tsx src/__tests__/OrderDetail.test.tsx src/components/reviews/OrderReviewPrompts.compact.test.tsx

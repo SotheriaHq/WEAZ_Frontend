@@ -20,6 +20,7 @@ import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { PRODUCT_NAME } from '@/brand/identity';
 import { hasActiveBrandMembership } from '@/lib/brandAccess';
+import { formatNotificationTime } from '@/lib/dayTime';
 
 interface Props { 
   open: boolean; 
@@ -197,17 +198,6 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
     },
     [handleMarkRead, navigate, onClose],
   );
-
-  const timeAgo = (dateString: string): string => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-    if (seconds < 60) return 'Just now';
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-    if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
 
   const renderStyledActionText = (text: string) => {
     if (!text) return null;
@@ -464,6 +454,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
           <ul className="space-y-1" role="list">
             {normalizedItems.map((n) => {
               const isUnread = !n.isRead;
+              const timestamp = formatNotificationTime(n.createdAt);
               const entityLinks = resolveBagNotificationLinks(n);
               const actorDisplayName = getActorDisplayName(n);
               const hasActorLink = Boolean(n.actor?.id) && !isAdminVerificationVisitNotification(n);
@@ -518,7 +509,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                     }}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${isUnread ? 'Unread' : 'Read'} notification: ${/[.!?]$/.test(actionText) ? actionText : `${actionText}.`} ${timeAgo(n.createdAt)}. ${notificationActionLabel(n, isAdminConsoleUser)}`}
+                    aria-label={`${isUnread ? 'Unread' : 'Read'} notification: ${/[.!?]$/.test(actionText) ? actionText : `${actionText}.`} ${timestamp ? `${timestamp}. ` : ''}${notificationActionLabel(n, isAdminConsoleUser)}`}
                   >
                     <div className="flex items-start gap-2">
                       <div className="h-6 w-6 rounded-md bg-[color:var(--brand-primary)]/15 flex items-center justify-center shrink-0 border border-theme">
@@ -592,7 +583,7 @@ export const NotificationsDropdown: React.FC<Props> = ({ open, onClose, anchorRe
                                 ) : null}
                               </p>
                             ) : null}
-                            <time dateTime={n.createdAt} className="block truncate text-[10px] leading-4 text-theme-secondary">{timeAgo(n.createdAt)}</time>
+                            {timestamp ? <time dateTime={n.createdAt} className="block truncate text-[10px] leading-4 text-theme-secondary">{timestamp}</time> : null}
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1">

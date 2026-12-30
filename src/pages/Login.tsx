@@ -1151,7 +1151,7 @@ const LoginPage = () => {
                   <>
                     <button
                       type="button"
-                      onClick={() => { setFlowError(''); setLoginStep('password'); }}
+                      onClick={(event) => { event.preventDefault(); setFlowError(''); setLoginStep('password'); }}
                       disabled={directLoginSendLoading}
                       className="auth-btn-primary w-full py-3.5 rounded-xl text-sm font-medium tracking-wide disabled:opacity-60"
                     >
