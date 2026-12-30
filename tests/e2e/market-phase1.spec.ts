@@ -594,6 +594,55 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     expect(await page.evaluate(() => (document as Document & { marketMissingMediaCount?: number }).marketMissingMediaCount)).toBe(0);
   });
 
+
+  test('desktop Market finite preview keeps View All reachable through offscreen card hydration', async ({ page }) => {
+    await page.setViewportSize({ width: 2008, height: 1221 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installMarketMocks(page, { localOnly: true, expandedFixture: true });
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
+    await dismissCookieBanner(page);
+    const catalog = page.locator('#market-all-pieces');
+    const viewAll = catalog.locator('a#market-return-full-catalog');
+    await expect(viewAll).toBeVisible();
+    const cards = catalog.locator('ul').first().locator(':scope > li');
+    await expect(cards).toHaveCount(3);
+    // Offscreen containment must not swap the finite preview's intrinsic card
+    // height for its larger real height when the user reaches View All.
+    expect(await cards.evaluateAll(nodes => nodes.map(n => getComputedStyle(n).contentVisibility))).toEqual(['visible', 'visible', 'visible']);
+    const sample = () => viewAll.evaluate(el => {
+      const anchor = el.getBoundingClientRect();
+      const grid = document.getElementById('market-all-pieces')!.getBoundingClientRect();
+      const hit = document.elementFromPoint(anchor.left + anchor.width / 2, anchor.top + anchor.height / 2);
+      return { top: anchor.top, bottom: anchor.bottom, docTop: anchor.top + scrollY, gridHeight: grid.height, height: innerHeight, hit: !!hit && el.contains(hit) };
+    });
+    const before = await sample();
+    await viewAll.scrollIntoViewIfNeeded();
+    const after = await sample();
+    // The reported displacement arrived about 250ms after scroll. Sample the
+    // previous failure window with the same laid-out cards, not an immediate click.
+    for (let i = 0; i < 3; i++) {
+      await page.waitForTimeout(150);
+      const settled = await sample();
+      expect(Math.abs(settled.gridHeight - before.gridHeight)).toBeLessThanOrEqual(2);
+      expect(Math.abs(settled.docTop - before.docTop)).toBeLessThanOrEqual(2);
+      expect(settled.top).toBeGreaterThanOrEqual(0);
+      expect(settled.bottom).toBeLessThanOrEqual(settled.height);
+      expect(settled.hit).toBeTruthy();
+    }
+    expect(after.top).toBeGreaterThanOrEqual(0);
+    expect(after.bottom).toBeLessThanOrEqual(after.height);
+    const openerTop = (await sample()).top;
+    await viewAll.click();
+    await expect(page).toHaveURL(/view=all/);
+    const fullRows = catalog.locator('ul').first().locator(':scope > li');
+    await expect.poll(() => fullRows.count()).toBeGreaterThan(0);
+    await expect.poll(() => fullRows.first().evaluate(node => getComputedStyle(node).contentVisibility)).toBe('auto');
+    await page.goBack();
+    await expect(page).not.toHaveURL(/view=all/);
+    await expect(viewAll).toBeVisible();
+    await expect.poll(async () => Math.abs((await sample()).top - openerTop), { timeout: 6000 }).toBeLessThanOrEqual(5);
+  });
+
   test('compact Market top controls: actual preview, style rail and full route at 390px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });

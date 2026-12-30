@@ -243,3 +243,91 @@ for (const theme of ['light','dark'] as const) {
     });
   }
 }
+
+for (const theme of ['light','dark'] as const) {
+  for (const width of [390,1363]) {
+    test(`owner shopper Settings section selection remains neutral and stable at ${width}px (${theme})`, async ({page}) => {
+      await page.setViewportSize({width,height:850});
+      const writes=await installMocks(page,theme);
+      const preferenceWrites:string[]=[];
+      // This is the existing disposable shopper. All requests remain intercepted
+      // by installMocks; override only the exact email preference read and reject
+      // any Settings mutations, without exercising a toggle or password control.
+      await page.route('**/*',async route=>{
+        const req=route.request(), path=new URL(req.url()).pathname, method=req.method();
+        if(!['GET','HEAD','OPTIONS'].includes(method)&&/\/(?:notifications\/(?:email-settings|settings)|users\/me\/preferences|auth\/(?:change|password|security|account))/.test(path)){
+          preferenceWrites.push(method+' '+path);return route.abort();
+        }
+        if(method==='GET'&&path.endsWith('/notifications/email-settings')){
+          return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},body:JSON.stringify({statusCode:200,message:'OK',data:{globalEnabled:true,securityCriticalEnabled:true,scenarios:{ORDER_DELIVERED:true},securityCriticalScenarios:[]}})});
+        }
+        return route.fallback();
+      });
+      await page.goto('/settings?tab=currency');
+      const consent=page.getByRole('button',{name:'Reject optional'});
+      if(await consent.isVisible())await consent.click();
+      await expect(page.getByRole('heading',{name:'Currency',exact:true})).toBeVisible({timeout:20000});
+      const nav=page.getByRole('navigation',{name:'Settings sections',exact:true});
+      const launcher=page.getByRole('button',{name:'Open Settings sections',exact:true});
+      const showNavigation=async()=>{
+        if(width<1024){
+          await expect(launcher).toBeVisible();
+          await expect(launcher).toHaveAttribute('aria-expanded','false');
+          await launcher.click();
+        }
+        await expect(nav).toBeVisible();
+      };
+      const labels=['Account Security','Email Preferences','Currency'];
+      const controls=labels.map(name=>nav.getByRole('button',{name,exact:true}));
+      const [account,email,currency]=controls;
+      const layout=async()=>Promise.all(controls.map(control=>control.evaluate(el=>{
+        const node=el as HTMLElement;
+        return {width:node.offsetWidth,height:node.offsetHeight,left:node.offsetLeft,top:node.offsetTop};
+      })));
+      const style=async(control:Locator)=>control.evaluate(el=>{
+        const css=getComputedStyle(el);
+        return {scale:parseFloat(css.scale)||1,stroke:parseFloat(css.webkitTextStrokeWidth)||0,
+          background:css.backgroundColor,border:css.borderTopColor,shadow:css.boxShadow};
+      });
+      await showNavigation();
+      const initial=await layout();
+      const check=async(active:Locator,inactive:Locator[])=>{
+        await expect(active).toHaveAttribute('aria-current','page');
+        await expect(active).toHaveClass(/\baru-selected\b/);
+        await expect(nav.locator('button[aria-current="page"]')).toHaveCount(1);
+        await expect.poll(async()=>{const s=await style(active);return [s.scale,s.stroke>0,s.background,s.border,s.shadow];})
+          .toEqual([1.04,true,'rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)','none']);
+        const neutralInk=await active.evaluate(el=>{
+          const css=getComputedStyle(el), ink=document.createElement('canvas').getContext('2d');
+          if(!ink)return false;
+          ink.fillStyle=css.getPropertyValue('--text-primary').trim();const expected=ink.fillStyle;
+          ink.fillStyle=css.color;return ink.fillStyle===expected;
+        });
+        expect(neutralInk).toBe(true);
+        for(const control of inactive){
+          await expect(control).not.toHaveClass(/\baru-selected\b/);
+          await expect(control).not.toHaveAttribute('aria-current','page');
+          await expect.poll(async()=>{const s=await style(control);return [s.scale,s.stroke];}).toEqual([1,0]);
+        }
+        expect(await layout()).toEqual(initial);
+        const overflow=await nav.evaluate(el=>({nav:el.scrollWidth-el.clientWidth,page:document.documentElement.scrollWidth-document.documentElement.clientWidth}));
+        expect(overflow.nav).toBeLessThanOrEqual(1);expect(overflow.page).toBeLessThanOrEqual(1);
+      };
+      await check(currency,[account,email]);
+      await email.click();
+      await expect(page).toHaveURL(/\/settings\?tab=email-preferences$/);
+      await expect(page.getByRole('heading',{name:'Email notifications',exact:true})).toBeVisible();
+      await expect(page.getByRole('heading',{name:'Currency',exact:true})).toHaveCount(0);
+      await showNavigation();
+      await check(email,[account,currency]);
+      await currency.click();
+      await expect(page).toHaveURL(/\/settings\?tab=currency$/);
+      await expect(page.getByRole('heading',{name:'Currency',exact:true})).toBeVisible();
+      await expect(page.getByRole('heading',{name:'Email notifications',exact:true})).toHaveCount(0);
+      await showNavigation();
+      await check(currency,[account,email]);
+      if(width<1024)await page.getByRole('button',{name:'Close Settings sections',exact:true}).click();
+      expect(writes).toEqual([]);expect(preferenceWrites).toEqual([]);
+    });
+  }
+}

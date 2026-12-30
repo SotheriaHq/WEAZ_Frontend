@@ -24,7 +24,8 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      // Phase 8 uses the hosted runner's installed Chrome; keep local defaults unchanged.
+      use: { ...devices['Desktop Chrome'], ...(process.env.CI ? { channel: 'chrome' } : {}) },
     },
   ],
 });
