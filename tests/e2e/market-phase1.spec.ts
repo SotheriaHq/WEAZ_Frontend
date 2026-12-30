@@ -460,7 +460,21 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     const picture = image.getBoundingClientRect();
     const action = button.getBoundingClientRect();
     const metadata=article.querySelector('[data-public-product-metadata]');
-    const metadataGap=metadata?action.top-metadata.getBoundingClientRect().bottom:null;
+    const footer=article.querySelector('[data-product-tile-footer]')!;
+    const track=article.querySelector('[data-product-tile-footer-price]')!;
+    const price=track.querySelector('.aru-price-current')!;
+    const former=track.querySelector('.aru-price-former');
+    const label=button.querySelector('[data-bag-it-label]')!;
+    const chip=button.querySelector('.wiez-bag-it-chip')!;
+    const stamp=article.querySelector('[data-orders-off-stamp] > span');
+    const footerBox=footer.getBoundingClientRect(), priceTrack=track.getBoundingClientRect(), priceBox=price.getBoundingClientRect(), labelBox=label.getBoundingClientRect(), stampBox=stamp?.getBoundingClientRect();
+    const metadataGap=metadata?footerBox.top-metadata.getBoundingClientRect().bottom:null;
+    const priceStyle=getComputedStyle(price); const canvas=document.createElement('canvas').getContext('2d');
+    let systemInk=false,formerInk=false; if(canvas){canvas.fillStyle=priceStyle.getPropertyValue('--aru-price-current').trim();const expected=canvas.fillStyle;canvas.fillStyle=priceStyle.color;systemInk=canvas.fillStyle===expected;
+      if(former){const style=getComputedStyle(former);canvas.fillStyle=style.getPropertyValue('--aru-price-former').trim();const expectedFormer=canvas.fillStyle;canvas.fillStyle=style.color;formerInk=canvas.fillStyle===expectedFormer;}}
+
+    const contains=(outer:DOMRect,inner:DOMRect)=>inner.left>=outer.left-1&&inner.right<=outer.right+1&&inner.top>=outer.top-1&&inner.bottom<=outer.bottom+1;
+    const sameRow=priceTrack.left<action.left&&priceTrack.right<=action.left+1&&priceTrack.top<action.bottom&&action.top<priceTrack.bottom;
     return {
       height: card.height, top: card.top, mediaHeight: media.height, mediaRatio: media.height / media.width,
       fill: Math.abs(picture.width - media.width) + Math.abs(picture.height - media.height),
@@ -470,6 +484,12 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       tintChannel: tint ? Number((getComputedStyle(tint).backgroundColor.match(/\d+/) ?? ['0'])[0]) : -1,
       photoAbove: backdrop ? (backdrop.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 : false,
       titleClamp: getComputedStyle(title).webkitLineClamp, disabled: button.disabled,
+      footerWidth:footerBox.width, priceTrackWidth:priceTrack.width, buttonWidth:action.width, sameRow,
+      contained:contains(card,priceTrack)&&contains(card,action)&&contains(priceTrack,priceBox)&&contains(action,labelBox),
+      priceWeight:Number(priceStyle.fontWeight),systemInk,formerPresent:!!former,formerInk,formerStruck:!!former&&getComputedStyle(former).textDecorationLine.includes('line-through'),
+      labelVisible:getComputedStyle(label).display!=='none'&&labelBox.width>0&&label.textContent==='Bag It',
+      reducedPulse:getComputedStyle(chip).animationName==='none', activePulseClass:button.classList.contains('wiez-bag-heartbeat'),
+      stampContained:!stampBox||(contains(card,stampBox)&&stampBox.left>=action.left-1&&stampBox.right<=action.right+1),
     };
   }));
 
@@ -494,6 +514,13 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
       const stamp = cards.nth(2).locator('[data-orders-off-stamp]');
       await expect(stamp).toBeVisible();
       const m = await measureMarketCards(cards);
+      // Both mixed-media sale fixtures must actually expose their neutral old
+      // price. Missing former-price markup must not count as a strike pass.
+      expect(m.map(item=>item.formerPresent)).toEqual([false,true,true]);
+      for(const sale of m.slice(1)){
+        expect(sale.formerInk).toBe(true);
+        expect(sale.formerStruck).toBe(true);
+      }
       // Cards sharing a grid row share one height and one action baseline.
       const rows = new Map<number, typeof m>();
       for (const item of m) rows.set(Math.round(item.top), [...(rows.get(Math.round(item.top)) ?? []), item]);
@@ -512,6 +539,15 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         expect(item.photoAbove).toBe(true);
         expect(item.bottomGap).toBeLessThanOrEqual(16);
         if(item.metadataGap!==null) expect(item.metadataGap).toBeLessThanOrEqual(9);
+        expect(item.sameRow).toBe(true);
+        expect(item.contained).toBe(true);
+        expect(item.labelVisible).toBe(true);
+        expect(item.systemInk).toBe(true);
+        expect(item.priceWeight).toBeGreaterThanOrEqual(700);
+        expect(item.reducedPulse).toBe(true);
+        expect(item.activePulseClass).toBe(!item.disabled);
+        expect(item.stampContained).toBe(true);
+        expect(item.priceTrackWidth).toBeGreaterThanOrEqual(item.buttonWidth);
         expect(item.titleClamp).toBe('2');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -540,6 +576,13 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
       }
       const m = await measureMarketCards(cards);
+      // Both mixed-media sale fixtures must actually expose their neutral old
+      // price. Missing former-price markup must not count as a strike pass.
+      expect(m.map(item=>item.formerPresent)).toEqual([false,true,true]);
+      for(const sale of m.slice(1)){
+        expect(sale.formerInk).toBe(true);
+        expect(sale.formerStruck).toBe(true);
+      }
       for (const item of m) {
         expect(Math.abs(item.height - m[0].height)).toBeLessThanOrEqual(1);
         expect(Math.abs(item.mediaHeight - m[0].mediaHeight)).toBeLessThanOrEqual(1);
@@ -557,6 +600,15 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
         expect(item.bottomGap).toBeLessThanOrEqual(12);
         expect(item.bottomGap).toBeGreaterThanOrEqual(6);
         if(item.metadataGap!==null) expect(item.metadataGap).toBeLessThanOrEqual(9);
+        expect(item.sameRow).toBe(true);
+        expect(item.contained).toBe(true);
+        expect(item.labelVisible).toBe(true);
+        expect(item.systemInk).toBe(true);
+        expect(item.priceWeight).toBeGreaterThanOrEqual(700);
+        expect(item.reducedPulse).toBe(true);
+        expect(item.activePulseClass).toBe(!item.disabled);
+        expect(item.stampContained).toBe(true);
+        expect(item.priceTrackWidth).toBeGreaterThanOrEqual(item.buttonWidth);
         // The photograph takes most of the card; metadata stays compact.
         expect(item.mediaHeight / item.height).toBeGreaterThan(0.6);
       }

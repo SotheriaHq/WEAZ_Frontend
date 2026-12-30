@@ -65,6 +65,12 @@ jobs:
       - name: Sign-in password field borderless geometry
         run: npx playwright test --config playwright.desktop-regression.config.ts login-password-borderless.spec.ts
 
+      - name: Shared field focus neutral geometry (light and dark)
+        run: npx playwright test --config playwright.field-focus.config.ts
+
+      - name: Central Lagoon colour palette contract (light and dark)
+        run: npx vitest run src/__tests__/colorPalette.test.ts
+
       - name: Runway Stage restoration isolated browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'the Stage view control restores the selected design and panel geometry after Gallery'
 
@@ -192,6 +198,9 @@ jobs:
 
       - name: Market finite preview anchor stability
         run: npx playwright test --config playwright.market.config.ts --grep 'desktop Market finite preview keeps View All reachable through offscreen card hydration'
+
+      - name: Market card price and Bag It same-row geometry
+        run: npx playwright test --config playwright.market.config.ts --grep 'uniform card height with uncropped media|Fresh Drops cards share one height and aligned Bag It'
 
       - name: Stable measurement selection slots
         run: npx vitest run src/components/sizing/StableMeasurementOptions.test.tsx src/components/sizing/SizingConfigurator.measurementScroll.test.tsx src/components/sizing/MeasurementGuideWorkspace.test.tsx src/components/sizing/measurementMannequinMesh.test.ts src/__tests__/CustomOrderConfigurationEditor.test.tsx src/pages/catalog/ProductDetailsPage.test.ts src/pages/catalog/productGuideReturn.test.ts src/pages/catalog/productCommerceVisibility.test.ts src/pages/redirects/ProductCanonicalPage.test.tsx functions/_middleware.test.ts src/components/messaging/ProductBrandConversationAction.test.tsx src/components/designs/runwayBrandMessageScope.test.ts src/auth/useBoundSecurityAuthority.test.tsx src/lib/resolveExistingBrandConversation.test.ts
