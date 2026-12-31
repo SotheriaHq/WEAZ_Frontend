@@ -1218,14 +1218,30 @@ for (const theme of ['light','dark'] as const) test(`desktop Runway photo select
   await checkSelected(first,second,shapes[0].width);
   await second.click();
   await checkSelected(second,first,shapes[1].width);
-  await first.focus();
+  await expect(second).toBeFocused();
+  // Real reverse keyboard traversal from the adjacent thumbnail, rather
+  // than programmatic focus following a pointer interaction.
+  await page.keyboard.press('Shift+Tab');
+  const assertFirstKeyboardFocus=async()=>{
+    const readFocus=()=>first.evaluate(el=>{
+      const style=getComputedStyle(el),outlineStyle=style.outlineStyle,outlineWidth=style.outlineWidth;
+      return {focused:document.activeElement===el,focusVisible:el.matches(':focus-visible'),
+        outlineStyle,outlineWidth,outlineColor:style.outlineColor,outlineOffset:style.outlineOffset,
+        outlined:outlineStyle!=='none'&&parseFloat(outlineWidth)>0};
+    });
+    try{
+      await expect(first).toBeFocused();
+      await expect.poll(readFocus).toMatchObject({focused:true,focusVisible:true,outlined:true});
+    }catch(error){
+      try{console.log('Runway thumbnail keyboard focus',JSON.stringify(await readFocus()));}catch{console.log('Runway thumbnail keyboard focus diagnostic unavailable');}
+      throw error;
+    }
+  };
+  await assertFirstKeyboardFocus();
   await first.press('Enter');
-  await expect(first).toBeFocused();
+  await assertFirstKeyboardFocus();
   await checkSelected(first,second,shapes[0].width);
-  await expect.poll(()=>first.evaluate(el=>{
-    const style=getComputedStyle(el);
-    return el.matches(':focus-visible')&&style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>0;
-  })).toBe(true);
+  await assertFirstKeyboardFocus();
   await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
   expect(writes).toEqual([]);
 });
