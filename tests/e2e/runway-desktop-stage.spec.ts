@@ -1101,7 +1101,7 @@ test('Runway does not inherit an explicit category across confirmed actor switch
 });
 
 // UI-18: the actual selected discovery recommendation uses neutral border ink.
-for(const theme of ['light','dark'] as const) test(`desktop Runway discovery current border is neutral and keyboard return restores focus (${theme})`,async({page})=>{
+for(const theme of ['light','dark'] as const) test(`desktop Runway discovery current border is neutral and keyboard navigation restores the prior design (${theme})`,async({page})=>{
   await page.setViewportSize({width:1363,height:850});
   const auth=theme==='dark'?{type:'REGULAR' as const,existing:true}:undefined;
   await installMocks(page,false,false,auth,false,theme,auth?{seen:true,requests:0}:undefined);
