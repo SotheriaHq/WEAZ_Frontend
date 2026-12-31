@@ -220,7 +220,7 @@ it.each([true,false])('requires exact server queue acceptance for a mixed hosted
     fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
     fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
     const policy=await screen.findByRole('region',{name:'Custom order payment terms'});
-    expect(within(policy).getByText(/Capacity is available now/)).toBeVisible();
+    expect(within(policy).getByText(/Capacity available now/)).toBeVisible();
     expect(within(policy).getByText(/not guaranteed/)).toBeVisible();
     expect(within(policy).getByText(/Paid queue jump is optional.*Company-caused or stuck-payment/)).toBeVisible();
     expect(within(policy).getByText(/Paid priority charge:/)).toHaveTextContent('₦0.00');
@@ -239,7 +239,7 @@ it.each([true,false])('requires exact server queue acceptance for a mixed hosted
     expect(mocks.initialize.mock.calls[0][0]).toMatchObject({customQueueDisclosureAcceptance:{quoteId:'00000000-0000-4000-8000-000000000001',version:'CUSTOM_QUEUE_WAIT_V1',digest:'1'.repeat(64),accepted:true}});
     expect(await screen.findByText(/Queue conditions changed before payment/)).toBeVisible();
     const refreshed=await screen.findByRole('checkbox',{name:/I understand the current custom-order queue/});
-    await screen.findByText(/A wait is expected/);
+    await screen.findByText(/Expected status: Waiting/);
     expect(refreshed).not.toBeChecked();
     expect(cta).toBeDisabled();
     expect(mocks.initialize).toHaveBeenCalledTimes(1);
@@ -284,7 +284,7 @@ it('drops modern consent and requotes a different same-state saved shipping addr
     fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
     const method=await screen.findByRole('radio',{name:/Card payment/i});
     if (!(method as HTMLInputElement).checked) fireEvent.click(method);
-    await screen.findByText(/A wait is expected/);
+    await screen.findByText(/Expected status: Waiting/);
     const refreshed=await screen.findByRole('checkbox',{name:/I understand the current custom-order queue/});
     expect(refreshed).not.toBeChecked();
     expect(screen.getByRole('button',{name:'Add new card securely'})).toBeDisabled();
@@ -320,7 +320,7 @@ it('requotes and clears modern consent when a selected SKU changes at the same p
     Object.assign(mocks.state.cart,{items:[{...mocks.standardCart[0],selectedSize:'L',selectedColor:'Black'}],subtotal:95000});
     mounted.rerender(view());
     await waitFor(()=>expect(mocks.quoteUnified.mock.calls.length).toBeGreaterThan(before));
-    await screen.findByText(/A wait is expected/);
+    await screen.findByText(/Expected status: Waiting/);
     const refreshed=await screen.findByRole('checkbox',{name:/I understand the current custom-order queue/});
     expect(refreshed).not.toBeChecked();
     expect(screen.getByRole('button',{name:'Add new card securely'})).toBeDisabled();
@@ -603,4 +603,53 @@ it.each(['delayed SDK','blocked retry','blocked context edit'] as const)('recove
     expect(mocks.openInline).toHaveBeenCalledTimes(1);
     expect(mocks.initialize).toHaveBeenCalledTimes(1);
   }finally{clock?.mockRestore();mounted.unmount();mocks.inlinePlan=false;}
+});
+
+it.each([{theme:'light',waitingCount:0},{theme:'dark',waitingCount:2}])('shows authoritative waiting reason, visible terms, and accessible steps ($theme)',async({theme,waitingCount})=>{
+  const oldTheme=document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme',theme);
+  mocks.dispatch.mockResolvedValue(undefined);
+  mocks.customBag.mockReset();
+  mocks.initialize.mockReset();
+  Object.assign(mocks.state.cart,{items:[],subtotal:0});
+  const valid=queueQuote(2,false);
+  mocks.quoteUnified.mockReset().mockResolvedValue({...valid,items:[customLine],standardSubtotal:0,grandTotal:97500,grandTotalMinor:9750000,customQueueDisclosure:{...valid.customQueueDisclosure,lines:valid.customQueueDisclosure.lines.map(line=>({...line,waitingCount}))}});
+  const mounted=render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/></Routes></MemoryRouter>);
+  try {
+    await screen.findByText('Custom fixture');
+    fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+    fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+    const panel=await screen.findByRole('region',{name:'Custom order payment terms'});
+    expect(within(panel).getByText('Expected status: Waiting',{exact:true}).tagName).toBe('STRONG');
+    if(waitingCount===0) {
+      expect(within(panel).getByText(/does not currently have an available production slot/)).toBeVisible();
+      expect(within(panel).queryByText(/0 currently waiting|orders ahead of yours/)).not.toBeInTheDocument();
+    } else {
+      expect(within(panel).getByText('2 orders',{exact:true}).tagName).toBe('STRONG');
+      expect(within(panel).getByText(/ahead of yours/)).toBeVisible();
+    }
+    for(const term of ['10% of the garment subtotal','10% of any paid priority fee','100% of the delivery fee','20% of the garment subtotal']) expect(within(panel).getByText(term,{exact:true}).tagName).toBe('STRONG');
+    expect(within(panel).getByText(/processing fee is not refunded when you choose to cancel/)).toBeVisible();
+    const queue=within(panel).getByRole('checkbox',{name:/I understand the current custom-order queue/});
+    const fee=screen.getByRole('checkbox',{name:/I understand the payment processing fee/});
+    expect(queue).not.toBeChecked();expect(fee).not.toBeChecked();
+    const opener=within(panel).getByRole('button',{name:/Read more — How the queue works/});
+    opener.focus();fireEvent.click(opener);
+    const dialog=await screen.findByRole('dialog',{name:'How the queue works'});
+    expect(within(dialog).getByRole('list',{name:'Waiting queue steps'})).toHaveTextContent(/Pending:.*Up Next:.*Active:/);
+    for(const text of ['42-day','48 and 12 hours','42 days']) expect(within(dialog).getByText(text,{exact:true}).tagName).toBe('STRONG');
+    expect(dialog).toHaveTextContent(/may enter Active directly/);
+    expect(within(dialog).queryByRole('button',{name:/Read more/})).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/possible stages, not a guaranteed queue position/i)).toBeVisible();
+    await waitFor(()=>expect(within(dialog).getByRole('button',{name:'Close modal'})).toHaveFocus());
+    fireEvent.keyDown(document,{key:'Tab',shiftKey:true});
+    expect(within(dialog).getByRole('button',{name:'Close',exact:true})).toHaveFocus();
+    fireEvent.keyDown(document,{key:'Escape'});
+    await waitFor(()=>expect(screen.queryByRole('dialog',{name:'How the queue works'})).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+    expect(queue).not.toBeChecked();expect(fee).not.toBeChecked();expect(mocks.initialize).not.toHaveBeenCalled();
+  } finally {
+    mounted.unmount();
+    if(oldTheme===null)document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',oldTheme);
+  }
 });

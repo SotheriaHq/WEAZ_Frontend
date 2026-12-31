@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CustomOrderComposerPage from '@/pages/custom-orders/CustomOrderComposerPage';
+import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
 
 const getById = vi.fn();
 const getMyProfile = vi.fn();
@@ -448,5 +449,35 @@ describe('CustomOrderComposerPage', () => {
     await waitFor(() => {
       expect(screen.queryByText('Street is required')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('custom-order composer queue status messaging',()=>{
+  it.each([
+    {intakeAllowed:true,pending:3,upNext:1,own:2,status:'Accepting orders.',waiting:'4 orders'},
+    {intakeAllowed:true,pending:0,upNext:0,own:2,status:'Accepting orders.',waiting:null},
+    {intakeAllowed:false,pending:0,upNext:0,own:0,status:'Orders paused.',waiting:null},
+  ])('keeps aggregate and personal order counts separate ($status, $pending)',async({intakeAllowed,pending,upNext,own,status,waiting})=>{
+    getMyProfile.mockResolvedValue({ measurements: {} });
+    getById.mockResolvedValue({
+      id:'configuration-1',brandId:'brand-1',sourceType:'PRODUCT',sourceId:'product-1',title:'Bespoke blazer',
+      requiredMeasurementKeys:['bust','waist'],requiredFreeformPointIds:[],baseProductionCharge:'120000',fabricCostPerYard:'10000',
+      rushEnabled:false,productionLeadDays:7,deliveryMinDays:2,deliveryMaxDays:5,deliveryScope:'Nigeria',revisionPolicy:'One revision.',
+      returnPolicy:'No returns.',defectPolicy:'Defects only.',fabricSourcingMode:'BRAND_SOURCED',isActive:true,currentVersion:1,
+      brand:{id:'brand-1',name:'Ada Atelier'},rules:[],versions:[{id:'version-1',version:1,createdAt:'2026-03-12T00:00:00Z'}],
+    });
+    vi.mocked(customOrderQueueApi.brand).mockResolvedValueOnce({brandId:'brand-1',intakeAllowed,intakeBlocked:!intakeAllowed,jumpAvailable:false,queueJumpEnabled:false,
+      counts:{PENDING:pending,UP_NEXT:upNext,ACTIVE:2,IN_DELIVERY:0},capacity:{tierKey:'THREAD',active:2,inDelivery:2,queueJumpAllowed:false},openOrderCount:own,serverNow:new Date().toISOString()});
+    const mounted=render(<MemoryRouter initialEntries={['/custom-orders/new?configurationId=configuration-1']}><Routes><Route path="/custom-orders/new" element={<CustomOrderComposerPage/>}/></Routes></MemoryRouter>);
+    try{
+      expect(await screen.findByText(status,{exact:true})).toBeVisible();
+      expect(screen.queryByText('Expected status: Waiting',{exact:true})).not.toBeInTheDocument();
+      expect(screen.queryByText('Capacity available now',{exact:true})).not.toBeInTheDocument();
+      if(waiting)expect(screen.getByText(waiting,{exact:true}).tagName).toBe('STRONG');
+      else if(intakeAllowed)expect(screen.getByText('No orders are currently waiting for production.')).toBeVisible();
+      if(own)expect(screen.getByText('2 open orders',{exact:true}).tagName).toBe('STRONG');
+      else expect(screen.queryByText(/You already have/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button',{name:/Read more — How the queue works/})).toBeVisible();
+    }finally{mounted.unmount();}
   });
 });

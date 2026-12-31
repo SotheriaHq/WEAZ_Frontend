@@ -37,7 +37,7 @@ const variantStatus = {
 const facets = { audience: [], categories: [], categoryTypes: [], brands: [], tags: [],
   colors: [], sizes: [], fulfilment: [], onSale: [], inStockOnly: [], dimensions: {}, price: null };
 
-async function installMocks(page:Page, theme:'light'|'dark', blockedWrites:string[], figureFixture = false) {
+async function installMocks(page:Page, theme:'light'|'dark', blockedWrites:string[], figureFixture = false, queueFixture?: { waitingCount: number }) {
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:buyerId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,token,theme})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',token);
@@ -46,7 +46,7 @@ async function installMocks(page:Page, theme:'light'|'dark', blockedWrites:strin
     localStorage.setItem('wiez.theme',theme);
     localStorage.setItem('aru.consent',JSON.stringify({version:1,decidedAt:new Date().toISOString(),analytics:false,thirdPartySignIn:false}));
   },{profile:{...profile,themePreference:theme},token,theme});
-  if (figureFixture) await page.addInitScript(() => {
+  if (figureFixture || queueFixture) await page.addInitScript(() => {
     const record={ version:'2026-04-20', essential:true, analytics:false, personalization:false, thirdPartySignIn:false, updatedAt:'2026-11-25T00:00:00.000Z' };
     localStorage.setItem('aru.consent.v1',JSON.stringify(record));
     localStorage.setItem('wiez.consent',JSON.stringify(record));
@@ -60,11 +60,11 @@ async function installMocks(page:Page, theme:'light'|'dark', blockedWrites:strin
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(path.includes('/auth/refresh'))return ok({accessToken:token,user:{...profile,themePreference:theme}});
     if(path.includes('/auth/profile') || path.endsWith('/users/me'))return ok({user:{...profile,themePreference:theme},...profile,themePreference:theme});
-    if (figureFixture && req.method() !== 'GET' && /\/(store\/cart|custom-orders\/checkout-bag|bag\/standard|payment\/(?:initialize|verify|refund|relock))/.test(path)) {
+    if ((figureFixture || queueFixture) && req.method() !== 'GET' && /\/(store\/cart|custom-orders\/checkout-bag|bag\/standard|payment\/(?:initialize|verify|refund|relock))/.test(path)) {
       blockedWrites.push(req.method()+' '+path);
       return route.fulfill({status:403,headers,contentType:'application/json',body:'{"message":"Synthetic read-only bag fixture"}'});
     }
-    if(path.includes('/store/cart'))return ok(figureFixture ? { ...cart, items: cart.items.map(item => ({
+    if(path.includes('/store/cart'))return ok(queueFixture ? {items:[],subtotal:0,itemCount:0,totalQuantity:0,currency:'NGN'} : figureFixture ? { ...cart, items: cart.items.map(item => ({
       ...item, product: {...item.product, price:12000, salePrice:10000, effectivePrice:10000, isOnSale:true},
     })) } : cart);
     if (figureFixture && path.endsWith('/market/page')) return ok({
@@ -84,10 +84,19 @@ async function installMocks(page:Page, theme:'light'|'dark', blockedWrites:strin
       variants:[{size:'M',color:'Petroleum Teal',stock:1},{size:'M',color:'Black',stock:2},{size:'L',color:'Petroleum Teal',stock:1},{size:'L',color:'Black',stock:1}]
     });
     if(path.includes('/bag/count'))return ok({standardQuantity:2,customLineCount:2,combinedCount:4});
-    if(path.includes('/custom-orders/checkout-bag'))return ok({items:custom,total:2});
-    if(path.includes('/delivery-addresses'))return ok({items:[]});
+    if(path.includes('/custom-orders/checkout-bag'))return ok(queueFixture ? {items:[custom[0]],total:1} : {items:custom,total:2});
+    if(path.includes('/delivery-addresses'))return ok({items:queueFixture ? [{id:'queue-address',customerName:'Synthetic Shopper',firstName:'Synthetic',lastName:'Shopper',street:'1 Synthetic Street',apartment:'',city:'Ikeja',state:'Lagos',postalCode:'100001',country:'Nigeria',phone:'+2348030000000',contactEmail:'buyer@example.test',updatedAt:'2026-12-31T00:00:00Z'}] : []});
     if(path.includes('/payment/policy'))return ok({paystack:{customCardEntryEnabled:false}});
     if(path.includes('/payment/saved-cards'))return ok([]);
+    if(queueFixture && path.includes('/payment/quote-unified')){
+      const quotedAt=new Date(Date.now()-1000).toISOString(),expiresAt=new Date(Date.now()+900000).toISOString();
+      const item={lineType:'CUSTOM_ORDER',lineId:'line-1',quantity:1,brandId:'brand-1',brandName:'Synthetic Atelier',lineTotal:105000,lineTotalMinor:10500000,queueJumpFeeMinor:0,prioritySelected:false};
+      return ok({currency:'NGN',grandTotal:105000,grandTotalMinor:10500000,standardSubtotal:0,customSubtotal:105000,shippingCost:0,shippingBrandCount:0,discountAmount:0,payable:true,quotedAt,expiresAt,items:[item],
+        paystackCustomerFeePolicyActive:true,paystackLocalFeeEstimate:{orderNetMinor:10500000,feeMinor:170051,grossMinor:10670051},
+        customQueueDisclosure:{status:'AVAILABLE',required:false,quoteId:'00000000-0000-4000-8000-000000000001',version:'CUSTOM_QUEUE_WAIT_V1',paymentPolicyVersion:'fixture',digest:'a'.repeat(64),quotedAt,expiresAt,
+          terms:{waitingDays:42,retainOpensHoursBeforeExpiry:48,retainClosesHoursBeforeExpiry:12,cancellationVatWithheld:true,garmentDeductionPercent:10,jumpDeductionPercent:10,deliveryRefundedInFull:true,paidPriorityPercent:20,maxConsecutivePriorityPromotions:2,capturedBeforeActive:true,laneAndDatesNotGuaranteed:true,paidJumpOptional:true,shopperCancellationProcessingFeeRefunded:false,companyCausedPaymentRecoverySeparatePolicy:true},
+          lines:[{lineId:'line-1',brandId:'brand-1',brandName:'Synthetic Atelier',advisory:'WAIT_EXPECTED',waitingCount:queueFixture.waitingCount,protectedUpNext:false,prioritySelected:false,priorityAvailable:true,jumpFeeMinor:0,lineTotalMinor:10500000,currency:'NGN'}]}});
+    }
     if(path.includes('/payment/quote-unified'))return ok({currency:'NGN',grandTotal:232500,grandTotalMinor:23250000,standardSubtotal:20000,customSubtotal:210000,shippingCost:2500,shippingBrandCount:1,discountAmount:0,payable:true,quotedAt:'2026-12-01T00:00:00Z',expiresAt:'2099-01-01T00:00:00Z'});
     if(path.includes('/store/status'))return ok({hasStore:false,isLive:false,isEmailVerified:true,isProfileComplete:true,store:null,profileMissingFields:[]});
     if(path.includes('/legal/'))return ok({documents:[{key:'PAYMENT_POLICY',version:'fixture'}]});
@@ -224,5 +233,47 @@ for (const {theme,width} of [
     await selector.getByRole('button',{name:/Cancel/}).click();
     await expect(selector).toBeHidden();
     expect(blockedWrites).toEqual([]);
+  });
+}
+
+for(const {theme,width,waitingCount} of [{theme:'light',width:390,waitingCount:0},{theme:'dark',width:1440,waitingCount:2}] as const){
+  test(`Custom queue reason and Read more keyboard focus ${theme} ${width}`,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
+    const blockedWrites:string[]=[];
+    await installMocks(page,theme,blockedWrites,false,{waitingCount});
+    await page.goto('/checkout');
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+    await expect(page.getByRole('article',{name:title,exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Continue to Payment'}).click();
+    await page.getByRole('radio',{name:/Card payment/i}).click();
+    const panel=page.getByRole('region',{name:'Custom order payment terms'});
+    await expect(panel.getByText('Expected status: Waiting',{exact:true})).toBeVisible();
+    if(!waitingCount){
+      await expect(panel.getByText(/does not currently have an available production slot/)).toBeVisible();
+      await expect(panel.getByText(/0 currently waiting|orders ahead of yours/)).toHaveCount(0);
+    }else{
+      await expect(panel.getByText('2 orders',{exact:true})).toBeVisible();
+      await expect(panel.getByText(/ahead of yours/)).toBeVisible();
+    }
+    const queue=panel.getByRole('checkbox',{name:/I understand the current custom-order queue/});
+    const fee=page.getByRole('checkbox',{name:/I understand the payment processing fee/});
+    await expect(queue).toBeVisible();await expect(queue).not.toBeChecked();await expect(fee).toBeVisible();await expect(fee).not.toBeChecked();
+    for(const value of ['10% of the garment subtotal','10% of any paid priority fee','100% of the delivery fee','20% of the garment subtotal']){
+      const figure=panel.getByText(value,{exact:true});await expect(figure).toBeVisible();expect(await figure.evaluate(el=>el.tagName)).toBe('STRONG');
+    }
+    expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+    const opener=panel.getByRole('button',{name:/Read more — How the queue works/});await opener.focus();await opener.press('Enter');
+    const dialog=page.getByRole('dialog',{name:'How the queue works'});await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('list',{name:'Waiting queue steps'})).toHaveText(/Pending:.*Up Next:.*Active:/s);
+    await expect(dialog).toContainText(/may enter Active directly/);
+    await expect(dialog.getByRole('button',{name:/Read more/})).toHaveCount(0);
+    await expect(dialog.getByText(/possible stages, not a guaranteed queue position/i)).toBeVisible();
+    for(const value of ['42-day','48 and 12 hours','42 days'])await expect(dialog.getByText(value,{exact:true})).toBeVisible();
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+    await expect(dialog.getByRole('button',{name:'Close modal'})).toBeFocused();
+    await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('button',{name:'Close',exact:true})).toBeFocused();
+    await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(opener).toBeFocused();
+    await expect(queue).not.toBeChecked();await expect(fee).not.toBeChecked();expect(blockedWrites).toEqual([]);
   });
 }

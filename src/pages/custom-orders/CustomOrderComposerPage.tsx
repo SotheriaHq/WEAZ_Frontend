@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
-import { QueueBrandCounts } from '@/components/custom-orders/CustomOrderQueue';
+import { QueueCancellationNotice, QueueReadMore } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -1292,13 +1292,16 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
             <div className="text-lg font-semibold text-slate-900 dark:text-white">Bag preview</div>
             {searchParams.get('previousOrderId') ? <p className="mt-3 text-sm font-medium">This is a new order at the current price and back of the queue. A separate payment is required; your previous refund continues independently.</p> : null}
             <div className="my-3 space-y-3 text-sm text-slate-700 dark:text-slate-200">
-              {configuration.brandId ? <QueueBrandCounts brandId={configuration.brandId} /> : null}
-              {intake.isError ? <p role="alert">Current intake could not be verified. <button className="queue-button" onClick={() => void intake.refetch()}>Retry</button></p> : null}
-              {intake.data && !intake.data.intakeAllowed ? <p role="alert">New orders are paused for this brand. Existing paid orders continue.</p> : null}
-              {(intake.data?.openOrderCount ?? 0) > 0 ? <p>You already have {intake.data?.openOrderCount} open orders with this brand. This request is a new order with its own price.</p> : null}
-              <p>Payment is captured at placement and held until Active. Pending and Up Next expire after 42 days. One retain is available from 48 to 12 hours before expiry. Delayed reminders do not extend cancellation.</p>
-              <p>All pre-Active cancellations withhold VAT, 10% of garment subtotal and 10% of any jump fee; delivery is fully refunded.</p>
-              {intake.data?.jumpAvailable ? <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={queueJumpSelected} onChange={(event) => { setQueueJumpSelected(event.target.checked); setPreview(null); }} /><span>Add paid queue priority for 20% of garment subtotal. Current Up Next stays protected. Paid jumps remain FIFO, with at most two priority promotions before one ordinary order. This does not promise an immediate production slot.</span></label> : <p>Paid priority is unavailable. Only Aru and Igwe brands with paid jumps enabled can offer it.</p>}
+              {intake.isError || !intake.data ? <p role="status"><strong>Availability not confirmed.</strong> {intake.isError ? <>Please try again before continuing. <button type="button" className="queue-button" onClick={() => void intake.refetch()}>Retry</button></> : 'Production availability will be confirmed at checkout.'}</p>
+                : !intake.data.intakeAllowed ? <p role="alert"><strong>Orders paused.</strong> This brand is not accepting new custom orders right now. Existing paid orders continue.</p>
+                : <><p><strong>Accepting orders.</strong> Production availability will be confirmed at checkout.</p>
+                  {Number.isSafeInteger(intake.data.counts?.PENDING) && Number.isSafeInteger(intake.data.counts?.UP_NEXT) && intake.data.counts.PENDING >= 0 && intake.data.counts.UP_NEXT >= 0 && Number.isSafeInteger(intake.data.counts.PENDING + intake.data.counts.UP_NEXT)
+                    ? intake.data.counts.PENDING + intake.data.counts.UP_NEXT > 0 ? <p>The brand has <strong>{intake.data.counts.PENDING + intake.data.counts.UP_NEXT} {intake.data.counts.PENDING + intake.data.counts.UP_NEXT === 1 ? 'order' : 'orders'}</strong> waiting for production.</p> : <p>No orders are currently waiting for production.</p> : null}</>}
+              {intake.data && !intake.isError && Number.isSafeInteger(intake.data.openOrderCount) && intake.data.openOrderCount > 0 ? <p>You already have <strong>{intake.data.openOrderCount} {intake.data.openOrderCount === 1 ? 'open order' : 'open orders'}</strong> with this brand. This is a separate order.</p> : null}
+              <QueueReadMore />
+              <p>Payment is taken at checkout and held by ARU while your order waits.</p>
+              <QueueCancellationNotice />
+              {intake.data?.jumpAvailable ? <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={queueJumpSelected} onChange={(event) => { setQueueJumpSelected(event.target.checked); setPreview(null); }} /><span>Paid priority — <strong>20% of the garment subtotal</strong>. This is optional and cannot move your order ahead of an order already Up Next. This does not promise an immediate production slot.</span></label> : <p>Paid priority is unavailable. Only Aru and Igwe brands with paid jumps enabled can offer it.</p>}
             </div>
             <div className="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
               <div className="flex items-center justify-between"><span>Base production charge</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(Number(configuration.baseProductionCharge))}</span></div>
