@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { CustomQueueDisclosure, CustomQueueDisclosureAcceptance, UnifiedCheckoutQuote } from '@/api/PaymentApi';
-import { QueuePaymentPolicy } from '@/components/custom-orders/QueueCheckoutDisclosure';
+import { QueueCancellationNotice, QueueReadMore } from '@/components/custom-orders/QueueCheckoutDisclosure';
 
 type Available = Extract<CustomQueueDisclosure, { status: 'AVAILABLE' }>;
 type DisclosureView = { kind: 'none' | 'pending' | 'invalid' } |
@@ -101,7 +100,7 @@ function amount(minor: number, currency: string) {
   return new Intl.NumberFormat('en-NG', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(minor / (10 ** digits));
 }
 
-export function CustomQueueCheckoutDisclosure({ controls, refresh, submitting, paidPriority, changed }: {
+export function CustomQueueCheckoutDisclosure({ controls, refresh, submitting, changed }: {
   controls: ReturnType<typeof useCustomQueueDisclosure>; refresh: () => void; submitting: boolean; paidPriority: boolean; changed: boolean;
 }) {
   const { view } = controls;
@@ -109,24 +108,36 @@ export function CustomQueueCheckoutDisclosure({ controls, refresh, submitting, p
   return <section aria-label="Custom order payment terms" className="min-w-0 space-y-2 rounded-2xl border border-indigo-200/70 p-3 text-xs dark:border-indigo-500/20">
     <h3 className="font-semibold">Custom order payment terms</h3>
     {changed && view.kind !== 'pending' && <p role="alert">Queue conditions changed before payment. Review the refreshed terms and confirm again.</p>}
-    {view.kind === 'pending' && <QueuePaymentPolicy paidPriority={paidPriority} />}
+    {view.kind === 'pending' && <><p role="status"><strong>Availability not confirmed.</strong> Please wait while ARU confirms current queue conditions.</p><QueueReadMore /></>}
     {(view.kind === 'invalid' || view.kind === 'unavailable') && <>
-      <p role="status">Current queue conditions could not be confirmed. Payment cannot start until the current terms can be confirmed. Check again or return to your bag.</p>
+      <p role="status"><strong>Availability not confirmed.</strong> Please try again before continuing. Payment cannot start until the current terms can be confirmed. Check again or return to your bag.</p>
       <button type="button" onClick={refresh} disabled={submitting} className="min-h-10 font-semibold text-primary underline">Check again</button>
     </>}
     {view.kind === 'available' && <>
-      <p>Payment is captured when you place the order and held in escrow while waiting. Production and delivery timing begin only when the order becomes Active. Current capacity is advisory; activation, queue position and delivery dates are not guaranteed.</p>
       <ul className="space-y-2">
-        {view.quote.lines.map(line => <li key={line.lineId} className="min-w-0 border-t border-indigo-200/70 pt-2 dark:border-indigo-500/20">
-          <p className="font-semibold break-words">{line.brandName || 'Brand'}</p>
-          <p>{line.advisory === 'CAPACITY_AVAILABLE_NOW' ? 'Capacity is available now' : 'A wait is expected'}. {line.waitingCount} currently waiting.{line.protectedUpNext ? ' The current Up Next order is protected.' : ''}</p>
+        {view.quote.lines.map(line => <li key={line.lineId} className="min-w-0 space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-white/[0.04]">
+          {line.advisory === 'WAIT_EXPECTED' ? <>
+            <p className="text-sm"><strong>Expected status: Waiting</strong></p>
+            <p>Why: {line.waitingCount > 0 ? <>The brand has <strong>{line.waitingCount} {line.waitingCount === 1 ? 'order' : 'orders'}</strong> waiting. Your queue position is not guaranteed.</>
+              : view.quote.lines.some(other => other.lineId !== line.lineId && other.brandId === line.brandId)
+                ? 'The brand does not currently have enough available production slots for all your requests.'
+                : 'The brand does not currently have an available production slot for your order.'} Your production schedule starts when your order becomes <strong>Active</strong>.</p>
+          </> : <>
+            <p className="text-sm"><strong>Capacity available now</strong></p>
+            <p>This brand currently appears to have room for another order. Your production and delivery schedule starts when your order becomes <strong>Active</strong>.</p>
+          </>}
+          <p>Brand: {line.brandName || 'Brand'}</p>
+          {line.protectedUpNext && <p>The current Up Next order is protected.</p>}
           <p>{line.prioritySelected ? 'Paid priority selected.' : deducedPriority(line.priorityAvailable)} Paid priority charge: <strong className="text-primary">{amount(line.jumpFeeMinor, line.currency)}</strong>.</p>
           <p>Custom order total: <strong className="text-primary">{amount(line.lineTotalMinor, line.currency)}</strong>.</p>
         </li>)}
       </ul>
-      <p>Pending and Up Next expire after {view.quote.terms.waitingDays} days. You may retain your position once from {view.quote.terms.retainOpensHoursBeforeExpiry} to {view.quote.terms.retainClosesHoursBeforeExpiry} hours before expiry. Paid priority never displaces Up Next. Its quoted rate is {view.quote.terms.paidPriorityPercent}% with at most {view.quote.terms.maxConsecutivePriorityPromotions} consecutive priority promotions.</p>
-      <p>Paid queue jump is optional. If you cancel your order, the payment processing fee is not refunded. Company-caused or stuck-payment cases follow a separate policy.</p>
-      <p>Pre-Active cancellation: {view.quote.terms.cancellationVatWithheld ? 'recorded VAT withheld, ' : ''}{view.quote.terms.garmentDeductionPercent}% garment deduction, {view.quote.terms.jumpDeductionPercent}% jump-fee deduction. {view.quote.terms.deliveryRefundedInFull ? 'Delivery is fully refunded. ' : ''}Mandatory consumer rights still apply. <Link className="underline" to="/payment-policy" target="_blank" rel="noopener noreferrer">Payment policy</Link></p>
+      <p>Payment is captured when you place the order and held in escrow while waiting. ARU holds the payment from the brand until Active. Current capacity is advisory; activation, queue position and delivery dates are not guaranteed.</p>
+      <p>Payment processing fee is shown before payment.</p>
+      <QueueCancellationNotice terms={view.quote.terms} />
+      <p>Paid queue jump is optional. Company-caused or stuck-payment cases follow a separate policy.</p>
+      {view.quote.lines.some(line => line.priorityAvailable) && <p>Paid priority — <strong>{view.quote.terms.paidPriorityPercent}% of the garment subtotal</strong>. This cannot move your order ahead of an order already Up Next.</p>}
+      <QueueReadMore terms={view.quote.terms} />
       <label className="flex items-start gap-2 border-t border-indigo-200/70 pt-2 dark:border-indigo-500/20">
         <input type="checkbox" checked={controls.accepted} onChange={event => controls.accept(event.target.checked)} disabled={submitting || !controls.policyMatches} className="mt-0.5 size-4 accent-purple-600" />
         <span>I understand the current custom-order queue conditions and accept these payment terms.</span>
