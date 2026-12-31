@@ -18,6 +18,7 @@ on:
       - 'tests/e2e/studio-queue-tab-stability.spec.ts'
       - 'playwright.studio-queue-tabs.config.ts'
       - '.github/workflows/studio-tab-stability.yml'
+      - 'src/components/studio/store/StoreProductsPanel.tsx'
 permissions:
   contents: read
 jobs:
