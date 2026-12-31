@@ -35,7 +35,12 @@ describe('Studio Orders navigation and pagination', () => {
     fireEvent.change(field, { target: { value: 'Bespoke' } });
     expect(screen.getByText('/studio?tab=orders&orderTab=custom&customFilter=queue%3AACTIVE&customQ=Bespoke')).toBeVisible();
     fireEvent.click(within(panel).getByRole('button', { name: 'Oldest' }));
-    expect(within(panel).getByRole('button', { name: 'Oldest' })).toHaveAttribute('aria-pressed', 'true');
+    const oldest = within(panel).getByRole('button', { name: 'Oldest' });
+    expect(oldest).toHaveAttribute('aria-pressed', 'true');
+    expect(oldest).toHaveClass('aru-selected');
+    expect(oldest).not.toHaveClass('bg-primary');
+    expect(oldest).not.toHaveClass('text-white');
+    expect(within(panel).getByRole('button', { name: 'Sequence' })).not.toHaveClass('aru-selected');
     expect(screen.getByText('/studio?tab=orders&orderTab=custom&customFilter=queue%3AACTIVE&customQ=Bespoke&customSort=oldest')).toBeVisible();
     fireEvent.keyDown(field, { key: 'Escape' });
     expect(launcher).toHaveFocus();

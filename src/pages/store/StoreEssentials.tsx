@@ -331,7 +331,7 @@ const StoreEssentials: React.FC = () => {
                           className={
                             'group relative min-w-0 rounded-2xl border px-4 py-3.5 text-center text-sm font-semibold transition-colors duration-200 motion-reduce:transition-none ' +
                             (isSelected
-                              ? 'border-transparent bg-gradient-to-r from-purple-600 via-purple-500 to-pink-500 text-white shadow-[0_4px_16px_rgba(168,85,247,0.38)]'
+                              ? 'border-transparent bg-black/10 text-[color:var(--text-primary)] shadow-none dark:bg-white/15'
                               : isDisabled
                                 ? 'bg-black/[0.02] dark:bg-white/[0.02] text-[color:var(--text-muted)] opacity-40 cursor-not-allowed border-transparent'
                                 : 'bg-white dark:bg-[#1a1727] text-[color:var(--text-primary)] shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)] border-black/[0.03] dark:border-white/[0.04] hover:shadow-[0_4px_14px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_4px_14px_rgba(0,0,0,0.5)]')

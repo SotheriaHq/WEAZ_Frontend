@@ -87,6 +87,8 @@ describe('Store Essentials tag layout', () => {
     fireEvent.click(tile);
     expectStableTile();
     expect(tile).toHaveAttribute('aria-pressed', 'true');
+    expect(tile).toHaveClass('bg-black/10', 'dark:bg-white/15', 'shadow-none');
+    expect(tile.className).not.toMatch(/purple|pink|gradient|text-white/);
     expect(preview).toHaveAttribute('tabindex', '0');
     expect(preview).toHaveTextContent('Bespoke / Made-to-measure');
     expect(preview).toHaveClass('h-8', 'overflow-x-auto', 'whitespace-nowrap');

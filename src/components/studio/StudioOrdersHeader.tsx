@@ -71,7 +71,7 @@ export default function StudioOrdersHeader({ kind, standardHref, customHref }: S
           <div className="flex flex-wrap items-center gap-1">
             {[{ value: 'queue', label: 'Sequence' }, { value: 'newest', label: 'Newest' }, { value: 'oldest', label: 'Oldest' }].map(option => (
               <button key={option.value} type="button" aria-pressed={sort === option.value} onClick={() => updateSearch('customSort', option.value)}
-                className={`min-h-11 rounded-lg px-2 text-xs font-semibold ${sort === option.value ? 'bg-primary text-white' : 'text-theme-secondary'}`}>{option.label}</button>
+                className={`min-h-11 rounded-lg px-2 text-xs font-semibold ${sort === option.value ? 'aru-selected' : 'text-theme-secondary'}`}>{option.label}</button>
             ))}
           </div>
         </div>
