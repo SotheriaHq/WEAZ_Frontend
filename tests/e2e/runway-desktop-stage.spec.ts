@@ -1172,17 +1172,35 @@ for (const theme of ['light','dark'] as const) test(`desktop Runway photo select
     await expect(inactive).not.toHaveAttribute('aria-current','true');
     await expect(gallery.locator('button[aria-current=true]')).toHaveCount(1);
     const readSelectedBorder=()=>selected.evaluate(el=>{
-      const probe=document.createElement('span');probe.style.color='var(--text-primary)';el.append(probe);
+      const probe=document.createElement('span');
+      probe.style.setProperty('color','var(--text-primary)','important');el.append(probe);
       const style=getComputedStyle(el),want=getComputedStyle(probe).color;
-      probe.style.color='var(--color-primary,var(--brand-primary))';const brand=getComputedStyle(probe).color;
-      const borderColor=style.borderTopColor,borderWidth=style.borderTopWidth;
-      const borderStyle=style.borderTopStyle;
+      // Resolve the canonical brand colour directly, not the legacy alias
+      // expression whose computed value was neutral in the mounted fixture.
+      probe.style.setProperty('color','var(--brand-primary)','important');
+      const brand=getComputedStyle(probe).color;
+      const borderColor=style.borderTopColor,borderWidth=style.borderTopWidth,borderStyle=style.borderTopStyle;
       probe.remove();
-      return {borderColor,want,brand,borderWidth,borderStyle,
-        matchesNeutral:borderColor===want,distinctFromBrand:want!==brand,exactWidth:borderWidth==='2px'};
+      // Verify the actual built CSS rule as well. An old brand-token rule
+      // must fail even in a theme/fixture where the legacy alias resolves to ink.
+      const selectedRules:string[]=[];
+      const visit=(rules:CSSRuleList)=>{
+        for(const rule of Array.from(rules)){
+          if(rule instanceof CSSStyleRule&&rule.selectorText.replace(/["']/g,'').trim()==='.desktop-runway-media-strip-items button[aria-current=true]'){
+            selectedRules.push(rule.style.getPropertyValue('border'));
+          }
+          if('cssRules' in rule)visit((rule as CSSGroupingRule).cssRules);
+        }
+      };
+      for(const sheet of Array.from(document.styleSheets)){
+        try{visit(sheet.cssRules);}catch{/* Unreadable external stylesheet is not evidence. */}
+      }
+      const neutralRule=selectedRules.length>0&&selectedRules.every(border=>/\bvar\(\s*--text-primary\s*\)/.test(border)&&!/--(?:color|brand)-primary/.test(border));
+      return {borderColor,want,brand,borderWidth,borderStyle,selectedRules,
+        matchesNeutral:borderColor===want,distinctFromBrand:want!==brand,brandIsCanonical:brand==='rgb(147, 51, 234)',exactWidth:borderWidth==='2px',neutralRule};
     });
     try{
-      await expect.poll(readSelectedBorder).toMatchObject({matchesNeutral:true,distinctFromBrand:true,exactWidth:true});
+      await expect.poll(readSelectedBorder).toMatchObject({matchesNeutral:true,distinctFromBrand:true,brandIsCanonical:true,exactWidth:true,neutralRule:true});
     }catch(error){
       // Stable CSS-only diagnostic for a real mounted control. No account or media data.
       try{console.log('Runway selected thumbnail border',JSON.stringify(await readSelectedBorder()));}catch{console.log('Runway selected thumbnail border diagnostic unavailable');}
