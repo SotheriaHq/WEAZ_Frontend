@@ -77,6 +77,11 @@ jobs:
       - name: Initial Runway category selection neutral geometry (desktop and responsive)
         run: npx playwright test --config playwright.runway.config.ts --grep 'Runway initial category selection has neutral ink and no coloured highlight'
 
+      - name: Runway emoji category scroll and keyboard regression
+        run: |
+          node scripts/test-emoji-picker-category-patch.cjs
+          npx playwright test --config playwright.runway.config.ts --grep 'Runway emoji category selection matches settled visible section'
+
       - name: Runway guide and integrated controls browser regression
         run: npx playwright test --config playwright.runway.config.ts --grep 'homepage desktop Gallery and skippable guide are available without removing stage interaction|signed-in Runway guide is claimed once across separate browser storage|unchanged photo and transparent rail at|first Runway stage frame stays fixed while detail and media hydrate|paired Runway actions preserve|a missing brand conversation opens the existing composer but sends nothing automatically|Runway explicit Send retry retains one idempotency key and identical payload without automatic writes'
 

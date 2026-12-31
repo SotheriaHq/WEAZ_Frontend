@@ -459,6 +459,22 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
   });
   const avatarFallback = getAvatarFallback(brandLabel, item.username);
 
+  const handleCommentPickerTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'Escape' || !showCommentEmojiPicker) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setShowCommentEmojiPicker(false);
+    event.currentTarget.focus({ preventScroll: true });
+  };
+
+  const handleCommentPickerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    setShowCommentEmojiPicker(false);
+    event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('button[aria-label="Insert emoji"]')?.focus({ preventScroll: true });
+  };
+
   const handleCommentSubmit = async () => {
     if (!isAuth) {
       toast.info('Please sign in to comment.');
@@ -1026,6 +1042,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                             type="button"
                             onClick={() => setShowCommentEmojiPicker((prev) => !prev)}
                             aria-label="Insert emoji"
+                            onKeyDownCapture={handleCommentPickerTriggerKeyDown}
                             aria-expanded={showCommentEmojiPicker}
                             className="shrink-0 rounded-lg px-1.5 py-1 text-base leading-none transition hover:bg-slate-900/10 dark:hover:bg-white/10"
                           >
@@ -1043,7 +1060,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                             {postingComment ? '...' : 'Post'}
                           </button>
                           {showCommentEmojiPicker && (
-                            <div className="absolute bottom-full right-0 z-50 mb-2">
+                            <div className="absolute bottom-full right-0 z-50 mb-2" onKeyDownCapture={handleCommentPickerKeyDown}>
                               <EmojiPicker
                                 onEmojiClick={(emojiData) => {
                                   setCommentText((prev) => `${prev}${emojiData.emoji}`);
@@ -1456,6 +1473,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                       setShowCommentEmojiPicker((prev) => !prev);
                     }}
                     aria-label="Insert emoji"
+                    onKeyDownCapture={handleCommentPickerTriggerKeyDown}
                     aria-expanded={showCommentEmojiPicker}
                     className="shrink-0 rounded-lg px-1.5 py-1 text-base leading-none transition hover:bg-slate-900/10 dark:hover:bg-white/10"
                   >
@@ -1475,7 +1493,7 @@ const DesignViewModal: React.FC<DesignViewModalProps> = ({
                   </button>
                 </div>
                 {showCommentEmojiPicker && (
-                  <div className={embeddedPanel ? "absolute bottom-full inset-x-2 z-50 mb-2" : "absolute bottom-full right-0 z-50 mb-2"}>
+                  <div className={embeddedPanel ? "absolute bottom-full inset-x-2 z-50 mb-2" : "absolute bottom-full right-0 z-50 mb-2"} onKeyDownCapture={handleCommentPickerKeyDown}>
                     <EmojiPicker
                       onEmojiClick={(emojiData) => {
                         setCommentText((prev) => `${prev}${emojiData.emoji}`);
