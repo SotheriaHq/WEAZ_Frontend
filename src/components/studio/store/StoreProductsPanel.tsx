@@ -2456,7 +2456,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             )}
                           </div>
                         </div>
-                        <div className="pt-2">
+                        <div className="mt-auto pt-2">
                           <button type="button"
                             aria-label={`${isDraft ? 'Open draft' : 'View collection'} ${collection.name}`}
                             className="block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2"
