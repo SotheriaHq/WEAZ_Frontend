@@ -1171,13 +1171,23 @@ for (const theme of ['light','dark'] as const) test(`desktop Runway photo select
     await expect(selected).toHaveAttribute('aria-current','true');
     await expect(inactive).not.toHaveAttribute('aria-current','true');
     await expect(gallery.locator('button[aria-current=true]')).toHaveCount(1);
-    await expect.poll(()=>selected.evaluate(el=>{
+    const readSelectedBorder=()=>selected.evaluate(el=>{
       const probe=document.createElement('span');probe.style.color='var(--text-primary)';el.append(probe);
       const style=getComputedStyle(el),want=getComputedStyle(probe).color;
       probe.style.color='var(--color-primary,var(--brand-primary))';const brand=getComputedStyle(probe).color;
-      const ok=style.borderTopColor===want&&want!==brand&&style.borderTopWidth==='2px';
-      probe.remove();return ok;
-    })).toBe(true);
+      const borderColor=style.borderTopColor,borderWidth=style.borderTopWidth;
+      const borderStyle=style.borderTopStyle;
+      probe.remove();
+      return {borderColor,want,brand,borderWidth,borderStyle,
+        matchesNeutral:borderColor===want,distinctFromBrand:want!==brand,exactWidth:borderWidth==='2px'};
+    });
+    try{
+      await expect.poll(readSelectedBorder).toMatchObject({matchesNeutral:true,distinctFromBrand:true,exactWidth:true});
+    }catch(error){
+      // Stable CSS-only diagnostic for a real mounted control. No account or media data.
+      try{console.log('Runway selected thumbnail border',JSON.stringify(await readSelectedBorder()));}catch{console.log('Runway selected thumbnail border diagnostic unavailable');}
+      throw error;
+    }
     await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(imageWidth);
     const currentGeometry=await Promise.all([geometry(first),geometry(second)]);
     currentGeometry.forEach((rect,i)=>{
