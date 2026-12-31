@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
 import { QueueCancellationNotice, QueueReadMore } from '@/components/custom-orders/QueueCheckoutDisclosure';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useDispatch, useSelector } from 'react-redux';
@@ -183,6 +183,38 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
   const [rushSelected, setRushSelected] = useState(false);
   const [queueJumpSelected, setQueueJumpSelected] = useState(false);
   const intake = useQuery({ queryKey: ['custom-order-intake', configuration?.brandId], queryFn: () => customOrderQueueApi.brand(configuration!.brandId), enabled: Boolean(configuration?.brandId), staleTime: 15000 });
+  // Paid priority needs currently confirmed intake and an explicit local choice.
+  // An earlier paid preview must never become a hidden paid checkout intent.
+  const priorityAvailable = !intake.isError && !intake.isFetching && intake.data?.intakeAllowed === true && intake.data.jumpAvailable === true;
+  const priorityScopeKey = JSON.stringify([profile?.id, configuration?.id, configuration?.brandId]);
+  const priorityAuthority = useRef({ scope: priorityScopeKey, generation: 0, available: false, selected: false });
+  const priorityPreviewReceipt = useRef<{ generation: number; selected: boolean; preview: PricePreviewResponse } | null>(null);
+  useLayoutEffect(() => {
+    const previous = priorityAuthority.current;
+    const reset = previous.scope !== priorityScopeKey || (previous.selected && !priorityAvailable);
+    priorityAuthority.current = {
+      scope: priorityScopeKey, available: priorityAvailable,
+      generation: previous.generation + (reset ? 1 : 0),
+      selected: reset ? false : previous.selected,
+    };
+    if (reset) {
+      priorityPreviewReceipt.current = null;
+      setQueueJumpSelected(false);
+      setPreview(null);
+    }
+  }, [priorityScopeKey, priorityAvailable]);
+  const selectQueuePriority = (next: boolean) => {
+    const current = priorityAuthority.current;
+    if ((next && !current.available) || current.selected === next) return;
+    priorityAuthority.current = { ...current, selected: next, generation: current.generation + 1 };
+    priorityPreviewReceipt.current = null;
+    setQueueJumpSelected(next);
+    setPreview(null);
+  };
+  const isCurrentPriorityIntent = (generation: number, selected: boolean) => {
+    const current = priorityAuthority.current;
+    return current.generation === generation && current.selected === selected && (!selected || current.available);
+  };
   const [measurementConfirmed, setMeasurementConfirmed] = useState(false);
   const [measurementRecencyConfirmed, setMeasurementRecencyConfirmed] = useState(false);
   const [sizeFitProfile, setSizeFitProfile] = useState<SizeFitProfile | null>(null);
@@ -616,6 +648,11 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
 
   const handlePreview = async () => {
     if (!configuration) return;
+    const priority = priorityAuthority.current;
+    if (priority.selected !== queueJumpSelected || !isCurrentPriorityIntent(priority.generation, priority.selected)) {
+      toast.error('Paid priority availability changed. Lock a new preview before continuing.');
+      return;
+    }
     if (missingMeasurements.length > 0) {
       toast.error(`Add all ${missingMeasurements.length} required measurements before previewing.`);
       return;
@@ -636,17 +673,20 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
     setSubmitting(true);
     try {
       await persistMeasurementProfile();
+      if (!isCurrentPriorityIntent(priority.generation, priority.selected)) return;
       const data = await customOrdersBuyerApi.previewPrice({
         configurationId: configuration.id,
         configurationVersionId: configuration.versions?.[0]?.id,
         measurementValues: measurementPayload,
         rushSelected,
-        queueJumpSelected,
+        queueJumpSelected: priority.selected,
         shippingAddress,
         pricingChartFamily,
         displayChartFamily,
         resolverPolicy: 'MAX_OF_BOTH',
       });
+      if (!isCurrentPriorityIntent(priority.generation, priority.selected)) return;
+      priorityPreviewReceipt.current = { generation: priority.generation, selected: priority.selected, preview: data };
       setPreview(data);
       lockedAddressKey.current = deliveryAddressKey;
       if (data.quoteStatus === 'MANUAL_QUOTE_REQUIRED') {
@@ -660,6 +700,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
         updatedAtMs: Date.now(),
       });
     } catch (error: any) {
+      if (!isCurrentPriorityIntent(priority.generation, priority.selected)) return;
       toast.error(error?.response?.data?.message || 'Unable to calculate custom-order preview');
     } finally {
       setSubmitting(false);
@@ -756,6 +797,12 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
       toast.error('Create a price preview before placing the custom order.');
       return;
     }
+    const priority = priorityPreviewReceipt.current;
+    if (!priority || priority.preview !== preview || priority.selected !== queueJumpSelected ||
+        !isCurrentPriorityIntent(priority.generation, priority.selected)) {
+      toast.error('Paid priority availability changed. Lock a new preview before continuing.');
+      return;
+    }
     if (preview.quoteStatus === 'MANUAL_QUOTE_REQUIRED') {
       toast.error('Manual quote review is pending. This request cannot be added to your bag yet.');
       return;
@@ -798,7 +845,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
         configurationVersionId: preview.configurationVersionId,
         measurementValues: measurementPayload,
         rushSelected,
-        queueJumpSelected,
+        queueJumpSelected: priority.selected,
         shippingAddress,
         contactInfo,
         customerName: customerName.trim(),
@@ -1302,7 +1349,7 @@ const CustomOrderComposerPage: React.FC<CustomOrderComposerPageProps> = ({
               <p>Payment is taken at checkout and held by ARU while your order waits.</p>
               <QueueCancellationNotice />
               {intake.isError || intake.isFetching || !intake.data ? <p role="status">Paid priority availability not confirmed. {intake.isError ? 'Please try again before continuing.' : 'Production availability will be confirmed at checkout.'}</p>
-                : intake.data.intakeAllowed && intake.data.jumpAvailable ? <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={queueJumpSelected} onChange={(event) => { setQueueJumpSelected(event.target.checked); setPreview(null); }} /><span>Paid priority — <strong>20% of the garment subtotal</strong>. This is optional and cannot move your order ahead of an order already Up Next. This does not promise an immediate production slot.</span></label> : <p>Paid priority is unavailable. Only Aru and Igwe brands with paid jumps enabled can offer it.</p>}
+                : priorityAvailable ? <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={queueJumpSelected} onChange={(event) => selectQueuePriority(event.target.checked)} /><span>Paid priority — <strong>20% of the garment subtotal</strong>. This is optional and cannot move your order ahead of an order already Up Next. This does not promise an immediate production slot.</span></label> : <p>Paid priority is unavailable. Only Aru and Igwe brands with paid jumps enabled can offer it.</p>}
             </div>
             <div className="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
               <div className="flex items-center justify-between"><span>Base production charge</span><span className="money font-bold text-[color:var(--wiez-action-brand)]">{formatCurrency(Number(configuration.baseProductionCharge))}</span></div>

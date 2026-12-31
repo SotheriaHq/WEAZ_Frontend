@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CustomOrderComposerPage from '@/pages/custom-orders/CustomOrderComposerPage';
 import { customOrderQueueApi } from '@/api/CustomOrderQueueApi';
+import { customOrdersBuyerApi } from '@/api/CustomOrderApi';
 
 const getById = vi.fn();
 const getMyProfile = vi.fn();
@@ -509,5 +510,52 @@ it.each([false,true])('does not offer a selectable paid priority on unknown inta
     expect(screen.queryByRole('checkbox',{name:/Paid priority — 20%/})).not.toBeInTheDocument();
     expect(screen.queryByText(/Paid priority is unavailable/)).not.toBeInTheDocument();
     expect(screen.queryByText(/You already have/)).not.toBeInTheDocument();
+  }finally{mounted.unmount();client.clear();}
+});
+
+it.each([false,true])('revokes an already selected paid priority and fences its preview when intake becomes unknown (deferred=%s)',async(deferred)=>{
+  getMyProfile.mockResolvedValue({measurements:{}});
+  updateProfile.mockResolvedValue({measurements:{},preferredLengthUnit:'CM'});
+  getById.mockResolvedValue({
+    id:'configuration-1',brandId:'brand-1',sourceType:'PRODUCT',sourceId:'product-1',title:'Bespoke blazer',
+    requiredMeasurementKeys:['bust','waist'],requiredFreeformPointIds:[],baseProductionCharge:'120000',fabricCostPerYard:'10000',
+    rushEnabled:false,productionLeadDays:7,deliveryMinDays:2,deliveryMaxDays:5,deliveryScope:'Nigeria',revisionPolicy:'One revision.',
+    returnPolicy:'No returns.',defectPolicy:'Defects only.',fabricSourcingMode:'BRAND_SOURCED',isActive:true,currentVersion:1,
+    brand:{id:'brand-1',name:'Ada Atelier'},rules:[],versions:[{id:'version-1',version:1,createdAt:'2026-03-12T00:00:00Z'}],
+  });
+  const summary={brandId:'brand-1',intakeAllowed:true,intakeBlocked:false,jumpAvailable:true,queueJumpEnabled:true,
+    counts:{PENDING:2,UP_NEXT:1,ACTIVE:2,IN_DELIVERY:0},capacity:{tierKey:'ARU',active:2,inDelivery:2,queueJumpAllowed:true},openOrderCount:1,serverNow:new Date().toISOString()};
+  vi.mocked(customOrderQueueApi.brand).mockResolvedValueOnce(summary).mockRejectedValueOnce(new Error('Synthetic intake unavailable'));
+  const quoted=(checkoutIntentId:string,jump:number)=>({quoteStatus:'AUTO_PRICED',configurationVersionId:'version-1',checkoutIntentId,currency:'NGN',priceLockExpiresAt:new Date(Date.now()+600000).toISOString(),buyerPriceSummary:{grandTotal:120000+jump,currency:'NGN',subtotal:120000,queueJumpFee:jump,vatAmount:0,shippingFee:0}});
+  let finish:((value:unknown)=>void)|undefined;
+  previewPrice.mockReset();
+  if(deferred)previewPrice.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  else previewPrice.mockResolvedValueOnce(quoted('paid-old-intent',24000));
+  previewPrice.mockResolvedValueOnce(quoted('ordinary-new-intent',0));
+  vi.mocked(customOrdersBuyerApi.create).mockClear();
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const mounted=renderComponent(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/custom-orders/new?configurationId=configuration-1']}><Routes><Route path="/custom-orders/new" element={<CustomOrderComposerPage/>}/></Routes></MemoryRouter></QueryClientProvider>);
+  try{
+    const priority=await screen.findByRole('checkbox',{name:/Paid priority — 20%/});
+    fireEvent.click(priority);expect(priority).toBeChecked();
+    const inputs=screen.getAllByPlaceholderText('0');fireEvent.change(inputs[0],{target:{value:'80'}});fireEvent.change(inputs[1],{target:{value:'70'}});
+    fireEvent.click(screen.getByText(/I confirm these measurement values/i).closest('label')!.querySelector('input')!);
+    const recency=screen.queryByText(/I confirm these measurements were reviewed/i);
+    if(recency)fireEvent.click(recency.closest('label')!.querySelector('input')!);
+    fireEvent.click(screen.getByRole('button',{name:/Lock price preview/i}));
+    await waitFor(()=>expect(previewPrice).toHaveBeenCalledWith(expect.objectContaining({queueJumpSelected:true})));
+    if(!deferred)expect(await screen.findByRole('button',{name:'Add custom order to bag'})).toBeEnabled();
+    await act(async()=>{await client.refetchQueries({queryKey:['custom-order-intake','brand-1']});});
+    expect(await screen.findByText(/Paid priority availability not confirmed/)).toBeVisible();
+    expect(screen.queryByRole('checkbox',{name:/Paid priority — 20%/})).not.toBeInTheDocument();
+    if(deferred){expect(finish).toBeDefined();await act(async()=>{finish!(quoted('paid-old-intent',24000));});}
+    const staleCreate=await screen.findByRole('button',{name:'Create custom order'});
+    expect(staleCreate).toBeDisabled();fireEvent.click(staleCreate);
+    expect(screen.queryByText(/Price lock ends/)).not.toBeInTheDocument();
+    expect(customOrdersBuyerApi.create).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:/Lock price preview/i}));
+    await waitFor(()=>expect(previewPrice).toHaveBeenLastCalledWith(expect.objectContaining({queueJumpSelected:false})));
+    expect(await screen.findByRole('button',{name:'Add custom order to bag'})).toBeEnabled();
+    expect(customOrdersBuyerApi.create).not.toHaveBeenCalled();
   }finally{mounted.unmount();client.clear();}
 });
