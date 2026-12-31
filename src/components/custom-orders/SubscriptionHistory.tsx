@@ -40,7 +40,7 @@ export function SubscriptionHistory({ brandId, ownerId }: { brandId: string; own
             key={value}
             role="tab"
             aria-selected={kind === value}
-            className={`min-h-11 border-b-2 py-2 font-medium ${kind === value ? 'border-violet-600 text-violet-700 dark:text-violet-300' : 'border-transparent'}`}
+            className={`min-h-11 border-b-2 py-2 font-medium ${kind === value ? 'aru-selected border-transparent' : 'border-transparent'}`}
             onClick={() => {
               setKind(value);
               setCursors([undefined]);

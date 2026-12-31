@@ -159,7 +159,7 @@ export default function AdminNeedsAttentionPage(){
     </div>
     <div role="group" aria-label="Filter the items shown" className="flex flex-wrap gap-2">
       {([['all','All loaded'],['urgent','Urgent or overdue'],['unclaimed','Unclaimed'],['mine','Assigned to me'],['assigned','Assigned (all)']] as const).map(([value,label])=>
-        <button key={value} type="button" aria-pressed={filter===value} onClick={()=>setFilter(value)} className={`min-h-11 px-3 rounded-xl text-sm font-semibold ${filter===value?'bg-primary text-white':'bg-surface-secondary text-theme'}`}>{label}</button>)}
+        <button key={value} type="button" aria-pressed={filter===value} onClick={()=>setFilter(value)} className={`min-h-11 px-3 rounded-xl text-sm font-semibold ${filter===value?'aru-selected':'bg-surface-secondary text-theme'}`}>{label}</button>)}
     </div>
     <p className="text-xs text-theme-secondary">Up to {LIMIT} results per source. Filters apply to the items shown only. An unknown deadline or owner is not treated as overdue or unclaimed.</p>
     {pages.map(({source,query})=>{

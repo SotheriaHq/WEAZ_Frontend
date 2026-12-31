@@ -120,6 +120,26 @@ describe("FilterSelector", () => {
     const canonical=serializeMarketUrlState({filters,sort:null});expect(parseMarketUrlState(canonical).filters.dimensions).toEqual({'color-family':['blue','multicolor','white'],fabric:['adire']});
   });
 
+  it.each(['DESIGN', 'PRODUCT', 'COLLECTION'] as const)('keeps %s discovery selection neutral, accessible and reversible', async (entityType) => {
+    function Controlled() {
+      const [value, setValue] = React.useState<FilterSelection>({});
+      return <FilterSelector entityType={entityType} value={value} onChange={setValue} />;
+    }
+    render(<Controlled />);
+    fireEvent.click(await screen.findByText('Color family'));
+    const blue = await screen.findByRole('button', { name: 'Blue' });
+    expect(blue).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(blue);
+    expect(blue).toHaveAttribute('aria-pressed', 'true');
+    expect(blue).toHaveClass('aru-selected', 'focus-visible:outline');
+    expect(blue.className).not.toMatch(/neu-inset-chip|text-white|168,85,247/);
+    expect(blue.querySelector('.bg-current')).not.toBeNull();
+    expect(blue.querySelector('[class*="purple"],[class*="fuchsia"],[class*="gradient"]')).toBeNull();
+    fireEvent.click(blue);
+    expect(blue).toHaveAttribute('aria-pressed', 'false');
+    expect(blue).not.toHaveClass('aru-selected');
+  });
+
   it("maps selected values back into the filterSelection structure", async () => {
     const handleChange = vi.fn();
     render(<FilterSelector value={{}} onChange={handleChange} entityType="DESIGN" />);

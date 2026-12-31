@@ -2228,7 +2228,7 @@ const CreateDesignInner: React.FC = () => {
                           key={tag}
                           type="button"
                           onClick={() => removeTag(tag)}
-                          className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-xl bg-purple-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-purple-500"
+                          className="aru-selected inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                           aria-label={`Remove ${tag}`}
                         >
                           {normalizeHashtagLabel(tag)}
