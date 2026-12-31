@@ -644,7 +644,7 @@ it.each([{theme:'light',waitingCount:0},{theme:'dark',waitingCount:2}])('shows a
     expect(within(dialog).getByText(/possible stages, not a guaranteed queue position/i)).toBeVisible();
     await waitFor(()=>expect(within(dialog).getByRole('button',{name:'Close modal'})).toHaveFocus());
     fireEvent.keyDown(document,{key:'Tab',shiftKey:true});
-    expect(within(dialog).getByRole('button',{name:'Close',exact:true})).toHaveFocus();
+    expect(within(dialog).getByRole('button',{name:/^Close$/})).toHaveFocus();
     fireEvent.keyDown(document,{key:'Escape'});
     await waitFor(()=>expect(screen.queryByRole('dialog',{name:'How the queue works'})).not.toBeInTheDocument());
     expect(opener).toHaveFocus();
