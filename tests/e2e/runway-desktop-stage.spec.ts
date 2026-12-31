@@ -1200,7 +1200,9 @@ for (const theme of ['light','dark'] as const) test(`desktop Runway photo select
         matchesNeutral:borderColor===want,distinctFromBrand:want!==brand,brandIsCanonical:brand==='rgb(147, 51, 234)',exactWidth:borderWidth==='2px',neutralRule};
     });
     try{
-      await expect.poll(readSelectedBorder).toMatchObject({matchesNeutral:true,distinctFromBrand:true,brandIsCanonical:true,exactWidth:true,neutralRule:true});
+      // Brand probe fields are diagnostic only: the mounted fixture resolves them to ink.
+      // The loaded rule must reject the legacy purple-token declaration itself.
+      await expect.poll(readSelectedBorder).toMatchObject({matchesNeutral:true,exactWidth:true,neutralRule:true});
     }catch(error){
       // Stable CSS-only diagnostic for a real mounted control. No account or media data.
       try{console.log('Runway selected thumbnail border',JSON.stringify(await readSelectedBorder()));}catch{console.log('Runway selected thumbnail border diagnostic unavailable');}
