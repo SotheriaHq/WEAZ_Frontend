@@ -246,7 +246,11 @@ for(const {theme,width,waitingCount} of [{theme:'light',width:390,waitingCount:0
     await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
     await expect(page.getByRole('article',{name:title,exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Continue to Payment'}).click();
-    await page.getByRole('radio',{name:/Card payment/i}).click();
+    const cardPayment=page.getByRole('radio',{name:/Card payment/i});
+    const cardPaymentLabel=page.locator('label').filter({has:cardPayment});
+    await expect(cardPaymentLabel).toBeVisible();
+    await cardPaymentLabel.click({timeout:10000});
+    await expect(cardPayment).toBeChecked();
     const panel=page.getByRole('region',{name:'Custom order payment terms'});
     await expect(panel.getByText('Expected status: Waiting',{exact:true})).toBeVisible();
     if(!waitingCount){
