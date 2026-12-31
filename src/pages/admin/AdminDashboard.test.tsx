@@ -122,7 +122,10 @@ describe('Admin Overview daily signup trend', () => {
     const productId = 'aaaabbbb-0000-4000-8000-000000000001';
     const accountId = 'ccccdddd-0000-4000-8000-000000000002';
     const baseLog = { actorUserId: 'synthetic-admin', actorName: 'Fixture Staff', createdAt: AS_OF, action: 'ADMIN_DISPUTE_RESOLVE' };
-    stats.mockResolvedValue(response({ recentLogs: [
+    stats.mockResolvedValue(response({
+      totalUsers: 12, activeUsers30d: 6, dailySignupCount: 4, showDailySignupCount: true,
+      totalBrands: 3, pendingVerifications: 9, pendingPayouts: 9, openDisputes: 9,
+      recentLogs: [
       { ...baseLog, id: 'named', targetType: 'Order', targetId: 'named-fixture-id', targetName: 'Fixture order 67789266', targetRoute: '/admin/orders' },
       { ...baseLog, id: 'missing', targetType: 'Product', targetId: productId, targetName: ' ' },
       { ...baseLog, id: 'private', targetType: 'User', targetId: accountId, targetName: null },
