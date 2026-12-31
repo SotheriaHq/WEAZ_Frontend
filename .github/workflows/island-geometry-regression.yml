@@ -15,6 +15,7 @@ on:
       - 'tests/e2e/island-mounted-geometry.spec.ts'
       - 'tests/fixtures/island-geometry.*'
       - '.github/workflows/island-geometry-regression.yml'
+      - 'src/components/studio/store/StoreProductsPanel.tsx'
 permissions:
   contents: read
 jobs:

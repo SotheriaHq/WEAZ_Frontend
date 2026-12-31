@@ -5,6 +5,7 @@ on:
       - 'tests/desktop-regression/**'
       - 'playwright.desktop-regression.config.ts'
       - '.github/workflows/desktop-layout-regression.yml'
+      - 'src/components/studio/store/StoreProductsPanel.tsx'
 permissions:
   contents: read
 jobs:
