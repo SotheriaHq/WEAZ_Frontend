@@ -254,7 +254,8 @@ for(const {theme,width,waitingCount} of [{theme:'light',width:390,waitingCount:0
       await expect(panel.getByText(/0 currently waiting|orders ahead of yours/)).toHaveCount(0);
     }else{
       await expect(panel.getByText('2 orders',{exact:true})).toBeVisible();
-      await expect(panel.getByText(/ahead of yours/)).toBeVisible();
+      await expect(panel.getByText(/waiting\. Your queue position is not guaranteed/)).toBeVisible();
+      await expect(panel.getByText(/ahead of yours/)).toHaveCount(0);
     }
     const queue=panel.getByRole('checkbox',{name:/I understand the current custom-order queue/});
     const fee=page.getByRole('checkbox',{name:/I understand the payment processing fee/});

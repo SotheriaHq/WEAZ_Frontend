@@ -626,7 +626,8 @@ it.each([{theme:'light',waitingCount:0},{theme:'dark',waitingCount:2}])('shows a
       expect(within(panel).queryByText(/0 currently waiting|orders ahead of yours/)).not.toBeInTheDocument();
     } else {
       expect(within(panel).getByText('2 orders',{exact:true}).tagName).toBe('STRONG');
-      expect(within(panel).getByText(/ahead of yours/)).toBeVisible();
+      expect(within(panel).getByText(/waiting\. Your queue position is not guaranteed/)).toBeVisible();
+      expect(within(panel).queryByText(/ahead of yours/)).not.toBeInTheDocument();
     }
     for(const term of ['10% of the garment subtotal','10% of any paid priority fee','100% of the delivery fee','20% of the garment subtotal']) expect(within(panel).getByText(term,{exact:true}).tagName).toBe('STRONG');
     expect(within(panel).getByText(/processing fee is not refunded when you choose to cancel/)).toBeVisible();
@@ -652,4 +653,35 @@ it.each([{theme:'light',waitingCount:0},{theme:'dark',waitingCount:2}])('shows a
     mounted.unmount();
     if(oldTheme===null)document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',oldTheme);
   }
+});
+
+it.each([{multiple:true,priority:false},{multiple:false,priority:true}])('does not infer capacity or a paid priority rank ($multiple,$priority)',async({multiple,priority})=>{
+  mocks.dispatch.mockResolvedValue(undefined);mocks.initialize.mockReset();mocks.customBag.mockReset();
+  Object.assign(mocks.state.cart,{items:[],subtotal:0});
+  const valid=queueQuote(2,false);
+  const lines=multiple?[customLine,{...customLine,lineId:'custom-second'}]:[{...customLine,queueJumpFeeMinor:10000,prioritySelected:true}];
+  const bag=lines.map((line,index)=>({sessionId:line.lineId,sourceTitle:index?'Second custom fixture':'Custom fixture',sourceBrandName:'Fixture Brand',measurementCount:5,canProceedToPayment:true,isPriceLockExpired:false,canRelockPrice:false,priceLockExpiresAt:new Date(Date.now()+900000).toISOString(),buyerPriceSummary:{grandTotal:97500,subtotal:priority?94900:95000,shippingFee:2500,queueJumpFee:priority?100:0,vatAmount:0,currency:'NGN'}}));
+  mocks.customBag.mockImplementation(()=>({items:bag}));
+  const total=97500*lines.length;
+  const feeMinor=multiple?200000:158630;
+  mocks.quoteUnified.mockReset().mockResolvedValue({...valid,items:lines,standardSubtotal:0,customSubtotal:total,grandTotal:total,grandTotalMinor:total*100,paystackLocalFeeEstimate:{orderNetMinor:total*100,feeMinor,grossMinor:total*100+feeMinor},
+    customQueueDisclosure:{...valid.customQueueDisclosure,lines:lines.map(line=>({...valid.customQueueDisclosure.lines[0],lineId:line.lineId,waitingCount:multiple?0:2,jumpFeeMinor:line.queueJumpFeeMinor,prioritySelected:line.prioritySelected,priorityAvailable:true}))}});
+  const mounted=render(<MemoryRouter initialEntries={['/checkout']}><Routes><Route path="/checkout" element={<CheckoutPage/>}/></Routes></MemoryRouter>);
+  try{
+    await screen.findByText('Custom fixture');fireEvent.click(screen.getByRole('button',{name:'Continue to Payment'}));
+    fireEvent.click(await screen.findByRole('radio',{name:/Card payment/i}));
+    const panel=await screen.findByRole('region',{name:'Custom order payment terms'});
+    if(multiple){
+      expect(within(panel).getAllByText('Expected status: Waiting',{exact:true})).toHaveLength(2);
+      expect(within(panel).getAllByText(/not currently have enough available production slots for all your requests/)).toHaveLength(2);
+      expect(within(panel).queryByText(/not currently have an available production slot for your order/)).not.toBeInTheDocument();
+    }else{
+      expect(within(panel).getByText('2 orders',{exact:true})).toBeVisible();
+      expect(within(panel).getByText(/waiting\. Your queue position is not guaranteed/)).toBeVisible();
+      expect(within(panel).getByText(/Paid priority selected/)).toBeVisible();
+    }
+    expect(within(panel).queryByText(/ahead of yours/)).not.toBeInTheDocument();
+    expect(within(panel).getByRole('checkbox',{name:/I understand the current custom-order queue/})).not.toBeChecked();
+    expect(mocks.initialize).not.toHaveBeenCalled();
+  }finally{mounted.unmount();mocks.customBag.mockReset();}
 });

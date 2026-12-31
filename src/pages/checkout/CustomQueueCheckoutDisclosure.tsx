@@ -118,7 +118,10 @@ export function CustomQueueCheckoutDisclosure({ controls, refresh, submitting, c
         {view.quote.lines.map(line => <li key={line.lineId} className="min-w-0 space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-white/[0.04]">
           {line.advisory === 'WAIT_EXPECTED' ? <>
             <p className="text-sm"><strong>Expected status: Waiting</strong></p>
-            <p>Why: {line.waitingCount > 0 ? <>The brand has <strong>{line.waitingCount} {line.waitingCount === 1 ? 'order' : 'orders'}</strong> ahead of yours.</> : 'The brand does not currently have an available production slot for your order.'} Your production schedule starts when your order becomes <strong>Active</strong>.</p>
+            <p>Why: {line.waitingCount > 0 ? <>The brand has <strong>{line.waitingCount} {line.waitingCount === 1 ? 'order' : 'orders'}</strong> waiting. Your queue position is not guaranteed.</>
+              : view.quote.lines.some(other => other.lineId !== line.lineId && other.brandId === line.brandId)
+                ? 'The brand does not currently have enough available production slots for all your requests.'
+                : 'The brand does not currently have an available production slot for your order.'} Your production schedule starts when your order becomes <strong>Active</strong>.</p>
           </> : <>
             <p className="text-sm"><strong>Capacity available now</strong></p>
             <p>This brand currently appears to have room for another order. Your production and delivery schedule starts when your order becomes <strong>Active</strong>.</p>

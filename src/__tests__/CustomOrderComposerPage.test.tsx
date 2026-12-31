@@ -1,4 +1,4 @@
-import { fireEvent, render as renderComponent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as renderComponent, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -480,4 +480,34 @@ describe('custom-order composer queue status messaging',()=>{
       expect(screen.getByRole('button',{name:/Read more — How the queue works/})).toBeVisible();
     }finally{mounted.unmount();}
   });
+});
+
+it.each([false,true])('does not offer a selectable paid priority on unknown intake (stale error=%s)',async(stale)=>{
+  getMyProfile.mockResolvedValue({measurements:{}});
+  getById.mockResolvedValue({
+    id:'configuration-1',brandId:'brand-1',sourceType:'PRODUCT',sourceId:'product-1',title:'Bespoke blazer',
+    requiredMeasurementKeys:['bust','waist'],requiredFreeformPointIds:[],baseProductionCharge:'120000',fabricCostPerYard:'10000',
+    rushEnabled:false,productionLeadDays:7,deliveryMinDays:2,deliveryMaxDays:5,deliveryScope:'Nigeria',revisionPolicy:'One revision.',
+    returnPolicy:'No returns.',defectPolicy:'Defects only.',fabricSourcingMode:'BRAND_SOURCED',isActive:true,currentVersion:1,
+    brand:{id:'brand-1',name:'Ada Atelier'},rules:[],versions:[{id:'version-1',version:1,createdAt:'2026-03-12T00:00:00Z'}],
+  });
+  const summary={brandId:'brand-1',intakeAllowed:true,intakeBlocked:false,jumpAvailable:true,queueJumpEnabled:true,
+    counts:{PENDING:2,UP_NEXT:1,ACTIVE:2,IN_DELIVERY:0},capacity:{tierKey:'ARU',active:2,inDelivery:2,queueJumpAllowed:true},openOrderCount:1,serverNow:new Date().toISOString()};
+  const brandRequest=vi.mocked(customOrderQueueApi.brand);
+  if(stale)brandRequest.mockResolvedValueOnce(summary);
+  brandRequest.mockRejectedValueOnce(new Error('Synthetic intake unavailable'));
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const mounted=renderComponent(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/custom-orders/new?configurationId=configuration-1']}><Routes><Route path="/custom-orders/new" element={<CustomOrderComposerPage/>}/></Routes></MemoryRouter></QueryClientProvider>);
+  try{
+    if(stale){
+      expect(await screen.findByRole('checkbox',{name:/Paid priority — 20%/})).toBeVisible();
+      await act(async()=>{await client.refetchQueries({queryKey:['custom-order-intake','brand-1']});});
+      expect(client.getQueryData(['custom-order-intake','brand-1'])).toEqual(summary);
+    }
+    expect(await screen.findByText('Availability not confirmed.',{exact:true})).toBeVisible();
+    expect(await screen.findByText(/Paid priority availability not confirmed/)).toBeVisible();
+    expect(screen.queryByRole('checkbox',{name:/Paid priority — 20%/})).not.toBeInTheDocument();
+    expect(screen.queryByText(/Paid priority is unavailable/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You already have/)).not.toBeInTheDocument();
+  }finally{mounted.unmount();client.clear();}
 });
