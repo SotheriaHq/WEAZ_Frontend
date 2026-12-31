@@ -577,7 +577,7 @@ const router = createBrowserRouter([
           { path: 'help', element: withRouteFallback(<HelpCenterPage />) },
           { path: 'help/verified-badge', element: <VerifiedBadgeMeaningPage /> },
           // The payment and copyright policies link to these addresses.
-          { path: 'help/payments', element: <Navigate to="/help" replace /> },
+          { path: 'help/payments', element: withRouteFallback(<HelpCenterPage topic="payments" />) },
           { path: 'legal/copyright', element: <Navigate to="/copyright" replace /> },
           { path: 'legal', element: withRouteFallback(<LegalIndexPage />) },
           { path: 'legal/archive', element: withRouteFallback(<LegalArchivePage />) },

@@ -1,5 +1,5 @@
 import { formatMoney } from '@/utils/moneyFormatting';
-import React, { useId, useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Button from '@/components/ui/Button';
 import {
   X, Minus, Plus, Star, ChevronRight, AlertTriangle, Check, Share2,
@@ -19,7 +19,6 @@ import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useBagging } from '@/hooks/useBagging';
 import { getLowSizeCount, isLowStockCount } from '@/lib/lowStock';
-import { SizeStockCount } from '@/components/commerce/SizeStockCount';
 import { areBrandOrdersOff } from '@/lib/baggingAccess';
 import {
   CONTENT_DISPLAY_FRAME_CLASS,
@@ -94,7 +93,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onViewProduct,
 }) => {
   const dispatch = useDispatch<AppDispatch>();
-  const sizeCountId = useId();
   const navigate = useNavigate();
   const wishlistedIds = useSelector((s: RootState) => s.wishlist.wishlistedIds);
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
@@ -515,15 +513,12 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           </button>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          {product.sizes.map((size, index) => {
+                          {product.sizes.map((size) => {
                             const available = isSizeAvailable(size);
-                            const lowCount = getLowSizeCount(product, size);
-                            const countId = `${sizeCountId}-${index}`;
                             
                             return (
                               <div key={size} className="flex flex-col items-center gap-1.5">
                                 <button
-                                  aria-describedby={lowCount === null ? undefined : countId}
                                   onClick={() => available && setSelectedSize(size)}
                                   disabled={!available}
                                   className={`min-w-[44px] h-11 px-3 rounded-lg border-2 text-sm font-semibold transition-all relative ${
@@ -536,7 +531,6 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                                 >
                                   {size}
                                 </button>
-                                <SizeStockCount id={countId} count={lowCount} />
                               </div>
                             );
                           })}

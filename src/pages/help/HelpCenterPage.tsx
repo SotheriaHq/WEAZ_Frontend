@@ -17,7 +17,28 @@ const TOPICS = [
 ];
 
 /** The help page that the legal documents and the profile menu point to. */
-export default function HelpCenterPage() {
+export default function HelpCenterPage({ topic }: { topic?: 'payments' } = {}) {
+  if (topic === 'payments') return (
+    <main className="wiez-shell-bg min-h-screen px-4 py-12 text-slate-950 dark:text-white sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl">
+        <h1 className="text-3xl font-black sm:text-4xl">Payment help</h1>
+        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+          Please don’t pay again while a payment is processing or under review.
+        </p>
+        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+          Sign in with the account that paid. Open Payment history to find your reference and select View payment status.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-4 text-sm">
+          <Link className="font-semibold text-link" to="/bag/payment-history">Open Payment history</Link>
+          <Link className="font-semibold text-link" to="/payment-policy">Payment, Billing, and Subscription Policy</Link>
+        </div>
+        <p className="mt-6 text-sm text-slate-600 dark:text-slate-300">
+          If you still need help, use the contact details on the Help page.
+        </p>
+        <Link className="mt-3 inline-block font-semibold text-link" to="/help">Back to Help</Link>
+      </div>
+    </main>
+  );
   return (
     <main className="wiez-shell-bg min-h-screen px-4 py-12 text-slate-950 dark:text-white sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl">

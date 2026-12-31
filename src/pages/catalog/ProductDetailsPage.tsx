@@ -604,6 +604,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
     .filter(Boolean);
   const isOwnProduct = viewerCandidates.some((viewerId) => ownerCandidates.includes(viewerId));
+  const showInventorySizeCounts = isAuth && isOwnProduct &&
+    (location.pathname === '/studio/store' || location.pathname.startsWith('/studio/store/'));
   const showAddToBag = !isStudioStoreView && !isOwnProduct;
   const brandBlocked = isBrandAccountBlockedFromBagging(currentUser);
   const bagButtonLoading = Boolean(loadingByProductId[product.id]);
@@ -1112,7 +1114,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                         <div className="flex flex-wrap gap-2">
                           {availableSizes.map((size, index) => {
                             const isActive = selectedSize === size;
-                            const lowCount = isCustomOrderOnly ? null : getLowSizeCount(product, size, selectedColor);
+                            const lowCount = showInventorySizeCounts && !isCustomOrderOnly ? getLowSizeCount(product, size, selectedColor) : null;
                             const countId = `${sizeCountId}-${index}`;
                             return (
                               <div key={size} className="flex flex-col items-center gap-1.5">

@@ -96,6 +96,42 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(finder).toBeFocused();
       await expect(guide.getByRole('tabpanel', { name: 'Find point' })).toBeVisible();
       await verify(finder, instructions, 'aria-selected');
+      // A selected point and reference unit are nonmonetary controls too.
+      const pointList = guide.getByRole('listbox', { name: 'Measurement points' });
+      const chest = pointList.getByRole('option', { selected: true });
+      const initialPointName = await chest.innerText();
+      const initialPoint = pointList.getByRole('option', { name: initialPointName.replace(/✓/g,'').trim(), exact: true });
+      const nextPoint = pointList.getByRole('option', { selected: false }).first();
+      const nextPointName = (await nextPoint.innerText()).replace(/✓/g,'').trim();
+      const nextExact = pointList.getByRole('option', { name: nextPointName, exact: true });
+      const verifyInk = async (control: Locator) => {
+        await expect(control).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        const paint = await control.evaluate(el => {
+          const probe = document.createElement('i'); probe.style.color = 'var(--guide-ink)'; el.append(probe);
+          const ink = getComputedStyle(probe).color; probe.remove();
+          return { ink, color: getComputedStyle(el).color };
+        });
+        expect(paint.color).toBe(paint.ink);
+      };
+      await expect(initialPoint).toHaveAttribute('aria-selected','true');
+      await verifyInk(initialPoint);
+      await nextExact.focus(); await page.keyboard.press('Enter');
+      await expect(nextExact).toHaveAttribute('aria-selected','true');
+      await expect(initialPoint).toHaveAttribute('aria-selected','false');
+      await verifyInk(nextExact);
+      await initialPoint.focus(); await page.keyboard.press('Enter');
+      await expect(initialPoint).toHaveAttribute('aria-selected','true');
+      await finder.focus(); await page.keyboard.press('ArrowRight');
+      const referenceUnits = guide.getByRole('group',{name:'Reference unit'});
+      const cm = referenceUnits.getByRole('button',{name:'cm',exact:true});
+      const inside = referenceUnits.getByRole('button',{name:'in',exact:true});
+      await expect(cm).toHaveAttribute('aria-pressed','true'); await verifyInk(cm);
+      await inside.focus(); await page.keyboard.press('Enter');
+      await expect(inside).toHaveAttribute('aria-pressed','true');
+      await expect(cm).toHaveAttribute('aria-pressed','false'); await verifyInk(inside);
+      await cm.focus(); await page.keyboard.press('Enter');
+      await expect(cm).toHaveAttribute('aria-pressed','true');
+      await instructions.focus(); await page.keyboard.press('ArrowLeft');
       // Real mounted blank guide search: keyboard focus should use the shared
       // scale and neutral lift, not a colored outline. Forced-colors keeps a
       // system Highlight outline for keyboard accessibility.
