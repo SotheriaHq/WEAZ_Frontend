@@ -15,7 +15,7 @@ const collections=names.map((title,i)=>({
 }));
 const liveProductId='33333333-3333-4333-8333-333333333333';
 const liveProduct={id:liveProductId,brandId,name:'Navy handwoven ceremony garment with a deliberately long readable title',title:'Navy handwoven ceremony garment with a deliberately long readable title',description:'Synthetic product',price:82000,currency:'NGN',totalStock:6,isActive:true,publicationStatus:'PUBLISHED',images:[cover],thumbnail:cover,variants:[],sizes:[],colors:[],brand:{id:brandId,name:'Fixture Atelier',ownerId:brandId,isStoreOpen:true}};
-async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded",liveProducts=false,theme?: "light" | "dark"){
+async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded",liveProducts=false,theme?: "light" | "dark",pagedProducts=false){
   let mode = initialMode;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify(liveProducts?{sub:brandId,sid:'22222222-2222-4222-8222-222222222222',authVersion:1,role:'User'}:{sub:brandId})).toString('base64url')+'.sig';
   const profile=theme?{...user,themePreference:theme}:user;
@@ -48,6 +48,12 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     if(path.endsWith('/dashboard/analytics'))return ok({currency:'NGN',salesChart:[{date:'2026-12-01',amount:12300}],topProducts:[],recentOrders:[]});
     if(path.endsWith('/dashboard/overview'))return ok({currency:'NGN',totalRevenue:0,totalOrders:0,actionRequired:[]});
     if(liveProducts&&path.endsWith('/brands/'+brandId+'/products')){
+      if(pagedProducts){
+        const rows=Array.from({length:13},(_,i)=>({...liveProduct,id:i===0?liveProductId:`55555555-5555-4555-8555-${String(i).padStart(12,'0')}`,name:`Fixture product ${i+1}`,title:`Fixture product ${i+1}`}));
+        const pageNumber=Number(url.searchParams.get('page')??1);
+        const limit=Number(url.searchParams.get('limit')??12);
+        return ok({items:rows.slice((pageNumber-1)*limit,pageNumber*limit),total:rows.length,nextCursor:null});
+      }
       const q=(url.searchParams.get('search')??'').toLowerCase();
       if(q==='n'){await new Promise(resolve=>setTimeout(resolve,500));return ok({items:[{...liveProduct,id:'44444444-4444-4444-8444-444444444444',name:'Navy stale response'}],total:1,nextCursor:null});}
       const others=Array.from({length:9},(_,i)=>({...liveProduct,id:`55555555-5555-4555-8555-${String(i+1).padStart(12,'0')}`,name:`Navy garment ${i+1} with a fully readable title`}));
@@ -281,6 +287,68 @@ test.describe('Desktop Studio neutral navigation',()=> {
       await verify(analytics,orders);
       expect(mockedNoticeClaims.length).toBeGreaterThan(0);
       expect(mockedNoticeClaims.length).toBeLessThanOrEqual(6);
+      expect(writes).toEqual([]);
+    });
+  }
+});
+
+test.describe('Selected Studio product controls',()=>{
+  test.use({serviceWorkers:'block'});
+  for(const theme of ['light','dark'] as const){
+    test(`Product actions and active page stay neutral (${theme})`,async({page})=>{
+      await page.setViewportSize({width:1363,height:936});
+      await installOwnerMocks(page,'loaded',true,theme,true);
+      const writes:string[]=[];
+      await page.route('**/*',async route=>{
+        const req=route.request(), path=new URL(req.url()).pathname;
+        if(req.method()==='POST'&&path===`/brands/${brandId}/subscription/notice`){
+          const payload=req.postDataJSON();
+          if(payload&&typeof payload==='object'&&!Array.isArray(payload)&&Object.keys(payload).length===0){
+            return route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data:{notice:null}})});
+          }
+        }
+        if(!['GET','HEAD','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh')){
+          writes.push(req.method()+' '+path);return route.abort();
+        }
+        return route.fallback();
+      });
+      await page.goto('/studio?tab=store&view=products');
+      await dismissConsent(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+      await expect(page.getByText('Fixture product 1',{exact:true})).toBeVisible({timeout:25000});
+      const actions=page.getByRole('button',{name:'Product actions',exact:true}).first();
+      await expect(actions).toHaveAttribute('aria-expanded','false');
+      const before=await actions.evaluate(e=>[(e as HTMLElement).offsetWidth,(e as HTMLElement).offsetHeight]);
+      await actions.focus(); await page.keyboard.press('Enter');
+      await expect(actions).toHaveAttribute('aria-expanded','true');
+      await expect(actions).toHaveClass(/\baru-selected\b/);
+      await expect(actions).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await expect(actions).toHaveCSS('box-shadow','none');
+      expect(await actions.evaluate(e=>[(e as HTMLElement).offsetWidth,(e as HTMLElement).offsetHeight])).toEqual(before);
+      const glyphPaint=await actions.locator('svg[data-aru-icon="more-options"]').evaluate(svg=>
+        [...svg.querySelectorAll('[fill],[stroke],[stop-color]')].flatMap(n=>['fill','stroke','stop-color'].map(a=>n.getAttribute(a)).filter((v):v is string=>!!v&&/^#[0-9a-f]{6}/i.test(v))));
+      expect(glyphPaint.length).toBeGreaterThan(0);
+      expect(glyphPaint.every(v=>v.slice(1,3)===v.slice(3,5)&&v.slice(3,5)===v.slice(5,7))).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(actions).toHaveAttribute('aria-expanded','false');
+      await expect(actions).not.toHaveClass(/\baru-selected\b/);
+      const one=page.getByRole('button',{name:'1',exact:true}), two=page.getByRole('button',{name:'2',exact:true});
+      await expect(one).toHaveAttribute('aria-current','page');
+      await expect(two).not.toHaveAttribute('aria-current','page');
+      await expect(one).toHaveClass(/\baru-selected\b/);
+      await expect(one).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await expect(one).toHaveCSS('box-shadow','none');
+      await two.focus(); await page.keyboard.press('Enter');
+      await expect(two).toHaveAttribute('aria-current','page');
+      await expect(one).not.toHaveAttribute('aria-current','page');
+      await expect(page.getByText('Fixture product 13',{exact:true})).toBeVisible();
+      await expect(two).toHaveClass(/\baru-selected\b/);
+      await expect(two).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await expect(two).toHaveCSS('box-shadow','none');
+      await one.focus(); await page.keyboard.press('Enter');
+      await expect(one).toHaveAttribute('aria-current','page');
+      await expect(page.getByText('Fixture product 1',{exact:true})).toBeVisible();
+      await noHorizontalOverflow(page);
       expect(writes).toEqual([]);
     });
   }

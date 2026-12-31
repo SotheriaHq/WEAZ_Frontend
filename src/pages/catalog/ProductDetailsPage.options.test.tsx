@@ -5,7 +5,7 @@ import ProductDetailsPage from './ProductDetailsPage';
 
 const fixture = vi.hoisted(() => ({
   state: {
-    user: { profile: null, isAuthenticated: false },
+    user: { profile: null as { id: string } | null, isAuthenticated: false },
     wishlist: { wishlistedIds: new Set<string>() },
   },
   product: {
@@ -15,7 +15,7 @@ const fixture = vi.hoisted(() => ({
     price: 100,
     totalStock: 4,
     customAvailable: false,
-    brand: null as { name: string; acceptsOrders: boolean } | null,
+    brand: null as { id?: string; name: string; acceptsOrders: boolean } | null,
     media: [1, 2, 3, 4].map((index) => ({
       id: `img-${index}`,
       url: `https://cdn.test/${index}.jpg`,
@@ -117,16 +117,43 @@ describe('product detail options', () => {
     expect(sheet).toHaveClass('max-lg:bg-surface-primary', 'max-lg:h-[65%]');
   });
 
-  it('shows the remaining count under each low size of the chosen colour', () => {
-    for (const size of ['XL', 'M', 'L']) {
-      expect(screen.getByRole('button', { name: size })).toHaveAccessibleDescription('1 left');
-    }
-    for (const size of ['XS', 'S']) {
+  it('omits the remaining count under all public sizes while preserving selection', () => {
+    for (const size of ['XS', 'S', 'XL', 'M', 'L']) {
       expect(screen.getByRole('button', { name: size })).not.toHaveAccessibleDescription();
     }
     fireEvent.click(screen.getByTitle('Black'));
-    expect(screen.getAllByText('1 left')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'S' })).toHaveAccessibleDescription('1 left');
+    expect(screen.queryAllByText(/^\d+ left$/)).toHaveLength(0);
+    const size = screen.getByRole('button', { name: 'S' });
+    expect(size).not.toHaveAccessibleDescription();
+    fireEvent.click(size);
+    expect(size).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('owner inventory and public size quantities', () => {
+  afterEach(() => {
+    fixture.state.user.profile = null;
+    fixture.state.user.isAuthenticated = false;
+    fixture.product.brand = null;
+  });
+
+  it.each([
+    ['/products/product-1', 'brand-fixture', false],
+    ['/studio/storefront/product-1', 'brand-fixture', false],
+    ['/studio/store/products/product-1', 'brand-fixture', true],
+    ['/studio/store/products/product-1', 'shopper-fixture', false],
+  ] as const)('only preserves exact own Studio inventory counts (%s, %s)', (path, viewerId, inventory) => {
+    fixture.state.user.profile = { id: viewerId };
+    fixture.state.user.isAuthenticated = true;
+    fixture.product.brand = { id: 'brand-fixture', name: 'Synthetic brand', acceptsOrders: true };
+    render(<MemoryRouter initialEntries={[path]}><ProductDetailsPage resolvedProductId="product-1" /></MemoryRouter>);
+    const size = screen.getByRole('button', { name: 'L' });
+    if (inventory) expect(size).toHaveAccessibleDescription('1 left');
+    else {
+      expect(size).not.toHaveAccessibleDescription();
+      expect(screen.queryAllByText(/^\d+ left$/)).toHaveLength(0);
+    }
+    expect(screen.getByText(viewerId === 'brand-fixture' ? 'Stock' : 'Status')).toBeInTheDocument();
   });
 });
 

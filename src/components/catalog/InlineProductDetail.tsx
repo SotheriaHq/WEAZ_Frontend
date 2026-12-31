@@ -10,7 +10,7 @@ import { productApi } from '@/api/ProductApi';
 import { getApiSecurityIdentity, getApiSessionScope } from '@/api/httpClient';
 import { VerifiedBrandBadge } from '@/components/brand/VerifiedBrandBadge';
 import ProductBrandConversationAction from '@/components/messaging/ProductBrandConversationAction';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { toToastMessage } from '@/utils/errorMessage';
 import type { StoreProduct } from '@/components/designs/StoreProductCard';
@@ -105,6 +105,7 @@ export default function InlineProductDetail({
 }: InlineProductDetailProps) {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const sizeCountId = useId();
   const isAuth = useSelector((s: RootState) => s.user.isAuthenticated);
   const currentUser = useSelector((s: RootState) => s.user.profile);
@@ -324,6 +325,9 @@ export default function InlineProductDetail({
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
     .filter(Boolean);
   const isOwnProduct = viewerCandidates.some((viewerId) => ownerCandidates.includes(viewerId));
+  // Exact size quantities belong to the authenticated owner's Studio inventory view,
+  // not the same public product detail when viewed by a shopper or the owner.
+  const showInventorySizeCounts = isAuth && isOwnProduct && (pathname === '/studio/store' || pathname.startsWith('/studio/store/'));
   const brandBlocked = isBrandAccountBlockedFromBagging(currentUser);
   const bagButtonLoading = Boolean(loadingByProductId[product.id]);
   const ordersOff = areBrandOrdersOff(product.brand);
@@ -753,7 +757,7 @@ export default function InlineProductDetail({
               </div>
               <div className="flex flex-wrap gap-2">
                 {sizes.map((size, index) => {
-                  const lowCount = hasVariants && !availableSizes.includes(size) ? null : lowCountOf(size);
+                  const lowCount = showInventorySizeCounts && (!hasVariants || availableSizes.includes(size)) ? lowCountOf(size) : null;
                   const countId = `${sizeCountId}-${index}`;
                   return (
                     <div key={size} className="flex flex-col items-center gap-1.5">
@@ -788,7 +792,7 @@ export default function InlineProductDetail({
                 {unlistedLowSizes.map((size) => (
                   <li key={size} className="flex flex-col items-center gap-1.5">
                     <span className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 dark:bg-white/10 dark:text-gray-200">{size}</span>
-                    <SizeStockCount count={lowCountOf(size)} />
+                    <SizeStockCount count={showInventorySizeCounts ? lowCountOf(size) : null} />
                   </li>
                 ))}
               </ul>

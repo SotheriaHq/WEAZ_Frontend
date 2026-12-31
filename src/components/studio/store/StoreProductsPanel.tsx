@@ -2756,16 +2756,18 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           }}
                           className={`-mr-1 -mt-1 flex h-8 w-8 items-center justify-center rounded-lg z-30 transition-colors ${
                             dropdownManager.openId === `product-menu-${product.id}`
-                              ? 'bg-purple-600 text-white'
+                              ? 'aru-selected'
                               : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10'
                           }`}
                           title="Actions"
                           aria-label="Product actions"
+                          aria-expanded={dropdownManager.openId === `product-menu-${product.id}`}
                         >
                           <AruIconGlyph
                             def={moreOptionsIconDef}
                             size={16}
                             active={dropdownManager.openId === `product-menu-${product.id}`}
+                            monochrome={dropdownManager.openId === `product-menu-${product.id}`}
                           />
                         </button>
                         {dropdownManager.openId === `product-menu-${product.id}` && (
@@ -2960,9 +2962,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     key={pnum}
                     onClick={() => setPage(pnum)}
                     disabled={loading}
+                    aria-current={pnum === page ? 'page' : undefined}
                     className={
                       pnum === page
-                        ? 'p-2 px-4 bg-purple-600 text-white rounded-lg font-semibold shadow-md shadow-purple-500/20'
+                        ? 'p-2 px-4 rounded-lg font-semibold border border-transparent aru-selected'
                         : 'p-2 px-4 bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 rounded-lg hover:bg-gray-50 dark:hover:bg-white/5 hover:text-gray-900 dark:hover:text-white transition-all'
                     }
                   >
