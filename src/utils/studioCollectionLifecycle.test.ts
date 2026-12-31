@@ -6,7 +6,7 @@ import panel from '@/components/studio/store/StoreProductsPanel.tsx?raw';
 import builder from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
 import brandApiSource from '@/api/BrandApi.ts?raw';
 import back from '@/components/studio/store/StudioCollectionBack.tsx?raw';
-import { planCollectionMembership, studioCollectionCardUrl } from './studioCollectionLifecycle';
+import { isStudioCollectionReturn, isStudioStoreReturn, planCollectionMembership, studioCollectionCardUrl, studioCollectionIndexUrl, studioCollectionProductUrl, studioStoreUrlFromCollections } from './studioCollectionLifecycle';
 
 describe('Studio collection lifecycle', () => {
   it('opens a saved draft in the full editor and a published collection in its owner view', () => {
@@ -22,7 +22,13 @@ describe('Studio collection lifecycle', () => {
     expect(openCard).toContain('studioCollectionCardUrl(collection.id, navigationStatus, location.search)');
     expect(openCard).toContain("if (navigationStatus === 'DRAFT')");
     expect(openCard).toContain('navigate(destination)');
-    expect(openCard).toContain('navigate(destination, { replace: true })');
+    expect(openCard).toContain('navigate(destination, { state: { studioCollectionIndex: location.pathname + location.search } })');
+    expect(openCard).not.toContain('replace: true');
+    expect(panel).toContain("setActiveCollectionId(params.get('collectionId') || null)");
+    expect(panel).toContain('navigate(studioCollectionIndexUrl(location.search)');
+    expect(panel).toContain('if (location.state?.studioCollectionIndex === index) navigate(-1)');
+    expect(panel).toContain('if (isStudioStoreReturn(location.state?.studioCollectionOrigin)) navigate(-1)');
+    expect(panel).toContain('onClick={() => openLinkedProduct(product)}');
     expect(panel).toContain('activeCollection?.status === \'DRAFT\'');
     const managementCards = panel.slice(panel.indexOf('pagedManagedCollections.map'), panel.indexOf(') : activeCollectionProductsLoading ?'));
     expect(managementCards).toContain('onClick={() => handleOpenCollectionView(collection)}');
@@ -30,6 +36,20 @@ describe('Studio collection lifecycle', () => {
     const directActions = panel.slice(panel.indexOf('const renderDirectCollectionActions ='), panel.indexOf('const handleDuplicateCollection ='));
     expect(directActions).toContain('openCollectionEditor(collection)');
     expect(directActions).toContain("setCollectionConfirm({ mode: 'delete', collection })");
+  });
+
+  it('builds exact Store, index, detail and owner product destinations and rejects external parents', () => {
+    const index = studioCollectionIndexUrl('?sort=oldest&collectionId=stale');
+    expect(index).toBe('/studio/store?sort=oldest&view=collections');
+    expect(studioStoreUrlFromCollections('?sort=oldest&view=collections&collectionId=live')).toBe('/studio/store?sort=oldest');
+    const detail = studioCollectionCardUrl('live', 'PUBLISHED', '?sort=oldest&view=collections');
+    expect(isStudioCollectionReturn(detail, 'live')).toBe(true);
+    expect(isStudioCollectionReturn(detail, 'other')).toBe(false);
+    expect(isStudioCollectionReturn('//evil.test/studio/store?view=collections&collectionId=live', 'live')).toBe(false);
+    expect(isStudioStoreReturn('/studio/store?sort=oldest')).toBe(true);
+    expect(isStudioStoreReturn(index)).toBe(false);
+    expect(isStudioStoreReturn('/studio/store/anything')).toBe(false);
+    expect(studioCollectionProductUrl('product id', 'live', 'Navy silver')).toBe('/studio/store/products/product%20id?collectionId=live&collectionTitle=Navy+silver');
   });
 
   it('persists all five products in primary-first order on first save and reconciles resumed draft links', () => {

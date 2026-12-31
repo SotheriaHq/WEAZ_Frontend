@@ -1,6 +1,7 @@
 import { useId, useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
 import { useParams, useNavigate, Link, useLocation, useNavigationType } from 'react-router-dom';
 import { useOptionalReturnTo } from '@/hooks/useReturnTo';
+import { isStudioCollectionReturn } from '@/utils/studioCollectionLifecycle';
 import { 
   Heart, 
   ChevronDown, 
@@ -621,6 +622,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const goToSourceCollection = () => {
     if (!sourceCollectionId) return;
     if (isStudioStoreView) {
+      if (location.state?.studioCollectionProduct === true && isStudioCollectionReturn(returnTarget?.to, sourceCollectionId)) {
+        navigate(-1);
+        return;
+      }
       const params = new URLSearchParams();
       params.set('view', 'collections');
       params.set('collectionId', sourceCollectionId);
@@ -805,7 +810,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         {returnTarget ? (
           <button
             type="button"
-            onClick={() => navigate(returnTarget.to)}
+            onClick={() => {
+              if (sourceCollectionId && location.state?.studioCollectionProduct === true && isStudioCollectionReturn(returnTarget.to, sourceCollectionId)) goToSourceCollection();
+              else navigate(returnTarget.to);
+            }}
             className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-black/5 px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-black/10 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
           >
             {returnTarget.label}
