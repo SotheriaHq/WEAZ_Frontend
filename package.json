@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
+    "postinstall": "node scripts/patch-emoji-picker-category.cjs",
+    "prebuild": "node scripts/patch-emoji-picker-category.cjs",
     "build": "node scripts/sync-legal-docs.cjs && node scripts/generate-security-headers.cjs && tsc -b && vite build && node scripts/generate-route-preloads.mjs && node scripts/generate-app-links.cjs",
     "generate:legal-docs": "node scripts/sync-legal-docs.cjs",
     "test:legal-sync-ci-contract": "node scripts/test-legal-sync-ci-contract.cjs",

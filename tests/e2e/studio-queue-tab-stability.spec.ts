@@ -103,6 +103,23 @@ for(const width of [390,1440]){
         headerTop:orderTypes.getBoundingClientRect().top,docScroll:window.scrollY};
     });
     const before=await metric();
+    const buttonWidths=await tabs.getByRole('button').evaluateAll(elements=>elements.map(el=>(el as HTMLElement).offsetWidth));
+    const assertNeutralSelection=async(label:RegExp)=>{
+      const selected=tabs.getByRole('button',{name:label});
+      await expect(selected).toHaveAttribute('aria-pressed','true');
+      await expect(tabs.getByRole('button',{pressed:true})).toHaveCount(1);
+      await expect(selected).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await expect(selected).toHaveCSS('background-image','none');
+      await expect(selected).toHaveCSS('box-shadow','none');
+      expect(await selected.evaluate(el=>{
+        const probe=document.createElement('span');
+        probe.style.color='var(--text-primary)';el.append(probe);
+        const neutral=getComputedStyle(el).color===getComputedStyle(probe).color;
+        probe.remove();return neutral;
+      })).toBe(true);
+      expect(await tabs.getByRole('button').evaluateAll(elements=>elements.map(el=>(el as HTMLElement).offsetWidth))).toEqual(buttonWidths);
+    };
+    await assertNeutralSelection(/^All/);
     const assertStable=async()=>{
       await settleScroll(page);const next=await metric();
       for(const key of Object.keys(before) as (keyof typeof before)[])expect(Math.abs(next[key]-before[key]),key).toBeLessThanOrEqual(2);
@@ -113,10 +130,12 @@ for(const width of [390,1440]){
     await expect(page.getByRole('button',{name:'Review waiting-order cancellations'})).toBeVisible();
     await expect(region.getByRole('article')).toHaveCount(1,{timeout:10000});
     await expect(region.getByText('Synthetic queue order 1')).toBeVisible();
+    await assertNeutralSelection(/^Up Next/);
     await assertStable();await noHorizontalOverflow(page);
     await tabs.getByRole('button',{name:/^Active/}).click();
     await expect(region.getByRole('article')).toHaveCount(0);
     await expect(region.getByText('No custom orders match the current search and filter state.')).toBeVisible();
+    await assertNeutralSelection(/^Active/);
     await assertStable();
     const obsolete=page.waitForResponse(response=>new URL(response.url()).searchParams.get('queueLane')==='PENDING');
     await tabs.getByRole('button',{name:/^Pending/}).click();
@@ -126,6 +145,7 @@ for(const width of [390,1440]){
     await obsolete; // the actual delayed obsolete response completed after switching tabs
     await expect(region.getByRole('article')).toHaveCount(5);
     await expect(tabs.getByRole('button',{name:/^All/})).toHaveAttribute('aria-pressed','true');
+    await assertNeutralSelection(/^All/);
     await assertStable();
     await tabs.getByRole('button',{name:/^Up Next/}).click();
     await expect(region.getByRole('article')).toHaveCount(1);
@@ -134,6 +154,7 @@ for(const width of [390,1440]){
     await page.goBack();
     await expect(tabs.getByRole('button',{name:/^Up Next/})).toHaveAttribute('aria-pressed','true');
     await expect(region.getByRole('article')).toHaveCount(1);
+    await assertNeutralSelection(/^Up Next/);
     expect(await region.evaluate(element=>element.scrollTop)).toBe(0);
     await noHorizontalOverflow(page);
   });

@@ -275,24 +275,25 @@ const FilterSelector: React.FC<FilterSelectorProps> = ({
                                   toggleValue(dim.id, val.id, dim.isMulti)
                                 }
                                 disabled={disabled}
+                                aria-pressed={isSelected}
                                 whileHover={{ scale: 1.015 }}
                                 whileTap={{ scale: 0.98 }}
                                 transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 appearance-none border-0 ${
+                                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 appearance-none border-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
                                   isSelected
-                                    ? "neu-inset-chip selected text-white shadow-[0_3px_12px_rgba(168,85,247,0.35)]"
+                                    ? "aru-selected"
                                     : "neu-pressed-button bg-white/80 dark:bg-white/5 hover:bg-white/95 dark:hover:bg-white/10 text-[color:var(--wiez-text-primary)] shadow-[0_1px_4px_rgba(124,58,237,0.04)]"
                                 }`}
                               >
                                 <span
-                                  className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
+                                  className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border transition-colors duration-200 ${
                                     isSelected
-                                      ? "bg-white text-purple-700 shadow-[0_1px_4px_rgba(0,0,0,0.18)]"
-                                      : "bg-purple-500/10 dark:bg-white/10"
+                                      ? "border-current text-[color:var(--text-primary)]"
+                                      : "border-transparent bg-black/5 dark:bg-white/10"
                                   }`}
                                 >
                                   {isSelected ? (
-                                    <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-tr from-purple-700 via-fuchsia-600 to-purple-500" />
+                                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                                   ) : null}
                                 </span>
                                 <span className="whitespace-normal break-words leading-tight text-left font-medium">{val.name}</span>
