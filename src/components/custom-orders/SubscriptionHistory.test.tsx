@@ -23,7 +23,12 @@ it('shows the verified owner debit and unknown fee on the billing record, not on
   fireEvent.click(screen.getByText('Original payment breakdown'));
   expect(screen.getByText('Total charge')).toBeVisible();
   expect(screen.getByText('Not recorded')).toBeVisible();
-  fireEvent.click(screen.getByRole('tab', { name: 'Subscription history' }));
+  const subscriptions = screen.getByRole('tab', { name: 'Subscription history' });
+  fireEvent.click(subscriptions);
+  expect(subscriptions).toHaveAttribute('aria-selected','true');
+  expect(subscriptions).toHaveClass('aru-selected');
+  expect(subscriptions.className).not.toMatch(/violet|purple/);
+  expect(screen.getByRole('tab', { name: 'Billing history' })).not.toHaveClass('aru-selected');
   expect(await screen.findByText(/Studio plan.*ACTIVE/)).toBeVisible();
   expect(screen.queryByText('Original payment breakdown')).toBeNull();
 });

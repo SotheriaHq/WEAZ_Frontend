@@ -275,7 +275,7 @@ const CustomOrdersPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }
             { id: 'COMPLETED', label: 'Completed', count: statusFilter === 'COMPLETED' ? knownTotal : undefined },
           ].map((tab) => (
             <button key={tab.id} type="button" aria-pressed={statusFilter === tab.id} aria-label={tab.count == null ? tab.label : `${tab.label}, ${tab.count}`} onClick={() => setStatusFilter(tab.id)}
-              className={`min-h-9 shrink-0 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold ${statusFilter === tab.id ? 'bg-primary text-white' : 'bg-black/5 text-theme-secondary dark:bg-white/5'}`}>
+              className={`min-h-9 shrink-0 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold ${statusFilter === tab.id ? 'aru-selected' : 'bg-black/5 text-theme-secondary dark:bg-white/5'}`}>
               {tab.label}<span className={`ml-1 inline-block min-w-[2ch] font-bold tabular-nums ${tab.count == null ? 'invisible' : ''}`} aria-hidden="true">{tab.count ?? '0'}</span>
             </button>
           ))}

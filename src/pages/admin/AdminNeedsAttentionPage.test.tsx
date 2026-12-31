@@ -108,7 +108,13 @@ describe('Needs Attention permission and worklist contract',()=>{
   expect(within(region).getByText('Critical · Open · Urgent/overdue')).toBeVisible();
   expect(get).toHaveBeenCalledWith('/admin/alerts',expect.objectContaining({params:{limit:'20',status:'OPEN'},signal:expect.any(AbortSignal)}));
   expect(get).toHaveBeenCalledWith('/admin/alerts/summary',expect.objectContaining({signal:expect.any(AbortSignal)}));
-  fireEvent.click(screen.getByRole('button',{name:'Urgent or overdue'}));
+  const urgentFilter=screen.getByRole('button',{name:'Urgent or overdue'});
+  fireEvent.click(urgentFilter);
+  expect(urgentFilter).toHaveAttribute('aria-pressed','true');
+  expect(urgentFilter).toHaveClass('aru-selected');
+  expect(urgentFilter).not.toHaveClass('bg-primary');
+  expect(urgentFilter).not.toHaveClass('text-white');
+  expect(screen.getByRole('button',{name:'All loaded'})).not.toHaveClass('aru-selected');
   expect(within(region).getByText('Critical · Open · Urgent/overdue')).toBeVisible();
   expect(within(region).queryByText('High (nonstandard) · Open')).not.toBeInTheDocument();
   expect(within(region).queryByText('Severity not reported · Open')).not.toBeInTheDocument();

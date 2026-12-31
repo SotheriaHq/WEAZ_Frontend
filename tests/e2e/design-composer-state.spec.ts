@@ -84,8 +84,33 @@ for (const width of [390,1440]) {
     await expect(tag).toHaveCSS('box-shadow','none');
     await expect(tag).toHaveCSS('outline-style','none');
     await expect(tag).toHaveCSS('transform','none');
+    const selectedStrip=page.locator('[aria-label="Selected hashtags"]');
+    const stripHeight=await selectedStrip.evaluate(el=>(el as HTMLElement).offsetHeight);
     await tag.press('Enter');
-    await expect(page.getByRole('button',{name:'Remove fixtureweave'})).toBeVisible();
+    const chosenTag=selectedStrip.getByRole('button',{name:'Remove fixtureweave'});
+    await expect(chosenTag).toBeVisible();
+    await expect(page.getByText(/Hashtags \(1\/10\)/)).toBeVisible();
+    await expect(tag).toHaveValue('');
+    await expect(chosenTag).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(chosenTag).toHaveCSS('background-image','none');
+    await expect(chosenTag).toHaveCSS('box-shadow','none');
+    expect(await chosenTag.evaluate(el=>{
+      const probe=document.createElement('span');
+      probe.style.color='var(--text-primary)';el.append(probe);
+      const neutral=getComputedStyle(el).color===getComputedStyle(probe).color;
+      probe.remove();return neutral;
+    })).toBe(true);
+    expect(await selectedStrip.evaluate(el=>(el as HTMLElement).offsetHeight)).toBe(stripHeight);
+    await chosenTag.click();
+    await expect(chosenTag).toHaveCount(0);
+    await expect(page.getByText(/Hashtags \(0\/10\)/)).toBeVisible();
+    await expect(title).toHaveValue('Fixture ceremonial jacket');
+    await expect(page.getByText('Visual Assets (4/6)')).toBeVisible();
+    await tag.fill('fixtureweave');
+    await tag.press('Enter');
+    await expect(chosenTag).toBeVisible();
+    await expect(page.getByText(/Hashtags \(1\/10\)/)).toBeVisible();
+    await expect(tag).toHaveValue('');
 
     const commercialTab=page.getByRole('button',{name:/2\. Commercial & Sizing/});
     const designTab=page.getByRole('button',{name:/1\. Design & DNA/});
