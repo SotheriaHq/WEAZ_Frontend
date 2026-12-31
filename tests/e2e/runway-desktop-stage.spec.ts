@@ -1139,6 +1139,153 @@ for(const theme of ['light','dark'] as const) test(`desktop Runway discovery cur
   expect(writes).toEqual([]);
 });
 
+// UI-18: selected photo thumbnail uses the same neutral ink as the discovery rail.
+for (const theme of ['light','dark'] as const) test(`desktop Runway photo selection has a neutral border without changing image navigation (${theme})`,async({page})=>{
+  await page.setViewportSize({width:1363,height:936});
+  await page.emulateMedia({reducedMotion:'reduce',colorScheme:theme});
+  const auth=theme==='dark'?{type:'REGULAR' as const,existing:true}:undefined;
+  await installMocks(page,false,false,auth,false,theme,auth?{seen:true,requests:0}:undefined);
+  await page.addInitScript(()=>localStorage.setItem('wiez_tour_runway_web:guest','1'));
+  const writes:string[]=[];
+  page.on('request',req=>{
+    const path=new URL(req.url()).pathname;
+    if(req.method()==='POST'&&path==='/brands/patches/check/batch')return;
+    if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:saved|patches|orders|checkout|payments|messaging)(?:\/|$)/.test(path))writes.push(path);
+  });
+  await page.goto('/runway?feedMode=designFocus&anchorDesignId=col-1');
+  await dismissFixtureConsent(page);
+  await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  if(await guide.isVisible())await guide.getByRole('button',{name:'Skip tour'}).click();
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  const photo=page.getByRole('region',{name:'Scroll through designs'}).locator('[data-runway-content]');
+  const gallery=photo.getByLabel('Design gallery');
+  const first=gallery.getByRole('button',{name:'View image 1',exact:true});
+  const second=gallery.getByRole('button',{name:'View image 2',exact:true});
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  const geometry=async(control:typeof first)=>control.evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,height:r.height};});
+  const originalGeometry=await Promise.all([geometry(first),geometry(second)]);
+  const checkSelected=async(selected:typeof first,inactive:typeof first,imageWidth:number)=>{
+    await expect(selected).toHaveAttribute('aria-current','true');
+    await expect(inactive).not.toHaveAttribute('aria-current','true');
+    await expect(gallery.locator('button[aria-current=true]')).toHaveCount(1);
+    const readSelectedBorder=()=>selected.evaluate(el=>{
+      const probe=document.createElement('span');
+      probe.style.setProperty('color','var(--text-primary)','important');el.append(probe);
+      const style=getComputedStyle(el),want=getComputedStyle(probe).color;
+      // Resolve the canonical brand colour directly, not the legacy alias
+      // expression whose computed value was neutral in the mounted fixture.
+      probe.style.setProperty('color','var(--brand-primary)','important');
+      const brand=getComputedStyle(probe).color;
+      const borderColor=style.borderTopColor,borderWidth=style.borderTopWidth,borderStyle=style.borderTopStyle;
+      probe.remove();
+      // Verify the actual built CSS rule as well. An old brand-token rule
+      // must fail even in a theme/fixture where the legacy alias resolves to ink.
+      const selectedRules:string[]=[];
+      const visit=(rules:CSSRuleList)=>{
+        for(const rule of Array.from(rules)){
+          if(rule instanceof CSSStyleRule&&rule.selectorText.replace(/["']/g,'').trim()==='.desktop-runway-media-strip-items button[aria-current=true]'){
+            selectedRules.push(rule.style.getPropertyValue('border'));
+          }
+          if('cssRules' in rule)visit((rule as CSSGroupingRule).cssRules);
+        }
+      };
+      for(const sheet of Array.from(document.styleSheets)){
+        try{visit(sheet.cssRules);}catch{/* Unreadable external stylesheet is not evidence. */}
+      }
+      const neutralRule=selectedRules.length>0&&selectedRules.every(border=>/\bvar\(\s*--text-primary\s*\)/.test(border)&&!/--(?:color|brand)-primary/.test(border));
+      return {borderColor,want,brand,borderWidth,borderStyle,selectedRules,
+        matchesNeutral:borderColor===want,distinctFromBrand:want!==brand,brandIsCanonical:brand==='rgb(147, 51, 234)',exactWidth:borderWidth==='2px',neutralRule};
+    });
+    try{
+      // Brand probe fields are diagnostic only: the mounted fixture resolves them to ink.
+      // The loaded rule must reject the legacy purple-token declaration itself.
+      await expect.poll(readSelectedBorder).toMatchObject({matchesNeutral:true,exactWidth:true,neutralRule:true});
+    }catch(error){
+      // Stable CSS-only diagnostic for a real mounted control. No account or media data.
+      try{console.log('Runway selected thumbnail border',JSON.stringify(await readSelectedBorder()));}catch{console.log('Runway selected thumbnail border diagnostic unavailable');}
+      throw error;
+    }
+    await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(imageWidth);
+    const currentGeometry=await Promise.all([geometry(first),geometry(second)]);
+    currentGeometry.forEach((rect,i)=>{
+      expect(Math.abs(rect.width-originalGeometry[i].width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(rect.height-originalGeometry[i].height)).toBeLessThanOrEqual(2);
+    });
+  };
+  await checkSelected(first,second,shapes[0].width);
+  await second.click();
+  await checkSelected(second,first,shapes[1].width);
+  await expect(second).toBeFocused();
+  // ARU intentionally suppresses normal-theme outlines and uses a neutral
+  // scale + soft lift for keyboard focus (interaction.css). Capture the
+  // unfocused same control, then use genuine reverse keyboard traversal.
+  const readFocus=()=>first.evaluate(el=>{
+    const probe=document.createElement('span');
+    probe.style.setProperty('scale','var(--aru-scale-control)','important');
+    probe.style.setProperty('filter','var(--aru-focus-lift)','important');
+    probe.style.setProperty('forced-color-adjust','none');
+    probe.style.setProperty('color','Highlight','important');
+    el.append(probe);
+    const style=getComputedStyle(el),reference=getComputedStyle(probe);
+    const scale=style.scale==='none'?1:parseFloat(style.scale);
+    const expectedScale=reference.scale==='none'?1:parseFloat(reference.scale);
+    const filter=style.filter,expectedFilter=reference.filter;
+    const shadowColor=expectedFilter.match(/rgba?\(\s*(\d+(?:\.\d+)?)[, ]+\s*(\d+(?:\.\d+)?)[, ]+\s*(\d+(?:\.\d+)?)/);
+    const neutralLift=!!shadowColor&&Number(shadowColor[1])===Number(shadowColor[2])&&Number(shadowColor[2])===Number(shadowColor[3]);
+    const outlineStyle=style.outlineStyle,outlineWidth=style.outlineWidth;
+    const result={focused:document.activeElement===el,focusVisible:el.matches(':focus-visible'),
+      scale,expectedScale,filter,expectedFilter,outlineStyle,outlineWidth,
+      outlineColor:style.outlineColor,outlineOffset:style.outlineOffset,highlight:reference.color,
+      scaleMatches:Math.abs(scale-expectedScale)<0.005&&expectedScale>1,
+      liftMatches:filter===expectedFilter&&expectedFilter.startsWith('drop-shadow(')&&neutralLift,
+      outlined:outlineStyle!=='none'&&parseFloat(outlineWidth)>0,
+      highlightOutline:outlineStyle==='solid'&&parseFloat(outlineWidth)>=2&&style.outlineColor===reference.color};
+    probe.remove();return result;
+  });
+  await expect.poll(readFocus).toMatchObject({focused:false,focusVisible:false,scale:1,filter:'none'});
+  const unfocused=await readFocus();
+  await page.keyboard.press('Shift+Tab');
+  const assertFirstKeyboardFocus=async()=>{
+    try{
+      await expect(first).toBeFocused();
+      await expect.poll(async()=>{
+        const current=await readFocus();
+        return {...current,changedScale:current.scale>unfocused.scale,changedLift:current.filter!==unfocused.filter};
+      }).toMatchObject({focused:true,focusVisible:true,scaleMatches:true,liftMatches:true,changedScale:true,changedLift:true});
+    }catch(error){
+      try{console.log('Runway thumbnail keyboard focus',JSON.stringify({unfocused,current:await readFocus()}));}catch{console.log('Runway thumbnail keyboard focus diagnostic unavailable');}
+      throw error;
+    }
+  };
+  await assertFirstKeyboardFocus();
+  await first.press('Enter');
+  await assertFirstKeyboardFocus();
+  await checkSelected(first,second,shapes[0].width);
+  await assertFirstKeyboardFocus();
+  // Forced-colours users retain the real system Highlight outline instead
+  // of relying on a scale/shadow cue that may be unavailable in that mode.
+  await page.emulateMedia({forcedColors:'active'});
+  if(await page.evaluate(()=>matchMedia('(forced-colors: active)').matches)){
+    await page.keyboard.press('Tab');
+    await expect(second).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    try{
+      await expect(first).toBeFocused();
+      await expect.poll(readFocus).toMatchObject({focused:true,focusVisible:true,outlined:true,highlightOutline:true});
+    }catch(error){
+      try{console.log('Runway thumbnail forced-colours focus',JSON.stringify(await readFocus()));}catch{console.log('Runway thumbnail forced-colours diagnostic unavailable');}
+      throw error;
+    }
+  }else{
+    test.info().annotations.push({type:'forced-colours',description:'Browser does not support active forced-colours emulation'});
+  }
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
 for (const { theme, width } of [{theme:'light',width:1363},{theme:'dark',width:1024}] as const) {
   test(`Runway emoji category selection matches settled visible section (${theme}, ${width})`,async({page})=>{
     await page.setViewportSize({width,height:936});
