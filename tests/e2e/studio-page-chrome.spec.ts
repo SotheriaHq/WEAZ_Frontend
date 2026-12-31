@@ -409,7 +409,7 @@ test.describe('Owner single-product unpublish selection',()=>{
       await expect(target).toHaveCount(0);await expect(other).toBeVisible();await expect(group).toHaveCount(0);
       expect(fixture.calls).toEqual([{productIds:[liveProductId]}]);expect(fixture.unexpectedWrites).toEqual([]);
       await page.goto(catalog+'&productStatus=draft');await dismissConsent(page);
-      await expect(page.getByText('Fixture product 1',{exact:true})).toBeVisible({timeout:25000});
+      await expect(page.getByRole('article').getByRole('heading',{name:'Fixture product 1',exact:true})).toBeVisible({timeout:25000});
       await expect(target).toHaveCount(0);await expect(other).toHaveCount(0);await expect(group).toHaveCount(0);
       expect(fixture.calls).toEqual([{productIds:[liveProductId]}]);expect(fixture.unexpectedWrites).toEqual([]);await noHorizontalOverflow(page);
     });
@@ -421,7 +421,7 @@ test.describe('Owner single-product unpublish selection',()=>{
     const target=page.getByRole('checkbox',{name:'Select Fixture product 1',exact:true});
     await expect(target).toBeVisible({timeout:25000});
     for(const n of [2,3,4]){
-      await expect(page.getByText('Fixture product '+n,{exact:true})).toBeVisible();
+      await expect(page.getByRole('article').getByRole('heading',{name:'Fixture product '+n,exact:true})).toBeVisible();
       await expect(page.getByRole('checkbox',{name:'Select Fixture product '+n,exact:true})).toHaveCount(0);
     }
     await target.check();await page.getByRole('button',{name:'Unpublish',exact:true}).click();
