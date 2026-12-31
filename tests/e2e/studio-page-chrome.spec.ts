@@ -424,6 +424,9 @@ test.describe('Owner single-product unpublish selection',()=>{
       await expect(page.getByRole('article').getByRole('heading',{name:'Fixture product '+n,exact:true})).toBeVisible();
       await expect(page.getByRole('checkbox',{name:'Select Fixture product '+n,exact:true})).toHaveCount(0);
     }
+    await expect(page.getByRole('heading',{name:'Continue your draft?',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Later',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Continue your draft?',exact:true})).toHaveCount(0);
     await target.check();await page.getByRole('button',{name:'Unpublish',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Unpublish selected products?'});await expect(dialog).toBeVisible();
     // Mimic browser history navigation without reloading the mounted catalog.
