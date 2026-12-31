@@ -1139,6 +1139,67 @@ for(const theme of ['light','dark'] as const) test(`desktop Runway discovery cur
   expect(writes).toEqual([]);
 });
 
+// UI-18: selected photo thumbnail uses the same neutral ink as the discovery rail.
+for (const theme of ['light','dark'] as const) test(`desktop Runway photo selection has a neutral border without changing image navigation (${theme})`,async({page})=>{
+  await page.setViewportSize({width:1363,height:936});
+  await page.emulateMedia({reducedMotion:'reduce',colorScheme:theme});
+  const auth=theme==='dark'?{type:'REGULAR' as const,existing:true}:undefined;
+  await installMocks(page,false,false,auth,false,theme,auth?{seen:true,requests:0}:undefined);
+  await page.addInitScript(()=>localStorage.setItem('wiez_tour_runway_web:guest','1'));
+  const writes:string[]=[];
+  page.on('request',req=>{
+    const path=new URL(req.url()).pathname;
+    if(req.method()==='POST'&&path==='/brands/patches/check/batch')return;
+    if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:saved|patches|orders|checkout|payments|messaging)(?:\/|$)/.test(path))writes.push(path);
+  });
+  await page.goto('/runway?feedMode=designFocus&anchorDesignId=col-1');
+  await dismissFixtureConsent(page);
+  await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  if(await guide.isVisible())await guide.getByRole('button',{name:'Skip tour'}).click();
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  const photo=page.getByRole('region',{name:'Scroll through designs'}).locator('[data-runway-content]');
+  const gallery=photo.getByLabel('Design gallery');
+  const first=gallery.getByRole('button',{name:'View image 1',exact:true});
+  const second=gallery.getByRole('button',{name:'View image 2',exact:true});
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  const geometry=async(control:typeof first)=>control.evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,height:r.height};});
+  const originalGeometry=await Promise.all([geometry(first),geometry(second)]);
+  const checkSelected=async(selected:typeof first,inactive:typeof first,imageWidth:number)=>{
+    await expect(selected).toHaveAttribute('aria-current','true');
+    await expect(inactive).not.toHaveAttribute('aria-current','true');
+    await expect(gallery.locator('button[aria-current=true]')).toHaveCount(1);
+    await expect.poll(()=>selected.evaluate(el=>{
+      const probe=document.createElement('span');probe.style.color='var(--text-primary)';el.append(probe);
+      const style=getComputedStyle(el),want=getComputedStyle(probe).color;
+      probe.style.color='var(--color-primary,var(--brand-primary))';const brand=getComputedStyle(probe).color;
+      const ok=style.borderTopColor===want&&want!==brand&&style.borderTopWidth==='2px';
+      probe.remove();return ok;
+    })).toBe(true);
+    await expect.poll(()=>photo.locator('img').first().evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(imageWidth);
+    const currentGeometry=await Promise.all([geometry(first),geometry(second)]);
+    currentGeometry.forEach((rect,i)=>{
+      expect(Math.abs(rect.width-originalGeometry[i].width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(rect.height-originalGeometry[i].height)).toBeLessThanOrEqual(2);
+    });
+  };
+  await checkSelected(first,second,shapes[0].width);
+  await second.click();
+  await checkSelected(second,first,shapes[1].width);
+  await first.focus();
+  await first.press('Enter');
+  await expect(first).toBeFocused();
+  await checkSelected(first,second,shapes[0].width);
+  await expect.poll(()=>first.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return el.matches(':focus-visible')&&style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>0;
+  })).toBe(true);
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
 for (const { theme, width } of [{theme:'light',width:1363},{theme:'dark',width:1024}] as const) {
   test(`Runway emoji category selection matches settled visible section (${theme}, ${width})`,async({page})=>{
     await page.setViewportSize({width,height:936});
