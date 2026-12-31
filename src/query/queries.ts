@@ -260,13 +260,17 @@ export function useCollectionDetailQuery(
       const data =
         scope === 'design'
           ? await DesignApi.getDesignDetail(String(collectionId))
-          : await brandApi.getCollectionDetail(String(collectionId), { scope });
+          : await brandApi.getCollectionDetail(String(collectionId), {
+              scope,
+              ...(scope === 'store' ? { throwRequestErrors: true } : {}),
+            });
       if (scope === 'design') {
         queryClient.setQueryData(queryKeys.design.detail(collectionId), data);
       }
       return data;
     },
     enabled: isEnabled(collectionId, options?.enabled ?? true),
+    ...(scope === 'store' ? { retry: false } : {}),
     initialData,
   });
 }

@@ -40,7 +40,9 @@ const collection = {
   minPrice: 82000, maxPrice: 82000, products: [{ product, orderIndex: 0 }],
 };
 
-async function installFixture(page: Page) {
+type StoreDetailFault = { kind: 'timeout' | 503 | 403 | 404 | 410; reads: number; recover?: boolean };
+
+async function installFixture(page: Page, detailFault?: StoreDetailFault) {
   // This unsigned token exists only in the isolated browser and never reaches
   // the network. All API requests are intercepted before navigation.
   const token = 'eyJhbGciOiJub25lIn0.' + Buffer.from(JSON.stringify({
@@ -78,8 +80,20 @@ async function installFixture(page: Page) {
     }
     if (/\/auth\/(profile|refresh|me)$/.test(path))
       return ok({ accessToken: token, user: viewer, ...viewer });
-    if (path.endsWith('/collections/' + collectionId) || path.endsWith('/store-collections/' + collectionId))
+    if (path.endsWith('/store-collections/' + collectionId)) {
+      if (detailFault) {
+        detailFault.reads++;
+        if (detailFault.reads === 1 || !detailFault.recover) {
+          if (detailFault.kind === 'timeout') return route.abort('timedout');
+          return route.fulfill({
+            status: detailFault.kind, headers, contentType: 'application/json',
+            body: JSON.stringify({ statusCode: detailFault.kind, message: 'Synthetic private transport details' }),
+          });
+        }
+      }
       return ok(collection);
+    }
+    if (path.endsWith('/collections/' + collectionId)) return ok(collection);
     if (path.endsWith('/products/' + productId)) return ok(product);
     if (path.endsWith('/brands/' + brandId)) return ok(brand);
     if (path.includes('/notification')) return ok({ items: [], unreadCount: 0, total: 0 });
@@ -134,5 +148,50 @@ for (const width of [390, 1280]) {
       message: 'Back must focus the exact restored primary product opener, not BODY',
       timeout: 3000,
     }).toBe(true);
+  });
+}
+
+for (const kind of ['timeout', 503] as const) {
+  test(`Store collection ${kind} shows a temporary error and retries in place only on request`, async ({ page }) => {
+    const fault: StoreDetailFault = { kind, reads: 0, recover: true };
+    const writes = await installFixture(page, fault);
+    const route = '/collections/' + collectionId;
+    await page.goto(route);
+    const reject = page.getByRole('button', { name: 'Reject optional' });
+    if (await reject.isVisible()) await reject.click();
+    const main = page.locator('main');
+    await expect(main.getByRole('alert')).toContainText('Could not load this collection right now.');
+    await expect(main.getByText('Collection not found', { exact: true })).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: productTitle, exact: true })).toHaveCount(0);
+    await expect(main.getByText('Synthetic private transport details')).toHaveCount(0);
+    await expect(page).toHaveURL(origin + route);
+    expect(fault.reads).toBe(1);
+    await main.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(main.getByRole('heading', { name: collectionTitle, exact: true })).toBeVisible();
+    await expect(main.locator('[data-card-branch="product"]')).toHaveCount(1);
+    await expect(main.locator('[data-card-branch="product"]').getByRole('heading', { name: productTitle, exact: true })).toBeVisible();
+    await expect(page).toHaveURL(origin + route);
+    expect(fault.reads).toBe(2);
+    expect(writes).toEqual([]);
+  });
+}
+
+for (const kind of [403, 404, 410] as const) {
+  test(`Store collection ${kind} stays unavailable without exposing product or response details`, async ({ page }) => {
+    const fault: StoreDetailFault = { kind, reads: 0 };
+    const writes = await installFixture(page, fault);
+    const route = '/collections/' + collectionId;
+    await page.goto(route);
+    const reject = page.getByRole('button', { name: 'Reject optional' });
+    if (await reject.isVisible()) await reject.click();
+    const main = page.locator('main');
+    await expect(main.getByText('Collection not found', { exact: true })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: collectionTitle, exact: true })).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: productTitle, exact: true })).toHaveCount(0);
+    await expect(main.getByText('Synthetic private transport details')).toHaveCount(0);
+    await expect(page).toHaveURL(origin + route);
+    expect(fault.reads).toBe(1);
+    expect(writes).toEqual([]);
   });
 }
