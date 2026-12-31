@@ -1,6 +1,6 @@
 import { BAG_ALL_LABEL } from '@/constants/bagging';
 import { formatMoney } from '@/utils/moneyFormatting';
-import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { ArrowLeft, ShoppingCart, Grid3X3, Images, Package, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDispatch, useSelector } from 'react-redux';
@@ -121,11 +121,15 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
     enabled: Boolean(collectionId),
   });
 
-  const [loading, setLoading] = useState(
-    () => Boolean(collectionId) && !detailQuery.data,
-  );
-  const [detail, setDetail] = useState<any>(() => detailQuery.data ?? null);
-  const [notFound, setNotFound] = useState(false);
+  // Fail closed on any request error, including when a previously loaded
+  // detail remains in the query cache. Only terminal access failures are
+  // represented as unavailable; transport failures can be retried in place.
+  const requestError = detailQuery.error;
+  const responseStatus = (requestError as { response?: { status?: number } } | null)?.response?.status;
+  const notFound = Boolean(requestError && [403, 404, 410].includes(responseStatus ?? 0));
+  const loadFailed = Boolean(requestError && !notFound);
+  const detail = !requestError && detailQuery.data?.id === collectionId ? detailQuery.data : null;
+  const loading = detailQuery.isLoading || (detailQuery.isFetching && (!detail || Boolean(requestError)));
   const bagDisabledReason = areBrandOrdersOff(detail?.owner)
     ? BRAND_ORDERS_OFF_MESSAGE
     : isBrandAccountBlockedFromBagging(viewer) ? BRAND_BAG_BLOCKED_MESSAGE : undefined;
@@ -138,44 +142,6 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
   const cartPreviewOpener = useRef<HTMLElement | null>(null);
   const [showCartPreview, setShowCartPreview] = useState(false);
   const [cartPreviewData, setCartPreviewData] = useState<CollectionCartPreviewResponse | null>(null);
-
-  useEffect(() => {
-    if (!collectionId) return;
-    const hasCurrentDetail = detail?.id === collectionId;
-
-    if (detailQuery.error) {
-      const status = (detailQuery.error as any)?.response?.status;
-      if (status === 404 || status === 410) {
-        setNotFound(true);
-        setDetail(null);
-      } else {
-        toast.error('Failed to load collection');
-        onBack();
-      }
-      setLoading(false);
-      return;
-    }
-
-    if (!detailQuery.data) {
-      if (!hasCurrentDetail) {
-        setDetail(null);
-      }
-      setLoading(detailQuery.isLoading && !hasCurrentDetail);
-      setNotFound(false);
-      return;
-    }
-
-    setDetail(detailQuery.data);
-    setNotFound(false);
-    setLoading(false);
-  }, [
-    collectionId,
-    detail?.id,
-    detailQuery.data,
-    detailQuery.error,
-    detailQuery.isLoading,
-    onBack,
-  ]);
 
   const products: CollectionProduct[] = useMemo(() => {
     const links = Array.isArray(detail?.products) ? detail.products : [];
@@ -367,6 +333,16 @@ const InlineStoreCollectionView: React.FC<InlineStoreCollectionViewProps> = ({
             <div key={i} className="aspect-[3/4] bg-gray-200 dark:bg-gray-800 rounded-xl" />
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <div role="alert" className="space-y-3 py-16 text-center">
+        <p className="text-gray-500 dark:text-gray-400">Could not load this collection right now.</p>
+        <button type="button" onClick={() => void detailQuery.refetch()} className="text-calm-text hover:text-link font-medium text-sm">Try again</button>
+        <button type="button" onClick={onBack} className="block mx-auto text-calm-text hover:text-link font-medium text-sm">← Back to store</button>
       </div>
     );
   }

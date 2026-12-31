@@ -2042,7 +2042,7 @@ export const brandApi = {
   },
   async getCollectionDetail(
     collectionId: string,
-    opts?: { scope?: CollectionScope; forceRefresh?: boolean },
+    opts?: { scope?: CollectionScope; forceRefresh?: boolean; throwRequestErrors?: boolean },
   ): Promise<any> {
     try {
       const basePath = getCollectionBasePath(opts?.scope);
@@ -2091,7 +2091,7 @@ export const brandApi = {
       });
     } catch (error: any) {
       console.error('Error fetching collection detail:', error);
-      if (error?.response?.status === 404 || error?.response?.status === 403) {
+      if (opts?.throwRequestErrors || error?.response?.status === 404 || error?.response?.status === 403) {
         throw error;
       }
       return null;
