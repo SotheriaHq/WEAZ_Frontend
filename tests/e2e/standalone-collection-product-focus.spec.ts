@@ -40,7 +40,7 @@ const collection = {
   minPrice: 82000, maxPrice: 82000, products: [{ product, orderIndex: 0 }],
 };
 
-type StoreDetailFault = { kind: 'timeout' | 503 | 403 | 404 | 410; reads: number; recover?: boolean };
+type StoreDetailFault = { kind: 'timeout' | 503 | 403 | 404 | 410; reads: number; recover?: boolean; failOnRead?: number; recoveredCollection?: typeof collection };
 
 async function installFixture(page: Page, detailFault?: StoreDetailFault) {
   // This unsigned token exists only in the isolated browser and never reaches
@@ -83,12 +83,16 @@ async function installFixture(page: Page, detailFault?: StoreDetailFault) {
     if (path.endsWith('/store-collections/' + collectionId)) {
       if (detailFault) {
         detailFault.reads++;
-        if (detailFault.reads === 1 || !detailFault.recover) {
+        const failOnRead = detailFault.failOnRead ?? 1;
+        if (detailFault.reads >= failOnRead && (detailFault.reads === failOnRead || !detailFault.recover)) {
           if (detailFault.kind === 'timeout') return route.abort('timedout');
           return route.fulfill({
             status: detailFault.kind, headers, contentType: 'application/json',
             body: JSON.stringify({ statusCode: detailFault.kind, message: 'Synthetic private transport details' }),
           });
+        }
+        if (detailFault.recover && detailFault.reads > failOnRead && detailFault.recoveredCollection) {
+          return ok(detailFault.recoveredCollection);
         }
       }
       return ok(collection);
@@ -192,6 +196,92 @@ for (const kind of [403, 404, 410] as const) {
     await expect(main.getByText('Synthetic private transport details')).toHaveCount(0);
     await expect(page).toHaveURL(origin + route);
     expect(fault.reads).toBe(1);
+    expect(writes).toEqual([]);
+  });
+}
+
+
+// Exercise the real query client's normal stale-on-reconnect revalidation
+// without waiting three real minutes or exposing a test-only app hook.
+async function revalidateStaleStoreDetail(page: Page) {
+  const currentTime = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(new Date(currentTime + 4 * 60 * 1000));
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+}
+
+for (const kind of [403, 404, 410] as const) {
+  test(`previously loaded collection is hidden when stale revalidation returns ${kind}`, async ({ page }) => {
+    const fault: StoreDetailFault = { kind, reads: 0, failOnRead: 2 };
+    const writes = await installFixture(page, fault);
+    const route = '/collections/' + collectionId;
+    await page.goto(route);
+    const reject = page.getByRole('button', { name: 'Reject optional' });
+    if (await reject.isVisible()) await reject.click();
+    const main = page.locator('main');
+    const card = main.locator('[data-card-branch="product"]');
+    await expect(main.getByRole('heading', { name: collectionTitle, exact: true })).toBeVisible();
+    await expect(card.getByRole('heading', { name: productTitle, exact: true })).toBeVisible();
+    expect(fault.reads).toBe(1);
+
+    await revalidateStaleStoreDetail(page);
+    await expect(main.getByText('Collection not found', { exact: true })).toBeVisible();
+    expect(fault.reads).toBe(2);
+    await expect(main.getByRole('heading', { name: collectionTitle, exact: true })).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: productTitle, exact: true })).toHaveCount(0);
+    await expect(main.getByText(collection.description, { exact: true })).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    await expect(main.locator('img[alt="' + productTitle + '"]')).toHaveCount(0);
+    await expect(main.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
+    await expect(main.getByText('Synthetic private transport details')).toHaveCount(0);
+    await expect(page).toHaveURL(origin + route);
+    expect(writes).toEqual([]);
+  });
+}
+
+for (const kind of ['timeout', 503] as const) {
+  test(`previously loaded collection hides stale data on ${kind} and Retry restores only fresh detail`, async ({ page }) => {
+    const refreshedTitle = 'Fixture refreshed Navy Silver Capsule';
+    const refreshedProductTitle = 'Fixture refreshed Navy Silver Kaftan';
+    const recoveredCollection = {
+      ...collection,
+      title: refreshedTitle,
+      description: 'Refreshed synthetic collection for stale data rejection',
+      products: [{ product: { ...product, name: refreshedProductTitle }, orderIndex: 0 }],
+    };
+    const fault: StoreDetailFault = { kind, reads: 0, failOnRead: 2, recover: true, recoveredCollection };
+    const writes = await installFixture(page, fault);
+    const route = '/collections/' + collectionId;
+    await page.goto(route);
+    const reject = page.getByRole('button', { name: 'Reject optional' });
+    if (await reject.isVisible()) await reject.click();
+    const main = page.locator('main');
+    const card = main.locator('[data-card-branch="product"]');
+    await expect(main.getByRole('heading', { name: collectionTitle, exact: true })).toBeVisible();
+    await expect(card.getByRole('heading', { name: productTitle, exact: true })).toBeVisible();
+    expect(fault.reads).toBe(1);
+
+    await revalidateStaleStoreDetail(page);
+    await expect(main.getByRole('alert')).toContainText('Could not load this collection right now.');
+    expect(fault.reads).toBe(2);
+    await expect(main.getByText('Collection not found', { exact: true })).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: collectionTitle, exact: true })).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: productTitle, exact: true })).toHaveCount(0);
+    await expect(main.getByText(collection.description, { exact: true })).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    await expect(main.locator('img[alt="' + productTitle + '"]')).toHaveCount(0);
+    await expect(main.getByText('Synthetic private transport details')).toHaveCount(0);
+    await expect(page).toHaveURL(origin + route);
+
+    await main.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(main.getByRole('heading', { name: refreshedTitle, exact: true })).toBeVisible();
+    await expect(card.getByRole('heading', { name: refreshedProductTitle, exact: true })).toBeVisible();
+    await expect(main.getByText(recoveredCollection.description, { exact: true })).toBeVisible();
+    await expect(main.getByRole('heading', { name: collectionTitle, exact: true })).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: productTitle, exact: true })).toHaveCount(0);
+    await expect(card).toHaveCount(1);
+    await expect(page).toHaveURL(origin + route);
+    expect(fault.reads).toBe(3);
     expect(writes).toEqual([]);
   });
 }
