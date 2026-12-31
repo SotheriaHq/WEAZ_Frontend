@@ -1099,3 +1099,42 @@ test('Runway does not inherit an explicit category across confirmed actor switch
   expect(probe.invalidPatchReads).toBe(0);
   expect(writes).toEqual([]);
 });
+
+// UI-18: the actual selected discovery recommendation uses neutral border ink.
+for(const theme of ['light','dark'] as const) test(`desktop Runway discovery current border is neutral and keyboard return restores focus (${theme})`,async({page})=>{
+  await page.setViewportSize({width:1363,height:850});
+  const auth=theme==='dark'?{type:'REGULAR' as const,existing:true}:undefined;
+  await installMocks(page,false,false,auth,false,theme,auth?{seen:true,requests:0}:undefined);
+  await page.addInitScript(()=>localStorage.setItem('wiez_tour_runway_web:guest','1'));
+  const writes:string[]=[];
+  page.on('request',req=>{
+    const path=new URL(req.url()).pathname;
+    if(req.method()==='POST'&&path==='/brands/patches/check/batch')return;
+    if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:saved|patches|orders|checkout|payments|messaging)(?:\/|$)/.test(path))writes.push(path);
+  });
+  await page.goto('/runway');
+  await dismissFixtureConsent(page);
+  await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+  const meta=page.getByRole('complementary',{name:'Design information'});
+  const rail=page.getByRole('complementary',{name:'Discover more designs'});
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  const guide=page.getByRole('region',{name:'Runway guide'});
+  if(await guide.isVisible())await guide.getByRole('button',{name:'Skip tour'}).click();
+  const selected=rail.getByRole('button',{name:'Buba Set',exact:true});
+  await expect(selected).toBeVisible();
+  await selected.click();
+  await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+  await expect(selected).toHaveAttribute('aria-current','true');
+  await expect.poll(()=>selected.evaluate(el=>{
+    const probe=document.createElement('span');probe.style.color='var(--text-primary)';el.append(probe);
+    const matches=getComputedStyle(el).borderTopColor===getComputedStyle(probe).color;
+    probe.remove();return matches;
+  })).toBe(true);
+  await expect(rail.locator('[aria-current=true]')).toHaveCount(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(3);
+  const stage=page.getByRole('region',{name:'Scroll through designs'});
+  await stage.focus();await stage.press('ArrowUp');
+  await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+  await expect(selected).not.toHaveAttribute('aria-current','true');
+  expect(writes).toEqual([]);
+});

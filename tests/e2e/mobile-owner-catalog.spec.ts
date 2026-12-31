@@ -1454,3 +1454,83 @@ for(const [width,guest,visitor] of [[390,true,true],[1440,false,true],[760,false
     await noHorizontalOverflow(page);
   });
 }
+
+// UI-18: the existing public Store controls are real filters, not purple CTAs.
+for(const theme of ['light','dark'] as const) for(const width of [390,1363]){
+  test(`public Store selected filters keep neutral ink and geometry at ${width}px (${theme})`,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    await installOwnerMocks(page,true,false,true,false,theme);
+    const writes:string[]=[];
+    page.on('request',req=>{
+      const path=new URL(req.url()).pathname;
+      if(!['GET','HEAD','OPTIONS'].includes(req.method())&&/\/(?:bag|cart|orders|checkout|payments|preferences)(?:\/|$)/.test(path))writes.push(path);
+    });
+    await page.goto('/profile/'+brandId+'?tab=Store');
+    await dismissConsent(page);
+    const main=page.locator('main');
+    const dress=main.getByRole('heading',{name:'Fixture Dress',exact:true});
+    const jacket=main.getByRole('heading',{name:'Owner Product',exact:true});
+    await expect(dress).toBeVisible({timeout:20000});
+    await expect(jacket).toBeVisible();
+    await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+    const neutral=async(control:ReturnType<typeof main.getByRole>)=>{
+      await expect.poll(()=>control.evaluate(el=>{
+        const s=getComputedStyle(el);
+        const probe=document.createElement('span');probe.style.color='var(--text-primary)';el.append(probe);
+        const ink=getComputedStyle(probe).color;probe.remove();
+        return {color:s.color,ink,fill:s.backgroundColor,image:s.backgroundImage,shadow:s.boxShadow,border:s.borderTopColor,scale:parseFloat(s.scale)||1};
+      })).toMatchObject({fill:'rgba(0, 0, 0, 0)',image:'none',shadow:'none',border:'rgba(0, 0, 0, 0)',scale:1.04});
+      expect(await control.evaluate(el=>{
+        const probe=document.createElement('span');probe.style.color='var(--text-primary)';el.append(probe);
+        const matches=getComputedStyle(el).color===getComputedStyle(probe).color;probe.remove();return matches;
+      })).toBe(true);
+    };
+    if(width<768){
+      await main.getByText(/Filter and sort ·/).click();
+    }else{
+      const category=main.getByRole('button',{name:'Dresses & Gowns',exact:true});
+      const initialWidth=await category.evaluate(el=>(el as HTMLElement).offsetWidth);
+      await category.click();
+      await expect(category).toHaveAttribute('aria-pressed','true');
+      await neutral(category);
+      expect(await category.evaluate(el=>(el as HTMLElement).offsetWidth)).toBe(initialWidth);
+      await expect(dress).toBeVisible();
+      await expect(jacket).toHaveCount(0);
+      await main.getByRole('button',{name:'Clear all',exact:true}).click();
+      await expect(category).toHaveAttribute('aria-pressed','false');
+      await expect(jacket).toBeVisible();
+    }
+    const size=main.getByRole('button',{name:'M',exact:true});
+    const initialSize=await size.evaluate(el=>({w:(el as HTMLElement).offsetWidth,h:(el as HTMLElement).offsetHeight}));
+    await expect(size).toHaveAttribute('aria-pressed','false');
+    await size.click();
+    await expect(size).toHaveAttribute('aria-pressed','true');
+    await neutral(size);
+    expect(await size.evaluate(el=>({w:(el as HTMLElement).offsetWidth,h:(el as HTMLElement).offsetHeight}))).toEqual(initialSize);
+    await size.click();
+    await expect(size).toHaveAttribute('aria-pressed','false');
+    if(width<768)await main.getByText(/Filter and sort ·/).click();
+    else{
+      const collapse=main.getByRole('button',{name:'Collapse filters'});
+      const sidebar=main.locator('aside').filter({has:collapse});
+      await expect(collapse).toHaveAttribute('aria-expanded','true');
+      await collapse.click();
+      const expand=main.getByRole('button',{name:'Expand filters'});
+      await expect(expand).toHaveAttribute('aria-expanded','false');
+      const collapsedSidebar=main.locator('aside').filter({has:expand});
+      await expect.poll(()=>collapsedSidebar.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(48);
+      await neutral(expand);
+      await expand.click();
+      await expect(collapse).toHaveAttribute('aria-expanded','true');
+      await expect.poll(()=>sidebar.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(288);
+    }
+    await expect(jacket).toBeVisible();await expect(dress).toBeVisible();
+    const price=main.locator('.aru-price-current').first();
+    await expect(price).toBeVisible();
+    expect(await price.evaluate(el=>{
+      const s=getComputedStyle(el),probe=document.createElement('span');probe.style.color='var(--aru-price-current)';el.append(probe);
+      const correct=s.color===getComputedStyle(probe).color&&Number(s.fontWeight)>=700;probe.remove();return correct;
+    })).toBe(true);
+    await noHorizontalOverflow(page);expect(writes).toEqual([]);
+  });
+}

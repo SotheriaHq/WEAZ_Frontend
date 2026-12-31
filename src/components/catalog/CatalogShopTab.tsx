@@ -1107,7 +1107,7 @@ function CatalogShopTabSession({
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={onSale} onChange={(event)=>setOnSale(event.currentTarget.checked)}/> On sale only</label>
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={inStockOnly} onChange={(event)=>setInStockOnly(event.currentTarget.checked)}/> In stock only</label>
             {availableColors.length > 0 && <fieldset><legend className="text-xs font-semibold">Colors</legend><div className="flex flex-wrap gap-1">{availableColors.map(color=><button key={color} type="button" aria-pressed={selectedColors.includes(color)} onClick={()=>setSelectedColors(previous=>previous.includes(color)?previous.filter(value=>value!==color):[...previous,color])} className={`inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2 py-1 text-xs transition-transform dark:bg-white/10 ${selectedColors.includes(color) ? "scale-105 font-semibold" : ""}`}><span aria-hidden="true" className="h-3.5 w-3.5 rounded-full" style={{ background: resolveColorSwatch(color, brandColorHexCodes) }} />{color}</button>)}</div></fieldset>}
-            {availableSizes.length > 0 && <fieldset><legend className="text-xs font-semibold">Sizes</legend><div className="flex flex-wrap gap-1">{availableSizes.map(size=><button key={size} type="button" aria-pressed={selectedSizes.includes(size)} onClick={()=>setSelectedSizes(previous=>previous.includes(size)?previous.filter(value=>value!==size):[...previous,size])} className={`rounded-md border px-2 py-1 text-xs ${selectedSizes.includes(size) ? "bg-purple-600 text-white" : "bg-transparent"}`}>{size}</button>)}</div></fieldset>}
+            {availableSizes.length > 0 && <fieldset><legend className="text-xs font-semibold">Sizes</legend><div className="flex flex-wrap gap-1">{availableSizes.map(size=><button key={size} type="button" aria-pressed={selectedSizes.includes(size)} onClick={()=>setSelectedSizes(previous=>previous.includes(size)?previous.filter(value=>value!==size):[...previous,size])} className={`rounded-md border px-2 py-1 text-xs ${selectedSizes.includes(size) ? "aru-selected" : "bg-transparent"}`}>{size}</button>)}</div></fieldset>}
             <button type="button" className="text-xs font-semibold text-purple-600" onClick={()=>{clearFilters();setSearch('');setSortBy('newest');}}>Clear all</button>
           </div>
         </details>
@@ -1169,16 +1169,14 @@ function CatalogShopTabSession({
                     aria-pressed={active}
                     className={`relative shrink-0 pb-3 pt-2 text-sm font-semibold transition-colors ${
                       active
-                        ? 'text-purple-700 dark:text-purple-300'
+                        ? 'aru-selected'
                         : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                     }`}
                   >
                     {cat.label}
                     <span
                       aria-hidden="true"
-                      className={`absolute inset-x-0 bottom-0 mx-auto h-0.5 w-7 rounded-full transition-all ${
-                        active ? 'bg-purple-600 dark:bg-purple-300' : 'bg-transparent'
-                      }`}
+                      className="absolute inset-x-0 bottom-0 mx-auto h-0.5 w-7 rounded-full bg-transparent transition-all"
                     />
                   </button>
                 );
@@ -1230,10 +1228,11 @@ function CatalogShopTabSession({
                     }}
                     className={`h-8 w-8 flex-shrink-0 rounded-full border transition-all flex items-center justify-center hover:scale-105 active:scale-95 ${
                       filtersCollapsed
-                        ? 'border-gray-200 dark:border-white/10 bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                        ? 'aru-selected border-gray-200 dark:border-white/10'
                         : 'border-gray-200 dark:border-white/10 bg-white/70 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-white/10'
                     }`}
                     aria-label={filtersCollapsed ? 'Expand filters' : 'Collapse filters'}
+                    aria-expanded={!filtersCollapsed}
                   >
                     {filtersCollapsed ? <AruIconGlyph def={sortFilterIconDef} size={16} /> : <PanelLeftClose size={14} />}
                   </button>
@@ -1363,6 +1362,7 @@ function CatalogShopTabSession({
                           <button
                             key={size}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() =>
                               setSelectedSizes((prev) =>
                                 isSelected ? prev.filter((s) => s !== size) : [...prev, size]
@@ -1370,7 +1370,7 @@ function CatalogShopTabSession({
                             }
                             className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-all ${
                               isSelected
-                                ? 'bg-purple-600 border-transparent text-white shadow-inner'
+                                ? 'aru-selected'
                                 : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300'
                             }`}
                           >

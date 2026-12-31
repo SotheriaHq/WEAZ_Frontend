@@ -40,7 +40,7 @@
 .desktop-runway-discovery input,.desktop-runway-discovery select {width:100%;min-width:0;border:1px solid var(--border-default,#ddd);border-radius:6px;font-size:11px;padding:5px 3px;background:var(--surface-base);color:inherit;flex-shrink:0;}
 .desktop-runway-rail-list {display:flex;flex-direction:column;align-items:center;gap:6px;overflow-y:auto;overflow-x:hidden;min-height:0;flex:1;overscroll-behavior:contain;scrollbar-width:thin;}
 .desktop-runway-discovery .desktop-runway-rail-card {display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;gap:3px;border:1px solid transparent;font-size:10px;padding:4px;}
-.desktop-runway-rail-card[aria-current=true] {border-color:#9566df;background:var(--surface-muted);}
+.desktop-runway-rail-card[aria-current=true] {border-color:var(--text-primary);background:var(--surface-muted);}
 .desktop-runway-rail-card>span:last-child {max-width:100%;overflow-wrap:anywhere;white-space:normal;}
 .desktop-runway-thumbnail {display:block;flex-shrink:0;width:100%;aspect-ratio:3/4;border-radius:9px;overflow:hidden;background:var(--surface-muted);}
 .desktop-runway-rail-list p {font-size:11px;text-align:center;}
