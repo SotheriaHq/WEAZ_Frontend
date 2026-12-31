@@ -1219,21 +1219,44 @@ for (const theme of ['light','dark'] as const) test(`desktop Runway photo select
   await second.click();
   await checkSelected(second,first,shapes[1].width);
   await expect(second).toBeFocused();
-  // Real reverse keyboard traversal from the adjacent thumbnail, rather
-  // than programmatic focus following a pointer interaction.
+  // ARU intentionally suppresses normal-theme outlines and uses a neutral
+  // scale + soft lift for keyboard focus (interaction.css). Capture the
+  // unfocused same control, then use genuine reverse keyboard traversal.
+  const readFocus=()=>first.evaluate(el=>{
+    const probe=document.createElement('span');
+    probe.style.setProperty('scale','var(--aru-scale-control)','important');
+    probe.style.setProperty('filter','var(--aru-focus-lift)','important');
+    probe.style.setProperty('forced-color-adjust','none');
+    probe.style.setProperty('color','Highlight','important');
+    el.append(probe);
+    const style=getComputedStyle(el),reference=getComputedStyle(probe);
+    const scale=style.scale==='none'?1:parseFloat(style.scale);
+    const expectedScale=reference.scale==='none'?1:parseFloat(reference.scale);
+    const filter=style.filter,expectedFilter=reference.filter;
+    const shadowColor=expectedFilter.match(/rgba?\(\s*(\d+(?:\.\d+)?)[, ]+\s*(\d+(?:\.\d+)?)[, ]+\s*(\d+(?:\.\d+)?)/);
+    const neutralLift=!!shadowColor&&Number(shadowColor[1])===Number(shadowColor[2])&&Number(shadowColor[2])===Number(shadowColor[3]);
+    const outlineStyle=style.outlineStyle,outlineWidth=style.outlineWidth;
+    const result={focused:document.activeElement===el,focusVisible:el.matches(':focus-visible'),
+      scale,expectedScale,filter,expectedFilter,outlineStyle,outlineWidth,
+      outlineColor:style.outlineColor,outlineOffset:style.outlineOffset,highlight:reference.color,
+      scaleMatches:Math.abs(scale-expectedScale)<0.005&&expectedScale>1,
+      liftMatches:filter===expectedFilter&&expectedFilter.startsWith('drop-shadow(')&&neutralLift,
+      outlined:outlineStyle!=='none'&&parseFloat(outlineWidth)>0,
+      highlightOutline:outlineStyle==='solid'&&parseFloat(outlineWidth)>=2&&style.outlineColor===reference.color};
+    probe.remove();return result;
+  });
+  await expect.poll(readFocus).toMatchObject({focused:false,focusVisible:false,scale:1,filter:'none'});
+  const unfocused=await readFocus();
   await page.keyboard.press('Shift+Tab');
   const assertFirstKeyboardFocus=async()=>{
-    const readFocus=()=>first.evaluate(el=>{
-      const style=getComputedStyle(el),outlineStyle=style.outlineStyle,outlineWidth=style.outlineWidth;
-      return {focused:document.activeElement===el,focusVisible:el.matches(':focus-visible'),
-        outlineStyle,outlineWidth,outlineColor:style.outlineColor,outlineOffset:style.outlineOffset,
-        outlined:outlineStyle!=='none'&&parseFloat(outlineWidth)>0};
-    });
     try{
       await expect(first).toBeFocused();
-      await expect.poll(readFocus).toMatchObject({focused:true,focusVisible:true,outlined:true});
+      await expect.poll(async()=>{
+        const current=await readFocus();
+        return {...current,changedScale:current.scale>unfocused.scale,changedLift:current.filter!==unfocused.filter};
+      }).toMatchObject({focused:true,focusVisible:true,scaleMatches:true,liftMatches:true,changedScale:true,changedLift:true});
     }catch(error){
-      try{console.log('Runway thumbnail keyboard focus',JSON.stringify(await readFocus()));}catch{console.log('Runway thumbnail keyboard focus diagnostic unavailable');}
+      try{console.log('Runway thumbnail keyboard focus',JSON.stringify({unfocused,current:await readFocus()}));}catch{console.log('Runway thumbnail keyboard focus diagnostic unavailable');}
       throw error;
     }
   };
@@ -1242,6 +1265,23 @@ for (const theme of ['light','dark'] as const) test(`desktop Runway photo select
   await assertFirstKeyboardFocus();
   await checkSelected(first,second,shapes[0].width);
   await assertFirstKeyboardFocus();
+  // Forced-colours users retain the real system Highlight outline instead
+  // of relying on a scale/shadow cue that may be unavailable in that mode.
+  await page.emulateMedia({forcedColors:'active'});
+  if(await page.evaluate(()=>matchMedia('(forced-colors: active)').matches)){
+    await page.keyboard.press('Tab');
+    await expect(second).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    try{
+      await expect(first).toBeFocused();
+      await expect.poll(readFocus).toMatchObject({focused:true,focusVisible:true,outlined:true,highlightOutline:true});
+    }catch(error){
+      try{console.log('Runway thumbnail forced-colours focus',JSON.stringify(await readFocus()));}catch{console.log('Runway thumbnail forced-colours diagnostic unavailable');}
+      throw error;
+    }
+  }else{
+    test.info().annotations.push({type:'forced-colours',description:'Browser does not support active forced-colours emulation'});
+  }
   await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
   expect(writes).toEqual([]);
 });
