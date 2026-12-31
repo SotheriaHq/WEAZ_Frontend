@@ -15,10 +15,11 @@ const collections=names.map((title,i)=>({
 }));
 const liveProductId='33333333-3333-4333-8333-333333333333';
 const liveProduct={id:liveProductId,brandId,name:'Navy handwoven ceremony garment with a deliberately long readable title',title:'Navy handwoven ceremony garment with a deliberately long readable title',description:'Synthetic product',price:82000,currency:'NGN',totalStock:6,isActive:true,publicationStatus:'PUBLISHED',images:[cover],thumbnail:cover,variants:[],sizes:[],colors:[],brand:{id:brandId,name:'Fixture Atelier',ownerId:brandId,isStoreOpen:true}};
-async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded",liveProducts=false,theme?: "light" | "dark",pagedProducts=false){
+type UnpublishFixture={draft:boolean;calls:unknown[];unexpectedWrites:string[];nonowner?:boolean;guardRows?:boolean};
+async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded",liveProducts=false,theme?: "light" | "dark",pagedProducts=false,unpublishFixture?:UnpublishFixture){
   let mode = initialMode;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify(liveProducts?{sub:brandId,sid:'22222222-2222-4222-8222-222222222222',authVersion:1,role:'User'}:{sub:brandId})).toString('base64url')+'.sig';
-  const profile=theme?{...user,themePreference:theme}:user;
+  const profile={...user,...(theme?{themePreference:theme}:{}),...(unpublishFixture?.nonowner?{brandMemberships:[{...user.brandMemberships[0],role:'CATALOG_MANAGER',isOwner:false}]}:{})};
   await page.addInitScript(({profile,tokenValue,initialTheme})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
@@ -35,7 +36,16 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(!['GET','HEAD'].includes(req.method())&&!path.endsWith('/auth/refresh'))return route.abort();
+    if(unpublishFixture&&req.method()==='POST'&&path.endsWith('/products/bulk/unpublish')){
+      const payload=req.postDataJSON();unpublishFixture.calls.push(payload);
+      if(JSON.stringify(payload)!==JSON.stringify({productIds:[liveProductId]}))return route.abort();
+      unpublishFixture.draft=true;
+      return ok({requestedCount:1,unpublishedCount:1,failedCount:0,successIds:[liveProductId],failures:[]});
+    }
+    if(unpublishFixture&&req.method()==='POST'&&path===`/brands/${brandId}/subscription/notice`)return ok({notice:null});
+    if(!['GET','HEAD'].includes(req.method())&&!path.endsWith('/auth/refresh')){
+      unpublishFixture?.unexpectedWrites.push(req.method()+' '+path);return route.abort();
+    }
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:profile,...profile});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/brands/'+brandId+'/verification'))return ok({verificationStatus:'APPROVED'});
@@ -49,7 +59,9 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
     if(path.endsWith('/dashboard/overview'))return ok({currency:'NGN',totalRevenue:0,totalOrders:0,actionRequired:[]});
     if(liveProducts&&path.endsWith('/brands/'+brandId+'/products')){
       if(pagedProducts){
-        const rows=Array.from({length:13},(_,i)=>({...liveProduct,id:i===0?liveProductId:`55555555-5555-4555-8555-${String(i).padStart(12,'0')}`,name:`Fixture product ${i+1}`,title:`Fixture product ${i+1}`}));
+        let rows=Array.from({length:13},(_,i)=>({...liveProduct,id:i===0?liveProductId:`55555555-5555-4555-8555-${String(i).padStart(12,'0')}`,name:`Fixture product ${i+1}`,title:`Fixture product ${i+1}`,...(i===0&&unpublishFixture?.draft?{isActive:false,publicationStatus:'DRAFT'}:{}),...(unpublishFixture?.guardRows&&i===1?{brandId:'99999999-9999-4999-8999-999999999999'}:{}),...(unpublishFixture?.guardRows&&i===2?{brandId:undefined}:{}),...(unpublishFixture?.guardRows&&i===3?{isActive:false,publicationStatus:'DRAFT'}:{})}));
+        if(unpublishFixture&&url.searchParams.get('isActive')==='true')rows=rows.filter(row=>row.isActive);
+        if(unpublishFixture&&url.searchParams.get('publicationStatus')==='DRAFT')rows=rows.filter(row=>row.publicationStatus==='DRAFT');
         const pageNumber=Number(url.searchParams.get('page')??1);
         const limit=Number(url.searchParams.get('limit')??12);
         return ok({items:rows.slice((pageNumber-1)*limit,pageNumber*limit),total:rows.length,nextCursor:null});
@@ -352,4 +364,100 @@ test.describe('Selected Studio product controls',()=>{
       expect(writes).toEqual([]);
     });
   }
+});
+
+
+test.describe('Owner single-product unpublish selection',()=>{
+  test.use({serviceWorkers:'block'});
+  const catalog='/studio?tab=store&view=products';
+  for(const width of [320,1363]){
+    test(`Select exactly one published product and restore draft (${width}px)`,async({page})=>{
+      await page.setViewportSize({width,height:936});
+      const fixture:UnpublishFixture={draft:false,calls:[],unexpectedWrites:[]};
+      await installOwnerMocks(page,'loaded',true,'light',true,fixture);
+      await page.goto(catalog+'&productStatus=active');await dismissConsent(page);
+      const target=page.getByRole('checkbox',{name:'Select Fixture product 1',exact:true});
+      const other=page.getByRole('checkbox',{name:'Select Fixture product 2',exact:true});
+      const group=page.getByRole('group',{name:'Selected product actions'});
+      const unpublish=group.getByRole('button',{name:'Unpublish',exact:true});
+      await expect(target).toBeVisible({timeout:25000});await expect(target).not.toBeChecked();
+      const initialUrl=page.url();
+      const hit=await target.locator('..').boundingBox();
+      expect(hit?.width??0).toBeGreaterThanOrEqual(44);expect(hit?.height??0).toBeGreaterThanOrEqual(44);
+      const tile=page.getByRole('article').filter({has:target});
+      const before=await tile.evaluate(node=>[(node as HTMLElement).offsetWidth,(node as HTMLElement).offsetHeight,(node as HTMLElement).offsetTop,(node as HTMLElement).offsetLeft]);
+      await expect(tile).not.toHaveClass(/\bring-2\b/);
+      await expect(group).toHaveCount(0);
+      await target.focus();await page.keyboard.press('Space');
+      await expect(target).toBeChecked();await expect(other).not.toBeChecked();
+      await expect(tile).not.toHaveClass(/\bring-2\b/);
+      await expect(tile).not.toHaveClass(/ring-\[color:var\(--wiez-action-brand\)\]/);
+      expect(await target.evaluate(node=>getComputedStyle(node).accentColor)).toBe('rgb(82, 82, 82)');
+      expect(await tile.evaluate(node=>[(node as HTMLElement).offsetWidth,(node as HTMLElement).offsetHeight,(node as HTMLElement).offsetTop,(node as HTMLElement).offsetLeft])).toEqual(before);
+      await expect(group.getByText('1 selected',{exact:true})).toBeVisible();
+      await expect(group.getByRole('button')).toHaveCount(2);
+      expect(page.url()).toBe(initialUrl);await noHorizontalOverflow(page);
+      await page.keyboard.press('Space');await expect(target).not.toBeChecked();await expect(group).toHaveCount(0);
+      await target.check();await other.check();await expect(target).not.toBeChecked();await expect(other).toBeChecked();
+      await target.check();await expect(target).toBeChecked();await expect(other).not.toBeChecked();expect(page.url()).toBe(initialUrl);
+      await unpublish.click();
+      const dialog=page.getByRole('dialog',{name:'Unpublish selected products?'});
+      await expect(dialog.getByText('You selected 1 product. This will move them to draft and remove them from public store listings.',{exact:true})).toBeVisible();
+      await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+      await expect(dialog).toHaveCount(0);expect(fixture.calls).toEqual([]);await expect(target).toBeChecked();
+      await unpublish.click();await dialog.getByRole('button',{name:'Unpublish Selected',exact:true}).click();
+      await expect(target).toHaveCount(0);await expect(other).toBeVisible();await expect(group).toHaveCount(0);
+      expect(fixture.calls).toEqual([{productIds:[liveProductId]}]);expect(fixture.unexpectedWrites).toEqual([]);
+      await page.goto(catalog+'&productStatus=draft');await dismissConsent(page);
+      await expect(page.getByText('Fixture product 1',{exact:true})).toBeVisible({timeout:25000});
+      await expect(target).toHaveCount(0);await expect(other).toHaveCount(0);await expect(group).toHaveCount(0);
+      expect(fixture.calls).toEqual([{productIds:[liveProductId]}]);expect(fixture.unexpectedWrites).toEqual([]);await noHorizontalOverflow(page);
+    });
+  }
+  test('Reject foreign, missing-brand and draft rows; discard a stale dialog on view change',async({page})=>{
+    const fixture:UnpublishFixture={draft:false,calls:[],unexpectedWrites:[],guardRows:true};
+    await installOwnerMocks(page,'loaded',true,'light',true,fixture);
+    await page.goto(catalog);await dismissConsent(page);
+    const target=page.getByRole('checkbox',{name:'Select Fixture product 1',exact:true});
+    await expect(target).toBeVisible({timeout:25000});
+    for(const n of [2,3,4]){
+      await expect(page.getByText('Fixture product '+n,{exact:true})).toBeVisible();
+      await expect(page.getByRole('checkbox',{name:'Select Fixture product '+n,exact:true})).toHaveCount(0);
+    }
+    await target.check();await page.getByRole('button',{name:'Unpublish',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'Unpublish selected products?'});await expect(dialog).toBeVisible();
+    // Mimic browser history navigation without reloading the mounted catalog.
+    await page.evaluate((url)=>{window.history.pushState(window.history.state,'',url);window.dispatchEvent(new PopStateEvent('popstate',{state:window.history.state}));},catalog+'&productStatus=draft');
+    await expect(page).toHaveURL(/productStatus=draft/);await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('group',{name:'Selected product actions'})).toHaveCount(0);
+    await page.goBack();await expect(target).toBeVisible();await expect(target).not.toBeChecked();await expect(dialog).toHaveCount(0);
+    expect(fixture.calls).toEqual([]);expect(fixture.unexpectedWrites).toEqual([]);
+  });
+  test('Actual page change discards the previous confirmed selection',async({page})=>{
+    await page.setViewportSize({width:1363,height:936});
+    const fixture:UnpublishFixture={draft:false,calls:[],unexpectedWrites:[]};
+    await installOwnerMocks(page,'loaded',true,'light',true,fixture);
+    await page.goto(catalog);await dismissConsent(page);
+    const target=page.getByRole('checkbox',{name:'Select Fixture product 1',exact:true});
+    const group=page.getByRole('group',{name:'Selected product actions'});
+    const dialog=page.getByRole('dialog',{name:'Unpublish selected products?'});
+    await expect(target).toBeVisible({timeout:25000});await target.check();
+    await group.getByRole('button',{name:'Unpublish',exact:true}).click();await expect(dialog).toBeVisible();
+    await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(target).toBeChecked();
+    await page.getByRole('button',{name:'2',exact:true}).click();
+    await expect(page.getByText('Fixture product 13',{exact:true})).toBeVisible();
+    await expect(dialog).toHaveCount(0);await expect(group).toHaveCount(0);
+    await page.getByRole('button',{name:'1',exact:true}).click();await expect(target).toBeVisible();
+    await expect(target).not.toBeChecked();await expect(group).toHaveCount(0);await expect(dialog).toHaveCount(0);
+    expect(fixture.calls).toEqual([]);expect(fixture.unexpectedWrites).toEqual([]);
+  });
+  test('A nonowner catalog manager never sees selection or unpublish',async({page})=>{
+    const fixture:UnpublishFixture={draft:false,calls:[],unexpectedWrites:[],nonowner:true};
+    await installOwnerMocks(page,'loaded',true,'light',true,fixture);
+    await page.goto(catalog);await dismissConsent(page);
+    await expect(page.getByText('Fixture product 1',{exact:true})).toBeVisible({timeout:25000});
+    await expect(page.getByRole('checkbox',{name:/^Select Fixture product /})).toHaveCount(0);
+    await expect(page.getByRole('group',{name:'Selected product actions'})).toHaveCount(0);
+    expect(fixture.calls).toEqual([]);expect(fixture.unexpectedWrites).toEqual([]);
+  });
 });

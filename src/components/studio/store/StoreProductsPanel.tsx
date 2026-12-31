@@ -456,6 +456,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const selectProductStatus = useStoreProductStatusNavigation(setFilterStatus, filterStock, searchQuery);
   const debouncedSearch = useDebounce(searchQuery.trim(), 300);
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
+  const [ownerUnpublishSelection, setOwnerUnpublishSelection] = useState<{ scope: string; id: string } | null>(null);
+  const [ownerUnpublishIntent, setOwnerUnpublishIntent] = useState<{ scope: string; id: string } | null>(null);
+  const [ownerUnpublishBusy, setOwnerUnpublishBusy] = useState(false);
+  const ownerUnpublishLock = useRef(false);
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
     try {
       const stored = localStorage.getItem("wiez_product_favorites");
@@ -1224,6 +1228,66 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
     return ids;
   }, [visibleProductFillers]);
+
+  // This narrow owner-only selection is separate from dormant generic bulk actions.
+  // A current token/session and explicit active OWNER membership are required.
+  const explicitOwner = user?.brandMemberships?.some((entry) =>
+    entry.brandId === activeBrandId && entry.status === 'ACTIVE' && entry.role === 'OWNER' && entry.isOwner === true);
+  const ownerUnpublishScope = searchScope && explicitOwner && !layoutMode &&
+    outletView === 'products' && !inlineProduct && !loading && productsPage
+    ? JSON.stringify([searchScope.actor, searchScope.brand, searchScope.session, searchScope.identity,
+        location.key, location.pathname, location.search, page, limit, filterStatus, filterCollection, filterStock,
+        productSortBy, searchQuery, debouncedSearch])
+    : null;
+  const isOwnerUnpublishable = (product: BackendProduct) => Boolean(ownerUnpublishScope && searchScope &&
+    product.brandId === searchScope.brand && product.isActive === true && product.publicationStatus === 'PUBLISHED' &&
+    !product.archivedAt && !product.deletedAt && !failedFillerProductIds.has(product.id) &&
+    productsPage?.items.some((row) => row.id === product.id && row.brandId === searchScope.brand &&
+      row.isActive === true && row.publicationStatus === 'PUBLISHED' && !row.archivedAt && !row.deletedAt));
+  const selectedOwnerUnpublishId = ownerUnpublishSelection && ownerUnpublishSelection.scope === ownerUnpublishScope &&
+    filteredProducts.some((row) => row.id === ownerUnpublishSelection.id && isOwnerUnpublishable(row))
+    ? ownerUnpublishSelection.id : null;
+  const currentOwnerUnpublishIntent = ownerUnpublishIntent && ownerUnpublishIntent.scope === ownerUnpublishScope &&
+    ownerUnpublishIntent.id === selectedOwnerUnpublishId ? ownerUnpublishIntent : null;
+  // The derived scope above is the synchronous fence; this effect only discards
+  // old selections so returning to a previous view never resurrects them.
+  useEffect(() => {
+    setOwnerUnpublishSelection(null);
+    setOwnerUnpublishIntent(null);
+  }, [ownerUnpublishScope]);
+  const confirmOwnerUnpublish = async () => {
+    const intent = currentOwnerUnpublishIntent;
+    if (ownerUnpublishLock.current || ownerUnpublishBusy) return;
+    if (!intent || !searchScope || getApiSecurityIdentity() !== searchScope.identity ||
+        getApiSessionScope() !== searchScope.session || window.location.pathname !== location.pathname ||
+        window.location.search !== location.search || intent.scope !== ownerUnpublishScope ||
+        intent.id !== selectedOwnerUnpublishId) {
+      setOwnerUnpublishIntent(null);
+      setOwnerUnpublishSelection(null);
+      toast.error('The selection changed. Select the product again.');
+      return;
+    }
+    ownerUnpublishLock.current = true;
+    setOwnerUnpublishBusy(true);
+    try {
+      const result = await productApi.bulkUnpublishProducts([intent.id]);
+      if (result.requestedCount !== 1 || result.unpublishedCount !== 1 || result.failedCount !== 0 ||
+          result.successIds?.length !== 1 || result.successIds[0] !== intent.id) {
+        toast.error(result.failures?.[0]?.message || 'The product could not be confirmed as unpublished.');
+      } else {
+        toast.success('Unpublished 1 product.');
+      }
+      setOwnerUnpublishSelection(null);
+      await refresh();
+    } catch (error: any) {
+      const message = error?.response?.data?.message;
+      toast.error(typeof message === 'string' ? message : 'Failed to unpublish the selected product.');
+    } finally {
+      ownerUnpublishLock.current = false;
+      setOwnerUnpublishBusy(false);
+      setOwnerUnpublishIntent(null);
+    }
+  };
 
   const handleRetryProductPublish = useCallback(
     async (task: PublishTask) => {
@@ -2666,6 +2730,28 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                       </div>
                     )}
 
+                    {/* Independent single-product owner selection; never enables generic bulk actions. */}
+                    {isOwnerUnpublishable(product) && !showBulkActions && (
+                      <label
+                        className="absolute left-1 top-1 z-20 flex h-11 w-11 cursor-pointer items-center justify-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${product.name}`}
+                          disabled={ownerUnpublishBusy}
+                          checked={selectedOwnerUnpublishId === product.id}
+                          onChange={() => {
+                            if (!ownerUnpublishScope || ownerUnpublishLock.current) return;
+                            setOwnerUnpublishSelection(selectedOwnerUnpublishId === product.id ? null : { scope: ownerUnpublishScope, id: product.id });
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          className="h-5 w-5 cursor-pointer rounded border-gray-500 bg-white accent-[#525252] shadow-md focus-visible:ring-2 focus-visible:ring-primary dark:accent-[#d4d4d4]"
+                        />
+                      </label>
+                    )}
+
                     {/* Selection Checkbox (only rendered during bulk selection mode) */}
                     {showBulkActions && (
                       <input
@@ -2998,6 +3084,23 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         onApply={outletView === 'products' ? applyProductFilters : undefined}
         liveSearch={outletView==='products'&&searchScope?{scopeKey:`${searchScope.actor}:${searchScope.brand}:${searchScope.session}`,search:loadLiveProducts,onSelect:selectLiveProduct}:undefined}
         onClose={() => setShowFiltersMenu(false)}
+      />
+
+      {selectedOwnerUnpublishId && ownerUnpublishScope && !showBulkActions && (
+        <div className="fixed bottom-8 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-full bg-purple-600 px-4 py-3 text-sm font-semibold text-white shadow-2xl" role="group" aria-label="Selected product actions">
+          <span>1 selected</span>
+          <button type="button" disabled={ownerUnpublishBusy} onClick={() => setOwnerUnpublishIntent({ scope: ownerUnpublishScope, id: selectedOwnerUnpublishId })}>Unpublish</button>
+          <button type="button" disabled={ownerUnpublishBusy} onClick={() => setOwnerUnpublishSelection(null)}>Clear</button>
+        </div>
+      )}
+      <ConfirmDialog
+        open={Boolean(currentOwnerUnpublishIntent)}
+        title="Unpublish selected products?"
+        message="You selected 1 product. This will move them to draft and remove them from public store listings."
+        confirmText={ownerUnpublishBusy ? 'Unpublishing...' : 'Unpublish Selected'}
+        isLoading={ownerUnpublishBusy}
+        onConfirm={confirmOwnerUnpublish}
+        onCancel={() => { if (!ownerUnpublishLock.current) setOwnerUnpublishIntent(null); }}
       />
 
       {outletView === 'products' && showBulkActions && (
