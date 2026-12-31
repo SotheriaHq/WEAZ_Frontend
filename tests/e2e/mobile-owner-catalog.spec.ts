@@ -1511,18 +1511,25 @@ for(const theme of ['light','dark'] as const) for(const width of [390,1363]){
     await expect(size).toHaveAttribute('aria-pressed','false');
     if(width<768)await main.getByText(/Filter and sort ·/).click();
     else{
+      // Tailwind w-12/w-72 are 3rem/18rem; the ordinary web root is 16.5px.
+      const rootRem=await page.locator('html').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+      expect(rootRem).toBeGreaterThan(0);
+      const collapsedWidth=Math.round(rootRem*3);
+      const expandedWidth=Math.round(rootRem*18);
       const collapse=main.getByRole('button',{name:'Collapse filters'});
-      const sidebar=main.locator('aside').filter({has:collapse});
+      // The inner locator is relative to the aside, not to another main.
+      const sidebar=main.locator('aside').filter({has:page.getByRole('button',{name:/^(Collapse|Expand) filters$/})});
+      await expect(sidebar).toHaveCount(1);
       await expect(collapse).toHaveAttribute('aria-expanded','true');
+      await expect.poll(()=>sidebar.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(expandedWidth);
       await collapse.click();
       const expand=main.getByRole('button',{name:'Expand filters'});
       await expect(expand).toHaveAttribute('aria-expanded','false');
-      const collapsedSidebar=main.locator('aside').filter({has:expand});
-      await expect.poll(()=>collapsedSidebar.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(48);
+      await expect.poll(()=>sidebar.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(collapsedWidth);
       await neutral(expand);
       await expand.click();
       await expect(collapse).toHaveAttribute('aria-expanded','true');
-      await expect.poll(()=>sidebar.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(288);
+      await expect.poll(()=>sidebar.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(expandedWidth);
     }
     await expect(jacket).toBeVisible();await expect(dress).toBeVisible();
     const price=main.locator('.aru-price-current').first();
