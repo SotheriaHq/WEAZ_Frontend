@@ -117,6 +117,27 @@ describe('Admin Overview daily signup trend', () => {
     expect(screen.queryByText('Brand Verified')).not.toBeInTheDocument();
   });
 
+  it('keeps both recent activity lists readable without exposing raw target prefixes', async () => {
+    mockTrend(trendResponse('raw'));
+    const productId = 'aaaabbbb-0000-4000-8000-000000000001';
+    const accountId = 'ccccdddd-0000-4000-8000-000000000002';
+    const baseLog = { actorUserId: 'synthetic-admin', actorName: 'Fixture Staff', createdAt: AS_OF, action: 'ADMIN_DISPUTE_RESOLVE' };
+    stats.mockResolvedValue(response({ recentLogs: [
+      { ...baseLog, id: 'named', targetType: 'Order', targetId: 'named-fixture-id', targetName: 'Fixture order 67789266', targetRoute: '/admin/orders' },
+      { ...baseLog, id: 'missing', targetType: 'Product', targetId: productId, targetName: ' ' },
+      { ...baseLog, id: 'private', targetType: 'User', targetId: accountId, targetName: null },
+    ] }));
+    renderOverview();
+    await waitFor(() => expect(screen.getAllByText('Fixture order 67789266')).toHaveLength(2));
+    expect(screen.getAllByText('Reference unavailable')).toHaveLength(2);
+    expect(screen.getAllByText('Account reference hidden')).toHaveLength(2);
+    for (const id of [productId, accountId]) {
+      expect(screen.queryByText(new RegExp(id.slice(0, 8), 'i'))).not.toBeInTheDocument();
+    }
+    fireEvent.click(screen.getAllByRole('button', { name: /Fixture order 67789266/ })[0]);
+    expect(screen.getByTestId('location')).toHaveTextContent('/admin/orders');
+  });
+
   it('loads history independently without delaying the existing Overview cards', async () => {
     trend.mockReturnValue(new Promise(() => {}));
     renderOverview();
