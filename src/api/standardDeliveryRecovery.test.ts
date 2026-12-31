@@ -21,3 +21,23 @@ describe('authoritative standard recovery API',()=>{
   expect(mock.post).toHaveBeenCalledWith('/payment/attempts/'+reference+'/standard-delivery-recovery-decision',{proposalId:proposal.proposalId,choice:'ACCEPT_UPDATED_TERMS'},{signal:s});
  });
 });
+
+describe('modern custom queue disclosure capability on unified quote',()=>{
+ beforeEach(()=>vi.clearAllMocks());
+ it.each([undefined,{addressId:'address',destinationId:'destination',sellers:[{sellerId:'seller',methodId:'method'}]}])('always requests canonical capability with/without standard delivery selection',async selection=>{
+  mock.post.mockResolvedValue({data:{payable:true}});
+  const signal=new AbortController().signal;
+  await paymentApi.quoteUnified('Lagos',signal,selection,{_authScope:7});
+  expect(mock.post).toHaveBeenCalledTimes(1);
+  expect(mock.post).toHaveBeenCalledWith('/payment/quote-unified',{shippingState:'Lagos',customQueueDisclosureVersion:'CUSTOM_QUEUE_WAIT_V1',...(selection ? {standardDeliverySelection:selection} : {})},{_authScope:7,signal});
+ });
+});
+
+it('passes exact custom delivery destination to modern unified quote without recipient or phone',async()=>{
+  mock.post.mockClear().mockResolvedValue({data:{payable:true}});
+  const signal=new AbortController().signal;
+  const destination={street:'Fixture Street',apartment:'2',city:'Ikeja',state:'Lagos',postalCode:'100001',country:'Nigeria'};
+  await paymentApi.quoteUnified('Lagos',signal,undefined,{_authScope:7},destination);
+  expect(mock.post).toHaveBeenCalledTimes(1);
+  expect(mock.post).toHaveBeenCalledWith('/payment/quote-unified',{shippingState:'Lagos',customQueueDisclosureVersion:'CUSTOM_QUEUE_WAIT_V1',customQueueDisclosureDestination:destination},{_authScope:7,signal});
+});
