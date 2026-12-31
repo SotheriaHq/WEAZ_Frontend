@@ -16,7 +16,17 @@ const collections=names.map((title,i)=>({
 const liveProductId='33333333-3333-4333-8333-333333333333';
 const liveProduct={id:liveProductId,brandId,name:'Navy handwoven ceremony garment with a deliberately long readable title',title:'Navy handwoven ceremony garment with a deliberately long readable title',description:'Synthetic product',price:82000,currency:'NGN',totalStock:6,isActive:true,publicationStatus:'PUBLISHED',images:[cover],thumbnail:cover,variants:[],sizes:[],colors:[],brand:{id:brandId,name:'Fixture Atelier',ownerId:brandId,isStoreOpen:true}};
 type UnpublishFixture={draft:boolean;calls:unknown[];unexpectedWrites:string[];nonowner?:boolean;guardRows?:boolean};
-async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded",liveProducts=false,theme?: "light" | "dark",pagedProducts=false,unpublishFixture?:UnpublishFixture){
+type CollectionFlowFixture={unexpectedWrites:string[];requests:{brandPath:string;collectionId:string|null}[]};
+const flowCollectionNames={many:names[0],draft:names[1],single:'One garment collection',empty:'Empty collection'};
+const flowCollections=[
+  {...collections[0],previewImages:[{url:cover},{url:banner},{url:cover.replace('65465e','456654')}]},
+  collections[1],
+  {...collections[0],id:'collection-single',title:flowCollectionNames.single,name:flowCollectionNames.single,linkedProductCount:1,catalogEligibleProductCount:1,previewImages:[{url:cover}]},
+  {...collections[0],id:'collection-empty',title:flowCollectionNames.empty,name:flowCollectionNames.empty,linkedProductCount:0,catalogEligibleProductCount:0,coverImage:undefined,previewImages:[]},
+];
+const flowSecondProduct={...liveProduct,id:'55555555-5555-4555-8555-000000000001',name:'Second synthetic garment',title:'Second synthetic garment',images:[banner],thumbnail:banner};
+const flowStoreDistractor={...liveProduct,id:'55555555-5555-4555-8555-000000000099',name:'Unlinked Store distractor garment',title:'Unlinked Store distractor garment'};
+async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "failed" = "loaded",liveProducts=false,theme?: "light" | "dark",pagedProducts=false,unpublishFixture?:UnpublishFixture,collectionFlow?:CollectionFlowFixture){
   let mode = initialMode;
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify(liveProducts?{sub:brandId,sid:'22222222-2222-4222-8222-222222222222',authVersion:1,role:'User'}:{sub:brandId})).toString('base64url')+'.sig';
   const profile={...user,...(theme?{themePreference:theme}:{}),...(unpublishFixture?.nonowner?{brandMemberships:[{...user.brandMemberships[0],role:'CATALOG_MANAGER',isOwner:false}]}:{})};
@@ -42,22 +52,37 @@ async function installOwnerMocks(page:Page, initialMode: "loaded" | "empty" | "f
       unpublishFixture.draft=true;
       return ok({requestedCount:1,unpublishedCount:1,failedCount:0,successIds:[liveProductId],failures:[]});
     }
-    if(unpublishFixture&&req.method()==='POST'&&path===`/brands/${brandId}/subscription/notice`)return ok({notice:null});
+    if((unpublishFixture||collectionFlow)&&req.method()==='POST'&&path===`/brands/${brandId}/subscription/notice`)return ok({notice:null});
     if(!['GET','HEAD'].includes(req.method())&&!path.endsWith('/auth/refresh')){
-      unpublishFixture?.unexpectedWrites.push(req.method()+' '+path);return route.abort();
+      unpublishFixture?.unexpectedWrites.push(req.method()+' '+path);
+      collectionFlow?.unexpectedWrites.push(req.method()+' '+path);return route.abort();
     }
     if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:profile,...profile});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/brands/'+brandId+'/verification'))return ok({verificationStatus:'APPROVED'});
     if(path.endsWith('/store-collections/user/'+brandId)){
       if(mode==='failed')return route.fulfill({status:500,headers,contentType:'application/json',body:'{"message":"Fixture failure"}'});
-      return ok({items:mode==='empty'?[]:collections,hasNextPage:false});
+      return ok({items:mode==='empty'?[]:collectionFlow?flowCollections:collections,hasNextPage:false});
     }
+    if(collectionFlow&&path.endsWith('/store-collections/collection-1'))return ok({...flowCollections[1],products:[],items:[]});
     if(path.includes('/custom-orders/queue/brands/')) return ok({brandId,counts:{PENDING:0,UP_NEXT:0,ACTIVE:0,IN_DELIVERY:0},capacity:{tierKey:'STANDARD',active:1,inDelivery:1,queueJumpAllowed:false},queueJumpEnabled:false,intakeBlocked:false,intakeAllowed:true,jumpAvailable:false,openOrderCount:0,serverNow:'2026-12-24T10:00:00Z'});
     if(path.endsWith('/brands/'+brandId))return ok(brand);
     if(path.endsWith('/dashboard/analytics'))return ok({currency:'NGN',salesChart:[{date:'2026-12-01',amount:12300}],topProducts:[],recentOrders:[]});
     if(path.endsWith('/dashboard/overview'))return ok({currency:'NGN',totalRevenue:0,totalOrders:0,actionRequired:[]});
+    if(collectionFlow&&/\/brands\/[^/]+\/products$/.test(path)&&!path.endsWith('/brands/'+brandId+'/products')){
+      collectionFlow.requests.push({brandPath:path,collectionId:url.searchParams.get('collectionId')});
+      return route.fulfill({status:404,headers,contentType:'application/json',body:'{"message":"Unknown fixture brand"}'});
+    }
     if(liveProducts&&path.endsWith('/brands/'+brandId+'/products')){
+      if(collectionFlow){
+        const selected=url.searchParams.get('collectionId');
+        collectionFlow.requests.push({brandPath:path,collectionId:selected});
+        if(selected!==null&&!['collection-0','collection-single','collection-empty'].includes(selected)){
+          return route.fulfill({status:404,headers,contentType:'application/json',body:'{"message":"Unknown fixture collection"}'});
+        }
+        const items=selected===null?[flowStoreDistractor]:selected==='collection-0'?[liveProduct,flowSecondProduct]:selected==='collection-single'?[liveProduct]:[];
+        return ok({items,total:items.length,nextCursor:null});
+      }
       if(pagedProducts){
         let rows=Array.from({length:13},(_,i)=>({...liveProduct,id:i===0?liveProductId:`55555555-5555-4555-8555-${String(i).padStart(12,'0')}`,name:`Fixture product ${i+1}`,title:`Fixture product ${i+1}`,...(i===0&&unpublishFixture?.draft?{isActive:false,publicationStatus:'DRAFT'}:{}),...(unpublishFixture?.guardRows&&i===1?{brandId:'99999999-9999-4999-8999-999999999999'}:{}),...(unpublishFixture?.guardRows&&i===2?{brandId:undefined}:{}),...(unpublishFixture?.guardRows&&i===3?{isActive:false,publicationStatus:'DRAFT'}:{})}));
         if(unpublishFixture&&url.searchParams.get('isActive')==='true')rows=rows.filter(row=>row.isActive);
@@ -463,4 +488,124 @@ test.describe('Owner single-product unpublish selection',()=>{
     await expect(page.getByRole('group',{name:'Selected product actions'})).toHaveCount(0);
     expect(fixture.calls).toEqual([]);expect(fixture.unexpectedWrites).toEqual([]);
   });
+});
+
+async function assertCollectionMediaGeometry(page:Page,label:string,expected:number){
+  const group=page.getByRole('group',{name:label,exact:true});
+  await expect(group).toBeVisible();
+  const images=group.locator('img');
+  await expect(images).toHaveCount(expected);
+  await expect.poll(async()=>images.evaluateAll(nodes=>nodes.every(node=>node instanceof HTMLImageElement&&node.complete&&node.naturalWidth>0&&node.naturalHeight>0))).toBe(true);
+  const geometry=await images.evaluateAll(nodes=>nodes.map(node=>{
+    const frame=node.parentElement;
+    if(!frame)throw Error('Missing collection media wrapper');
+    const box=node.getBoundingClientRect(),parent=frame.getBoundingClientRect(),style=getComputedStyle(node);
+    return {fit:style.objectFit,transform:style.transform,w:box.width,h:box.height,parentW:parent.width,parentH:parent.height};
+  }));
+  for(const frame of geometry){
+    expect(frame.fit).toBe('contain');
+    expect(frame.transform).toBe('none');
+    expect(frame.w).toBeGreaterThan(32);
+    expect(frame.h).toBeGreaterThan(32);
+    expect(Math.abs(frame.w-frame.parentW)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.h-frame.parentH)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.w-geometry[0].w)).toBeLessThanOrEqual(2);
+    expect(Math.abs(frame.h-geometry[0].h)).toBeLessThanOrEqual(2);
+  }
+  const bounds=await group.boundingBox();
+  expect(bounds!.width).toBeLessThanOrEqual(665);
+  await noHorizontalOverflow(page);
+}
+
+for(const width of [390,1440,2072]){
+  test(`Studio collection selection and exact browser history at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:880});
+    const flow:CollectionFlowFixture={unexpectedWrites:[],requests:[]};
+    await installOwnerMocks(page,'loaded',true,'light',false,undefined,flow);
+    await page.goto('/studio/store?sort=oldest');await dismissConsent(page);
+    const storeRow=page.getByTestId('studio-store-first-row');
+    await expect(storeRow).toBeVisible({timeout:25000});
+    const originUrl=page.url();
+    await expect(page.getByText(flowStoreDistractor.name,{exact:true})).toBeVisible({timeout:25000});
+    await expect(page.getByText(liveProduct.name,{exact:true})).toHaveCount(0);
+    expect(flow.requests.some(request=>request.brandPath.endsWith('/brands/'+brandId+'/products')&&request.collectionId===null)).toBe(true);
+    const quick=page.getByRole('button',{name:new RegExp(flowCollectionNames.many)}).first();
+    await expect(quick).toBeVisible();await quick.click();
+    await expect(page).toHaveURL(/view=collections/);
+    await expect(page).not.toHaveURL(/collectionId=/);
+    await expect(page.getByRole('heading',{name:'Collections Management',exact:true})).toBeVisible();
+    const indexUrl=page.url();
+    await assertCollectionMediaGeometry(page,`${flowCollectionNames.many} thumbnails`,3);
+    const selection=page.getByRole('button',{name:`View collection ${flowCollectionNames.many}`,exact:true});
+    await selection.click();
+    await expect(page).toHaveURL(/collectionId=collection-0/);
+    await expect(page.getByRole('heading',{name:flowCollectionNames.many,exact:true})).toBeVisible();
+    const detailUrl=page.url();
+    await assertCollectionMediaGeometry(page,`${flowCollectionNames.many} collection preview`,3);
+    const product=page.getByRole('button',{name:`View product ${liveProduct.name}`,exact:true});
+    await expect(product).toBeVisible({timeout:25000});
+    await expect(page.getByRole('button',{name:`View product ${flowSecondProduct.name}`,exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:/^View product /})).toHaveCount(2);
+    await expect(page.getByText(flowStoreDistractor.name,{exact:true})).toHaveCount(0);
+    expect(flow.requests.some(request=>request.brandPath.endsWith('/brands/'+brandId+'/products')&&request.collectionId==='collection-0')).toBe(true);
+    await expect(page.getByRole('button',{name:`Edit product ${liveProduct.name}`,exact:true})).toBeVisible();
+    await product.click();
+    await expect(page).toHaveURL(new RegExp('/studio/store/products/'+liveProductId+'\\?'));
+    await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible({timeout:25000});
+    await expect(page.getByRole('button',{name:'Bag It',exact:true})).toHaveCount(0);
+    await noHorizontalOverflow(page);
+    await page.getByRole('button',{name:'Back to collection',exact:true}).click();
+    await expect(page).toHaveURL(detailUrl);
+    await expect(product).toBeVisible();
+    await product.click();await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible();
+    await page.goBack();await expect(page).toHaveURL(detailUrl);
+    await page.goBack();await expect(page).toHaveURL(indexUrl);
+    await expect(selection).toBeVisible();
+    await page.goBack();await expect(page).toHaveURL(originUrl);
+    await expect(storeRow).toBeVisible();
+    await quick.click();await expect(page).toHaveURL(indexUrl);
+    await selection.click();await expect(page).toHaveURL(detailUrl);
+    await page.getByRole('button',{name:'Back to collections',exact:true}).click();
+    await expect(page).toHaveURL(indexUrl);
+    await page.getByRole('button',{name:'Back to Store',exact:true}).click();
+    await expect(page).toHaveURL(originUrl);
+    expect(flow.requests.every(request=>request.brandPath.endsWith('/brands/'+brandId+'/products'))).toBe(true);
+    expect(flow.unexpectedWrites).toEqual([]);
+  });
+}
+
+test('Studio collection direct fallback, single and empty products, and saved draft editor',async({page})=>{
+  await page.setViewportSize({width:1363,height:900});
+  const flow:CollectionFlowFixture={unexpectedWrites:[],requests:[]};
+  await installOwnerMocks(page,'loaded',true,'light',false,undefined,flow);
+  await page.goto('/studio/store?view=collections&collectionId=collection-single&sort=oldest');
+  await dismissConsent(page);
+  await expect(page.getByRole('heading',{name:flowCollectionNames.single,exact:true})).toBeVisible({timeout:25000});
+  await assertCollectionMediaGeometry(page,`${flowCollectionNames.single} collection preview`,1);
+  await expect(page.getByRole('button',{name:/^View product /})).toHaveCount(1);
+  await expect(page.getByRole('button',{name:`View product ${liveProduct.name}`,exact:true})).toBeVisible();
+  await expect(page.getByText(flowStoreDistractor.name,{exact:true})).toHaveCount(0);
+  expect(flow.requests.some(request=>request.brandPath.endsWith('/brands/'+brandId+'/products')&&request.collectionId==='collection-single')).toBe(true);
+  await page.getByRole('button',{name:'Back to collections',exact:true}).click();
+  await expect(page).toHaveURL(/sort=oldest/);await expect(page).not.toHaveURL(/collectionId=/);
+  await page.getByRole('button',{name:`View collection ${flowCollectionNames.empty}`,exact:true}).click();
+  await expect(page.getByText('No products currently linked to this collection.',{exact:true})).toBeVisible();
+  expect(flow.requests.some(request=>request.brandPath.endsWith('/brands/'+brandId+'/products')&&request.collectionId==='collection-empty')).toBe(true);
+  await expect(page.getByRole('group',{name:`${flowCollectionNames.empty} collection preview`,exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Back to collections',exact:true}).click();
+  await page.getByRole('button',{name:`Open draft ${flowCollectionNames.draft}`,exact:true}).click();
+  await expect(page).toHaveURL(/\/studio\/store\/collections\/new\?collectionId=collection-1&mode=edit/);
+  expect(flow.requests.every(request=>request.brandPath.endsWith('/brands/'+brandId+'/products'))).toBe(true);
+  expect(flow.unexpectedWrites).toEqual([]);
+  await page.goto('/studio/store/products/'+liveProductId+'?collectionId=collection-single&collectionTitle='+encodeURIComponent(flowCollectionNames.single));
+  await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible({timeout:25000});
+  await page.getByRole('button',{name:flowCollectionNames.single,exact:true}).click();
+  await expect(page).toHaveURL(/view=collections&collectionId=collection-single/);
+  await expect(page.getByRole('heading',{name:flowCollectionNames.single,exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Back to collections',exact:true}).click();
+  await expect(page).not.toHaveURL(/collectionId=/);
+  await page.getByRole('button',{name:'Back to Store',exact:true}).click();
+  await expect(page).not.toHaveURL(/view=collections/);
+  expect(flow.requests.every(request=>request.brandPath.endsWith('/brands/'+brandId+'/products'))).toBe(true);
+  expect(flow.unexpectedWrites).toEqual([]);
 });

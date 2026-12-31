@@ -1,6 +1,6 @@
 import { getActiveBrandMembership } from '@/lib/brandAccess';
 import BrandWordmark from '@/components/brand/BrandWordmark';
-import { studioCollectionCardUrl, studioCollectionEditorUrl } from '@/utils/studioCollectionLifecycle';
+import { isStudioStoreReturn, studioCollectionCardUrl, studioCollectionEditorUrl, studioCollectionIndexUrl, studioCollectionProductUrl, studioStoreUrlFromCollections } from '@/utils/studioCollectionLifecycle';
 import useDebounce from '@/hooks/useDebounce';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
 import { getStudioProductsPage } from '@/api/StudioStoreApi';
@@ -760,10 +760,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       return;
     }
 
-    const routeCollectionId = params.get('collectionId');
-    if (routeCollectionId) {
-      setActiveCollectionId(routeCollectionId);
-    }
+    setActiveCollectionId(params.get('collectionId') || null);
   }, [location.search]);
 
   useEffect(() => {
@@ -1678,16 +1675,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
   }, [activeCollection, navigate, outletView]);
 
-  const openCollectionWorkspace = (collectionId?: string) => {
-    if (collectionId) {
-      setActiveCollectionId(collectionId);
-    }
-
-    const params = new URLSearchParams(location.search);
-    params.set('view', 'collections');
-    if (collectionId) params.set('collectionId', collectionId);
-    else params.delete('collectionId');
-    navigate(`/studio/store?${params.toString()}`);
+  const openCollectionWorkspace = () => {
+    navigate(studioCollectionIndexUrl(location.search), {
+      state: { studioCollectionOrigin: location.pathname + location.search },
+    });
   };
 
   const handleOpenCollectionView = (collection: CollectionOption) => {
@@ -1697,20 +1688,32 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       navigate(destination);
       return;
     }
-    setActiveCollectionId(collection.id);
-    navigate(destination, { replace: true });
+    navigate(destination, { state: { studioCollectionIndex: location.pathname + location.search } });
   };
 
   const navigateToStudioProductDetails = (productId: string) => {
     navigate(`/studio/store/products/${productId}/edit`);
   };
 
+  const openLinkedProduct = (product: BackendProduct) => {
+    if (!activeCollection || resolveProductStatus(product) !== 'ACTIVE') {
+      navigateToStudioProductDetails(product.id);
+      return;
+    }
+    navigate(studioCollectionProductUrl(product.id, activeCollection.id, activeCollection.name), {
+      state: { returnTo: location.pathname + location.search, returnLabel: 'Back to collection', studioCollectionProduct: true },
+    });
+  };
+
   const handleCloseActiveCollectionView = () => {
-    setActiveCollectionId(null);
-    const params = new URLSearchParams(location.search);
-    params.set('view', 'collections');
-    params.delete('collectionId');
-    navigate(`/studio/store?${params.toString()}`, { replace: true });
+    const index = studioCollectionIndexUrl(location.search);
+    if (location.state?.studioCollectionIndex === index) navigate(-1);
+    else navigate(index, { replace: true });
+  };
+
+  const handleCloseCollectionIndex = () => {
+    if (isStudioStoreReturn(location.state?.studioCollectionOrigin)) navigate(-1);
+    else navigate(studioStoreUrlFromCollections(location.search), { replace: true });
   };
 
 
@@ -2107,7 +2110,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                     <button
                       key={`${collection.id}-${idx}`}
                       type="button"
-                      onClick={() => openCollectionWorkspace(collection.id)}
+                      onClick={openCollectionWorkspace}
                       onMouseEnter={() => setHoveredCollectionId(collection.id)}
                       onMouseLeave={() => {
                         setHoveredCollectionId((prev) => (prev === collection.id ? null : prev));
@@ -2180,7 +2183,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           <div data-testid="studio-store-first-row" className="flex min-w-0 items-center justify-between gap-1">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
               <h3 className="min-w-0 break-words text-sm font-bold text-theme">Collections</h3>
-              <button type="button" onClick={() => navigate('/studio/store?view=collections')} className="min-h-11 min-w-0 break-words text-left text-xs font-semibold text-theme focus-visible:ring-2 focus-visible:ring-primary">
+              <button type="button" onClick={() => openCollectionWorkspace()} className="min-h-11 min-w-0 break-words text-left text-xs font-semibold text-theme focus-visible:ring-2 focus-visible:ring-primary">
                 Manage collections
               </button>
             </div>
@@ -2309,7 +2312,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
           <header aria-label="Collections management" className="sticky top-0 z-30 border-b border-theme bg-[color:var(--surface-primary)]">
             <div className="flex min-h-14 min-w-0 items-center gap-1.5">
-              <button type="button" onClick={activeCollection ? handleCloseActiveCollectionView : () => navigate('/studio/store')}
+              <button type="button" onClick={activeCollection ? handleCloseActiveCollectionView : handleCloseCollectionIndex}
                 aria-label={activeCollection ? 'Back to collections' : 'Back to Store'}
                 className="grid size-11 shrink-0 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2">
                 <span aria-hidden="true">←</span>
@@ -2453,7 +2456,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                             )}
                           </div>
                         </div>
-                        <div className="mt-auto pt-2">
+                        <div className="pt-2">
                           <button type="button"
                             aria-label={`${isDraft ? 'Open draft' : 'View collection'} ${collection.name}`}
                             className="block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2"
@@ -2470,7 +2473,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 </div>
               )
             ) : activeCollectionProductsLoading ? (
-              <div className={isEmbeddedMobile ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'}>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                 {Array.from({ length: 4 }).map((_, idx) => (
                   <div key={idx} className="h-64 animate-pulse rounded-xl bg-gray-200/70 dark:bg-white/10" />
                 ))}
@@ -2480,13 +2483,14 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 No products currently linked to this collection.
               </div>
             ) : (
-              <div className={isEmbeddedMobile ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'}>
+              <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 xl:grid-cols-4">
                 {activeCollectionProducts.map((product) => (
+                  <article key={product.id} className="min-w-0 max-w-[18rem] overflow-hidden neu-recessed-card lg:rounded-xl">
                   <button
-                    key={product.id}
                     type="button"
-                    onClick={() => navigateToStudioProductDetails(product.id)}
-                    className="overflow-hidden neu-recessed-card text-left transition lg:rounded-xl"
+                    onClick={() => openLinkedProduct(product)}
+                    aria-label={`${resolveProductStatus(product) === 'ACTIVE' ? 'View product' : 'Edit product'} ${product.name}`}
+                    className="block w-full overflow-hidden text-left transition focus-visible:outline focus-visible:outline-2"
                   >
                     {/* Same cover proportion as the catalog card above. */}
                     <IntrinsicMediaFrame sourceKey={JSON.stringify([product.id, product.thumbnail, product.images?.[0], product.media?.[0]?.id])} imageAlt={product.name}
@@ -2513,6 +2517,12 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                       <StudioListingPrice price={product.price} salePrice={product.salePrice} />
                     </div>
                   </button>
+                  {resolveProductStatus(product) === 'ACTIVE' && (
+                    <button type="button" onClick={() => navigateToStudioProductDetails(product.id)}
+                      className="surface-control surface-interactive-hover m-2 mt-0 min-h-10 rounded-lg px-3 text-xs font-semibold"
+                      aria-label={`Edit product ${product.name}`}>Edit</button>
+                  )}
+                  </article>
                 ))}
               </div>
             )}
