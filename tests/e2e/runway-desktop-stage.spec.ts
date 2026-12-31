@@ -1138,3 +1138,102 @@ for(const theme of ['light','dark'] as const) test(`desktop Runway discovery cur
   await expect(selected).not.toHaveAttribute('aria-current','true');
   expect(writes).toEqual([]);
 });
+
+for (const { theme, width } of [{theme:'light',width:1363},{theme:'dark',width:1024}] as const) {
+  test(`Runway emoji category selection matches settled visible section (${theme}, ${width})`,async({page})=>{
+    await page.setViewportSize({width,height:936});
+    await page.emulateMedia({colorScheme:theme});
+    await installMocks(page,false,false,undefined,false,theme);
+    await page.goto('/runway?feedMode=designFocus&anchorDesignId=col-1&anchorMediaId=media-1');
+    const meta=page.getByRole('complementary',{name:'Design information'});
+    await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+    await dismissFixtureConsent(page);
+    const guide=page.getByRole('region',{name:'Runway guide'});
+    if(await guide.isVisible())await guide.getByRole('button',{name:'Skip tour'}).click();
+    const originRoute=page.url();
+    const writes:string[]=[];
+    page.on('request',request=>{
+      const method=request.method();
+      if(!['GET','HEAD','OPTIONS'].includes(method))writes.push(method+' '+new URL(request.url()).pathname);
+    });
+    const trigger=meta.getByRole('button',{name:'Insert emoji'});
+    const input=meta.getByRole('textbox',{name:'Add a comment'});
+    const post=meta.getByRole('button',{name:'Post comment'});
+    const picker=meta.locator('.EmojiPickerReact');
+    await trigger.click();
+    await expect(picker).toBeVisible();
+    // Search is disabled: opening does not transfer focus into the picker.
+    await expect(trigger).toBeFocused();
+    await trigger.press('Escape');
+    await expect(picker).toHaveCount(0);
+    await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+    await expect(trigger).toBeFocused();
+    await expect(page).toHaveURL(originRoute);
+    await trigger.click();
+    await expect(picker).toBeVisible();
+    const nav=picker.getByRole('tablist',{name:'Category navigation'});
+    const body=picker.locator('.epr-body');
+    await expect(body).toBeVisible();
+    const categories=[
+      ['Animals & Nature','animals_nature'],
+      ['Food & Drink','food_drink'],
+      ['Travel & Places','travel_places'],
+      ['Activities','activities'],
+      ['Objects','objects'],
+      ['Symbols','symbols'],
+      ['Flags','flags'],
+      ['Smileys & People','smileys_people'],
+    ] as const;
+    async function assertSettled(label:string,key:string) {
+      const tab=nav.getByRole('tab',{name:label,exact:true});
+      await expect(tab).toHaveAttribute('aria-selected','true');
+      await page.evaluate(async()=>{for(let i=0;i<4;i++)await new Promise<void>(r=>requestAnimationFrame(()=>r()));});
+      await expect(tab).toHaveAttribute('aria-selected','true');
+      await expect(nav.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
+      await expect.poll(()=>body.evaluate((el,category)=>{
+        const section=Array.from(el.querySelectorAll<HTMLElement>('.epr-emoji-category[data-name]')).find(n=>n.getAttribute('data-name')===category);
+        if(!section)return false;
+        const viewport=el.getBoundingClientRect();
+        return Array.from(section.querySelectorAll<HTMLElement>('button.epr-emoji, button[aria-label]')).some(button=>{
+          const rect=button.getBoundingClientRect();
+          return rect.width>0&&rect.height>0&&rect.bottom>viewport.top+1&&rect.top<viewport.bottom-1;
+        });
+      },key)).toBe(true);
+      await expect(tab).toHaveAttribute('aria-selected','true');
+    }
+    for(const [label,key] of categories){
+      const tab=nav.getByRole('tab',{name:label,exact:true});
+      await tab.click();
+      await assertSettled(label,key);
+    }
+    const animals=nav.getByRole('tab',{name:'Animals & Nature',exact:true});
+    await animals.focus();await animals.press('Enter');await assertSettled('Animals & Nature','animals_nature');
+    const food=nav.getByRole('tab',{name:'Food & Drink',exact:true});
+    await food.focus();await food.press('Space');await assertSettled('Food & Drink','food_drink');
+    // Use a real browser wheel, not a programmatic scrollTop assignment.
+    const delta=await body.evaluate(el=>{
+      const target=el.querySelector<HTMLElement>('[data-name="animals_nature"]');
+      if(!target)throw Error('Animals category missing');
+      return Math.round(target.getBoundingClientRect().top-el.getBoundingClientRect().top+4);
+    });
+    expect(delta).toBeLessThan(0);
+    await body.hover();await page.mouse.wheel(0,delta);
+    await assertSettled('Animals & Nature','animals_nature');
+    await expect(input).toHaveValue('');
+    await expect(post).toBeDisabled();
+    await animals.focus();await animals.press('Escape');
+    await expect(picker).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(page).toHaveURL(originRoute);
+    const rail=page.getByRole('complementary',{name:'Discover more designs'});
+    await rail.getByRole('button',{name:'Buba Set'}).click();
+    await expect(meta.getByRole('heading',{name:'Buba Set'})).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(originRoute);
+    await expect(meta.getByRole('heading',{name:'Adire Coat'})).toBeVisible();
+    await expect(picker).toHaveCount(0);
+    await expect(input).toHaveValue('');
+    await expect(post).toBeDisabled();
+    expect(writes).toEqual([]);
+  });
+}
