@@ -482,7 +482,7 @@ const AdminDashboard: React.FC = () => {
               <div className="divide-y divide-gray-100/80 dark:divide-white/5">
                 {recentLogs.slice(0, 6).map((log) => {
                   const { verb } = humanAction(log.action, log.verificationDecisionStatus);
-                  const targetLabel = log.targetName || (log.targetId ? `${log.targetId.slice(0, 8)}...` : '');
+                  const targetLabel = log.targetName?.trim() || (log.targetId ? (log.targetType?.trim().toLowerCase() === 'user' ? 'Account reference hidden' : 'Reference unavailable') : '');
                   const shouldShowTarget = log.action !== 'USER_SIGNUP' && Boolean(targetLabel) && targetLabel !== log.actorName;
                   return (
                     <button
@@ -536,7 +536,7 @@ const AdminDashboard: React.FC = () => {
             ) : recentLogs?.length ? (
               recentLogs.slice(0, 5).map((log, index) => {
                 const { label } = humanAction(log.action, log.verificationDecisionStatus);
-                const targetLabel = log.targetName || (log.targetId ? `${log.targetId.slice(0, 8)}...` : '');
+                const targetLabel = log.targetName?.trim() || (log.targetId ? (log.targetType?.trim().toLowerCase() === 'user' ? 'Account reference hidden' : 'Reference unavailable') : '');
                 const shouldShowTarget = log.action !== 'USER_SIGNUP' && Boolean(targetLabel) && targetLabel !== log.actorName;
                 return (
                   <button

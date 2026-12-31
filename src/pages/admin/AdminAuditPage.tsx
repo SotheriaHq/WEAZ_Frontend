@@ -243,7 +243,7 @@ const AdminAuditPage: React.FC = () => {
             const isExpanded = expandedId === log.id;
             const route = log.targetId ? targetRoute(log) : null;
             const actorName = log.actor ? `${log.actor.firstName ?? ''} ${log.actor.lastName ?? ''}`.trim() : '';
-            const actorLabel = actorName || `Staff member ${log.actorUserId.slice(0, 8)}`;
+            const actorLabel = actorName || 'Staff member (name unavailable)';
             const targetName = log.targetLabel?.trim();
 
             return (

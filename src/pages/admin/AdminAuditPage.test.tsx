@@ -30,11 +30,13 @@ describe('Audit Log free search',()=>{
     expect(list.mock.calls.every(([query])=>!('action' in query))).toBe(true);
   });
   it('names the staff member and the item when the server sends them, and says so when it does not',async()=>{
-    list.mockResolvedValue(result([{...row,id:'log-2',actor:{email:'a@example.test',firstName:'Fixture',lastName:'Person'},targetLabel:'Fixture Kaftan'},row]));
+    const unknownActor = 'ddddeeee-0000-4000-8000-000000000001';
+    list.mockResolvedValue(result([{...row,id:'log-2',actor:{email:'a@example.test',firstName:'Fixture',lastName:'Person'},targetLabel:'Fixture Kaftan'},{...row,actorUserId:unknownActor,actor:{firstName:' ',lastName:' '}}]));
     render(<MemoryRouter><AdminAuditPage/></MemoryRouter>);
     expect(await screen.findByText('Fixture Person')).toBeInTheDocument();
     expect(screen.getByText(/Fixture Kaftan/)).toBeInTheDocument();
-    expect(screen.getByText('Staff member fixture-')).toBeInTheDocument();
+    expect(screen.getByText('Staff member (name unavailable)')).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(unknownActor.slice(0,8),'i'))).not.toBeInTheDocument();
   });
   it('keeps named targets human-readable and shows neutral unresolved or privacy-hidden references without leaking identifiers',async()=>{
     const unresolved='aaaaaaaa-0000-4000-8000-000000000001';
