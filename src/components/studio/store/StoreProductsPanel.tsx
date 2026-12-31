@@ -2747,7 +2747,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                           }}
                           onClick={(e) => e.stopPropagation()}
                           onKeyDown={(e) => e.stopPropagation()}
-                          className="h-5 w-5 cursor-pointer rounded border-gray-500 bg-white accent-[#525252] shadow-md focus-visible:ring-2 focus-visible:ring-primary dark:accent-[#d4d4d4]"
+                          className="h-5 w-5 cursor-pointer rounded border-gray-500 bg-white accent-neutral-600 shadow-md focus-visible:ring-2 focus-visible:ring-primary dark:accent-neutral-300"
                         />
                       </label>
                     )}
