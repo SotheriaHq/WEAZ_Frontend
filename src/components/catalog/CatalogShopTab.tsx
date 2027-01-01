@@ -1,3 +1,4 @@
+import { useProductLayerNavigation } from '@/components/catalog/productLayerNavigation';
 import { memo, useState, useEffect, useMemo, useTransition, useCallback, useRef, useLayoutEffect, useSyncExternalStore } from 'react';
 import { needsDarkMark, resolveColorSwatch } from '@/utils/colorSwatch';
 import { PanelLeftClose } from 'lucide-react';
@@ -190,6 +191,7 @@ function CatalogShopTabSession({
   compactMobile = false,scope,sessionScope,identity,
 }: CatalogShopTabProps&{scope:string;sessionScope:number;identity:string|null}) {
   const navigate = useNavigate();
+  const { open: openLayer } = useProductLayerNavigation();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -379,6 +381,7 @@ function CatalogShopTabSession({
   }, [location.state, navigate, searchParams, setSearchParams]);
 
   const openStoreProduct = useCallback((product: StoreProduct, context: 'store' | 'collection') => {
+    if (!isOwner && openLayer(product.id, context === 'collection' && requestedCollectionId ? { collectionId: requestedCollectionId } : undefined)) return;
     collectionProductReturnRef.current = context === 'collection' && requestedCollectionId && featuredTargetRef.current
       ? captureCollectionProductReturn(featuredTargetRef.current, requestedCollectionId, product.id, sessionScope, identity)
       : null;
@@ -390,7 +393,7 @@ function CatalogShopTabSession({
       next.set('productId', product.id);
       if (context === 'store') next.delete('collectionId');
     });
-  }, [pushStoreDetail, requestedCollectionId, sessionScope, identity]);
+  }, [pushStoreDetail, requestedCollectionId, sessionScope, identity, isOwner, openLayer]);
 
   // A nested product temporarily hides (rather than unmounts) its collection.
   // Restore only the same in-page opener on its actual product-to-collection return,

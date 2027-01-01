@@ -30,7 +30,7 @@ export const SKIP_PATH_PREFIXES = [
 export const isGenderPromptSuppressedPath = (pathname: string): boolean =>
   SKIP_PATH_PREFIXES.some((path) => pathname.startsWith(path));
 
-export const GenderPrompt: React.FC = () => {
+export const GenderPrompt: React.FC<{ deferred?: boolean }> = ({ deferred = false }) => {
   const dispatch = useDispatch();
   const location = useLocation();
   const user = useSelector((state: RootState) => state.user.profile);
@@ -47,6 +47,7 @@ export const GenderPrompt: React.FC = () => {
     Boolean(user?.id) &&
     needsGenderPrompt(user) &&
     !hidden &&
+    !deferred &&
     embedded !== 'mobile-app';
 
   const handleSelect = useCallback(

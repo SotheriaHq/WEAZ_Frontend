@@ -1,3 +1,4 @@
+import { useProductLayerNavigation } from '@/components/catalog/productLayerNavigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -23,6 +24,7 @@ export function useMarketItemOpener({
   beforeNavigate: () => void;
 }) {
   const navigate = useNavigate();
+  const { open: openLayer } = useProductLayerNavigation();
   const dispatch = useDispatch();
   const bagOpen = useSelector(selectCartIsDrawerOpen);
   const [selected, setSelected] = useState<MarketplaceProduct | null>(null);
@@ -76,6 +78,7 @@ export function useMarketItemOpener({
         flush();
         beforeNavigate();
         if (product) {
+          if (openLayer(product.id, undefined, opener)) return;
           returnFocusRef.current = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
           setSelected(product);
           return;
@@ -83,7 +86,7 @@ export function useMarketItemOpener({
         const href = marketItemHref(item);
         if (href) navigate(href);
       },
-    [beforeNavigate, flush, navigate, track],
+    [beforeNavigate, flush, navigate, openLayer, track],
   );
 
   const overlay = !bagOpen ? (

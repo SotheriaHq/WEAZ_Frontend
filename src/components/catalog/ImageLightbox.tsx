@@ -1,6 +1,7 @@
-import { useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback, useRef, useContext } from 'react';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { OverlayPortal, OverlayIsolationScope } from '@/components/ui/OverlayPortal';
 import useSignedFileUrl from '@/hooks/useSignedFileUrl';
 import MediaRenderer from '@/components/media/MediaRenderer';
 import { useOverlayBackClose } from '@/hooks/useOverlayBackClose';
@@ -96,6 +97,7 @@ export default function ImageLightbox({
   onNext,
   onSelectIndex,
 }: ImageLightboxProps) {
+  const isolationScope = useContext(OverlayIsolationScope);
   useOverlayBackClose(true, onClose);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap({active: true, containerRef: dialogRef, onEscape: onClose, initialFocusSelector: '[aria-label="Close lightbox"]', preventFocusScroll: true});
@@ -265,5 +267,5 @@ export default function ImageLightbox({
     </div>
   );
 
-  return createPortal(lightboxContent, document.body);
+  return isolationScope ? <OverlayPortal>{lightboxContent}</OverlayPortal> : createPortal(lightboxContent, document.body);
 }
