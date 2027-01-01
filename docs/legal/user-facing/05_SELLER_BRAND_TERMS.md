@@ -28,8 +28,8 @@ To preserve marketplace security, combat fraud, and comply with Central Bank of 
 2. **Five-point document and workshop submission**:
     1. Workshop photo 1 (production facility or machinery);
     2. Workshop photo 2 (raw materials or cutting tables);
-    3. Government ID / NIN (`verificationNinKey`);
-    4. Business registration / CAC certificate (`verificationCacKey`);
+    3. Government ID / NIN;
+    4. Business registration / CAC certificate;
     5. Physical workshop address and production volume.
 3. **ARU merchant verification review**, within a 24–72 hour SLA, closing one of two ways:
     * **Approved**: your storefront goes live and payouts are enabled;
@@ -43,9 +43,9 @@ To preserve marketplace security, combat fraud, and comply with Central Bank of 
 5. **Production Capacity & Client Volume Estimate**: Documented monthly order fulfillment capacity and historical clientele metrics.
 
 ### 2.2. Verification Statuses
-* `PENDING`: Application received and assigned to the merchant compliance queue;
-* `APPROVED`: Storefront activated, product listings published to Market discovery, and settlement payouts enabled;
-* `REJECTED`: Application denied due to illegible documentation, unverified identity, or insufficient workshop evidence. A specific rejection notice with remediation instructions will be sent to the registered email.
+* **Pending**: Application received and assigned to the merchant compliance queue;
+* **Approved**: Storefront activated, product listings published to Market discovery, and settlement payouts enabled;
+* **Rejected**: Application denied due to illegible documentation, unverified identity, or insufficient workshop evidence. A specific rejection notice with remediation instructions will be sent to the registered email.
 
 ### 2.3. Physical Verification (Stage Two)
 After ARU accepts a Brand's documents, verification is completed by a physical check of the Brand's workspace. A ARU verification agent offers at least two appointment times; the Brand chooses one, may ask for a different one of the offered times (at most two reschedules), or may decline, which ends the attempt. A Brand on the free plan may instead complete this step by live video call — because none of the offered days suits it, or by preference — showing its workspace, tools and work in progress; the agent sends the call times with a call link. Brands on a paid plan are verified in person. In either form the agent records at least three pieces of evidence before deciding; on a video call that evidence is screenshots taken during the call. Verification is approved only when this step passes.
@@ -55,7 +55,7 @@ After ARU accepts a Brand's documents, verification is completed by a physical c
 ## 3. Brand Account Governance, Staff Permissions, and Liability
 
 1. **Authority Warranty**: The individual registering the Brand account represents and warrants that they possess full legal authority to enter into commercial contracts on behalf of the Brand entity;
-2. **Staff Role Delegations**: Brand owners may delegate administrative, catalog management, and customer support permissions to team members via the Brand Workspace (`BrandMember` roles). The Brand owner remains strictly liable for all actions, communications, listings, and contractual commitments executed by delegated staff;
+2. **Staff Role Delegations**: Brand owners may delegate administrative, catalog management, and customer support permissions to team members via the Brand Workspace (staff roles). The Brand owner remains strictly liable for all actions, communications, listings, and contractual commitments executed by delegated staff;
 3. **Security of Credentials**: Brands must enforce multi-factor authentication (MFA) across all staff accounts. ARU is not liable for unauthorized payouts or catalog alterations resulting from compromised merchant credentials.
 
 ### 3.1. Staff Account Lifecycle and Access Revocation

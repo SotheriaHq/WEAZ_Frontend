@@ -89,7 +89,7 @@ Upon verified carrier delivery to your designated shipping address, our dual-tie
 1. **72-Hour Buyer Inspection Window**: You have seventy-two (72) hours from the verified carrier drop-off timestamp to inspect your garment, try on bespoke fits, and verify fabric/craftsmanship.
 2. **Filing a Dispute**: If an issue exists, you must tap **"Report an Issue / Dispute"** in the order screen or email `disputes@{{LEGAL_EMAIL_DOMAIN}}` before the 72-hour window expires, attaching clear photographic evidence. This immediately freezes escrow disbursement.
 3. **Buyer Early Confirmation**: If you are delighted with the delivered item, you may tap **"Confirm Delivery & Accept Fit"** at any time to release escrow funds immediately to the designer.
-4. **Administrative 7-Day Maximum Auto-Release (`DEFAULT_SEED_AUTO_RELEASE_DAYS = 7`)**: To ensure merchant cashflow certainty when buyers fail to open the app or confirm delivery, platform settlement engines automatically finalize and release funds to the seller seven (7) calendar days following verified carrier delivery, provided no dispute has been lodged during the initial inspection period. Once released, claims must be directed to merchant warranty support.
+4. **Administrative 7-Day Maximum Auto-Release**: To ensure merchant cashflow certainty when buyers fail to open the app or confirm delivery, platform settlement engines automatically finalize and release funds to the seller seven (7) calendar days following verified carrier delivery, provided no dispute has been lodged during the initial inspection period. Once released, claims must be directed to merchant warranty support.
 
 
 ---

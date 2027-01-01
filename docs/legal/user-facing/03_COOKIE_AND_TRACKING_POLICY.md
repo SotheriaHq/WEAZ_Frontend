@@ -23,7 +23,7 @@ When we refer to "Cookies and Storage Technologies," we encompass five distinct 
 2. **Web Storage API (`localStorage` & `sessionStorage`)**: Standardized HTML5 key-value client storage persisting data locally with domain-scoped sandboxing.
 3. **Mobile Hardware Keychains (`expo-secure-store`)**: Hardware-backed cryptographic vaults on mobile operating systems (**iOS Keychain** and **Android KeyStore / EncryptedSharedPreferences**).
 4. **Sandboxed Mobile App Storage (`AsyncStorage`)**: React Native sandboxed document storage for query cache persistence and local signal queues.
-5. **In-App WebView Session Bridges**: Cryptographically isolated webview containers (`useStudioNativeNavBridge` / `useEmbeddedSurface`) bridging authenticated mobile states to merchant studio interfaces.
+5. **In-App WebView Session Bridges**: Cryptographically isolated webview containers bridging authenticated mobile states to merchant studio interfaces.
 
 ### 1.3. Fundamental Tracking & Privacy Commitments
 * **Zero Third-Party Advertising Pixels**: ARU **does not** deploy third-party behavioral advertising trackers (such as Meta Pixel, TikTok Pixel, Google Ads Remarketing, or Criteo tags) that follow your browsing across external websites.
@@ -75,7 +75,7 @@ These cookies and storage elements are technically mandatory for the platform to
   * **CSRF Shield**: Because it is flagged `SameSite=Strict`, browsers will not attach the cookie to cross-site requests originating from external websites.
 * **Mobile Hardware Security (`WIEZ_ACCESS_TOKEN` / `WIEZ_REFRESH_TOKEN`)**:
   * On iOS and Android physical hardware, session keys are stored in encrypted hardware enclaves via `expo-secure-store`. Tokens are inaccessible to other mobile apps installed on the device.
-* **Legal Acceptance Signatures (`LegalAcceptance`)**:
+* **Legal Acceptance Signatures**:
   * Proof of the policy versions you accepted is recorded on our servers, not in your browser, and is checked during checkout, store publishing, and custom design commissioning.
 
 ### 3.2. Category 2: Functional, Commerce & Custom Tailoring Storage
@@ -102,7 +102,7 @@ To ensure instant navigation and smooth 60fps media scrolling across fashion loo
 
 ---
 
-## 4. First-Party Telemetry & Discovery Signals (`marketSignalQueue`)
+## 4. First-Party Telemetry & Discovery Signals
 
 ARU utilizes a proprietary, client-side first-party telemetry system to optimize the Runway discovery feed and catalog ranking:
 
@@ -131,7 +131,7 @@ exact number of seconds you spent on an item is never stored.
 ### 4.2. Buffer Management, Compaction, and Backoff
 * **Client-Side Queue Storage (`wiez.market.signalQueue.v1`)**: Buffered in `localStorage` / `AsyncStorage` with a hard limit of 100 events to protect device memory.
 * **De-duplication Window (`wiez.market.signalRecent.v1`)**: Rapid repeated impressions (such as scrolling past the same lookbook multiple times within 30 seconds) are automatically suppressed.
-* **Batch Flushing**: Signals are flushed to the backend in batches of up to 25 events every 5,000 milliseconds (`flushWebMarketSignals`).
+* **Batch Flushing**: Signals are flushed to the backend in batches of up to 25 events every 5,000 milliseconds.
 * **Exponential Backoff Retry**: If a network interruption occurs, the client retries failed batches with exponential backoff (base 2s, maximum 60s, up to 5 attempts) before dropping stale signals older than 24 hours.
 * **Zero External Syndication**: Signals are transmitted directly to ARU API clusters and are never shared with or sold to third-party ad exchanges.
 
@@ -145,7 +145,7 @@ The native mobile application adheres to strict platform security guidelines:
 * **Android Private Storage**: App data is stored within private internal storage with Unix file permissions restricting access exclusively to the ARU process UID.
 
 ### 5.2. Brand Studio Embedded WebView Bridge
-When a mobile designer opens merchant tools, financial dashboards, or advanced lookbook editors (`useStudioNativeNavBridge` / `useEmbeddedSurface`):
+When a mobile designer opens merchant tools, financial dashboards, or advanced lookbook editors:
 * The native app securely synchronizes the authenticated session state into the embedded WebView (`WKWebView` on iOS, `Android System WebView` on Android).
 * **Isolation Guarantee**: The WebView session is completely isolated within the ARU app container. It does not share cookies, browsing history, or storage with external mobile web browsers (such as Safari or Chrome).
 
@@ -157,7 +157,7 @@ When a mobile designer opens merchant tools, financial dashboards, or advanced l
 **We do not deploy advertising or retargeting pixels, and we do not take part in cross-site ad networks.** On the web, the following third-party services run only after you allow analytics, and only where we have enabled them:
 * **Google Analytics 4 (Google LLC)**: aggregate page-view statistics. We switch off advertising features, Google signals, and ad personalization. Before a page address reaches Google, we remove query strings and replace account, order, and link identifiers, tokens, and email addresses.
 * **Cloudflare Web Analytics (Cloudflare, Inc.)**: aggregate page-load and performance statistics. Cloudflare states that this service does not use cookies or local storage.
-* **Sentry performance tracing** (web and app): measures how quickly screens respond. Sentry **error** reports are essential and do not depend on this choice. They set no cookies, carry no personal data (`sendDefaultPii` is disabled), and have identifiers and tokens removed from addresses.
+* **Sentry performance tracing** (web and app): measures how quickly screens respond. Sentry **error** reports are essential and do not depend on this choice. They set no cookies, carry no personal data, and have identifiers and tokens removed from addresses.
 
 If you turn Analytics off on the web, we stop these services, delete the Google Analytics cookies, the anonymous browser ID, and any queued discovery signals, and reload the page so nothing already loaded keeps running. In the app, turning analytics off stops performance tracing and deletes the install ID and any queued discovery signals.
 

@@ -35,7 +35,7 @@ In compliance with mobile platform store guidelines and global privacy standards
 2. Select **Security & Privacy** > **Account Management**;
 3. Tap **Delete Account**;
 4. Review the transaction and escrow disclosures, enter your current password, and confirm by typing the required confirmation phrase ("DELETE");
-5. Upon confirmation, the app executes immediate session termination, clearing local tokens from the device's hardware enclave (`expo-secure-store`).
+5. Upon confirmation, the app executes immediate session termination, clearing local tokens from the device's hardware enclave.
 
 ### 2.2. Web Platform & Dedicated Deletion Portal
 Users without active access to mobile devices may initiate deletion via the web portal at [{{LEGAL_WEB_DOMAIN}}/account/delete](https://{{LEGAL_WEB_DOMAIN}}/account/delete) or by emailing a verified deletion request to `privacy@{{LEGAL_EMAIL_DOMAIN}}`.
@@ -64,10 +64,10 @@ Under Nigerian corporate law (CAMA 2020), anti-money laundering statutes (SCUML)
 
 1. **An active user account.**
 2. **Immediate token revocation**, once you initiate deletion and pass the security checks: refresh tokens are purged and biometric keys are invalidated.
-3. **Identifier replacement**, in a single database transaction (`deleteOwnAccount()`):
+3. **Identifier replacement**, in a single database transaction:
     * email replaced with an anonymous, non-routable placeholder address;
-    * username replaced with `deleted_{timestamp}`;
-    * password hash nullified and credential status set to `DEACTIVATED`;
+    * username replaced with a deleted-account placeholder containing the deletion timestamp;
+    * password hash nullified and credential status set to deactivated;
     * profile PII purged — phone, addresses, avatars, and sizing profiles.
 4. **An irreversibly anonymized node** remains in the historical financial ledger.
 
@@ -78,7 +78,7 @@ Under Nigerian corporate law (CAMA 2020), anti-money laundering statutes (SCUML)
 4. **Marketing & Telemetry**: Notification preferences, push tokens (FCM/APNS), and active market signal tracking queues.
 
 ### 4.2. What Is Pseudonymized:
-1. **User Table Record**: The database record remains structurally intact to preserve foreign-key relational integrity in order ledgers, but the `email` is overwritten with `deleted+{timestamp}-{id}@wiez.local`, the `username` is overwritten with `deleted_{timestamp}`, and `status` is permanently set to `DEACTIVATED`;
+1. **User Table Record**: The database record remains structurally intact to preserve foreign-key relational integrity in order ledgers, but the email is overwritten with a non-routable deleted-account placeholder containing the deletion timestamp and account identifier, the username is overwritten with a deleted-account placeholder containing the deletion timestamp, and the account status is permanently set to deactivated;
 2. **Public Reviews & Ratings**: Product reviews authored by the user remain visible to assist other buyers, but the author attribution is permanently replaced with "Verified ARU Shopper" and all links to the profile are removed.
 
 ---
@@ -86,7 +86,7 @@ Under Nigerian corporate law (CAMA 2020), anti-money laundering statutes (SCUML)
 ## 5. Brand Storefronts, Products, and Collaborative Workspaces
 
 When a Brand Owner or Designer initiates account deletion:
-1. **Digital Storefront Deactivation**: The Brand's public storefront (`{{LEGAL_WEB_DOMAIN}}/@brandname`) is immediately taken offline (`isStoreOpen: false`);
+1. **Digital Storefront Deactivation**: The Brand's public storefront (`{{LEGAL_WEB_DOMAIN}}/@brandname`) is immediately taken offline;
 2. **Product Unlisting**: All active ready-to-wear products and bespoke custom service listings are unlisted from the Market and search index;
 3. **Runway Portfolio Handling**: Public runway lookbooks authored by the Brand are unlinked from search discovery and archived;
 4. **Collaborative Collections**: For shared collections featuring co-designers, primary ownership must be transferred to a verified co-creator prior to deletion. If no transfer occurs, the shared collection is converted to an unlisted archive.
@@ -125,7 +125,7 @@ Upon processing a deletion request, ARU automatically propagates deletion instru
 
 ### 8.1. 30-Day Soft Deactivation & Reactivation Window
 * **30-Day Cooling-Off Period**: When you submit an account closure request, your account enters an immediate **30-day soft deactivation status**. During this window, your profile and listings are completely hidden from public view and sessions are terminated;
-* **Submitting a Reactivation Request**: If you change your mind within thirty (30) calendar days, you may log in and submit an **Account Reactivation Request (`AccountReactivationRequest`)** or email `privacy@{{LEGAL_EMAIL_DOMAIN}}` from your registered email address to restore your account, active bag, and saved fitting cards without loss of data;
+* **Submitting a Reactivation Request**: If you change your mind within thirty (30) calendar days, you may log in and submit an **Account Reactivation Request** or email `privacy@{{LEGAL_EMAIL_DOMAIN}}` from your registered email address to restore your account, active bag, and saved fitting cards without loss of data;
 * **Permanent Pseudonymization**: If no reactivation request is submitted within thirty (30) days, the system executes final, irreversible cryptographic pseudonymization as detailed in Section 4.
 
 ### 8.2. Irreversibility & Re-Registration

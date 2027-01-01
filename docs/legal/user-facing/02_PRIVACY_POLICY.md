@@ -119,7 +119,7 @@ Brand owners submit: (a) Corporate Affairs Commission (CAC) incorporation certif
 All Brand KYC documents are uploaded via cryptographically signed temporary URLs directly into private, access-restricted Cloudflare R2 storage vaults encrypted at rest with **AES-256 bit encryption**.
 
 ### 5.3. Public API Mathematical Redaction
-To protect Brand owners from identity theft, our public backend APIs (`GET /brands/:id`, `GET /brands/username/:handle`) strictly redact all corporate registration numbers, TINs, owner personal emails, and banking coordinates for all public visitor requests.
+To protect Brand owners from identity theft, our public brand-profile lookups by brand ID or username strictly redact all corporate registration numbers, TINs, owner personal emails, and banking coordinates for all public visitor requests.
 
 ### 5.4. Physical Verification Evidence
 To complete verification, a ARU agent checks the Brand's workspace in person or, for Brands on the free plan who choose it, on a live video call. The agent records photographs or screenshots of the workspace, tools and work in progress, which may incidentally show people present. ARU uses this evidence only to decide and defend the verification decision, stores it with the Brand's verification records under the same access controls as other KYC records, and keeps it for as long as those records are kept. Video calls take place on a third-party meeting service whose link the agent provides; ARU does not record the call's audio or video — only the screenshots the agent saves as evidence.
@@ -186,7 +186,7 @@ We do not currently route your payment data to any other gateway. If we enable a
 We do not send SMS messages and we use no SMS provider. Phone numbers are stored for contact and delivery purposes only.
 
 ### 8.4. Reliability & Error Monitoring
-* **Sentry**: application error and performance monitoring, so faults can be diagnosed. Configured NOT to attach personal data to reports (`sendDefaultPii` is disabled); it receives technical diagnostics such as stack traces, request routes, and device or browser type. On the web and in the app, query strings, tokens, identifiers, and email addresses are removed from addresses before a report is sent, and performance tracing runs only if you allow analytics.
+* **Sentry**: application error and performance monitoring, so faults can be diagnosed. Configured NOT to attach personal data to reports; it receives technical diagnostics such as stack traces, request routes, and device or browser type. On the web and in the app, query strings, tokens, identifiers, and email addresses are removed from addresses before a report is sent, and performance tracing runs only if you allow analytics.
 
 ### 8.5. Sign-In and Optional Analytics
 * **Google LLC (Google Sign-In)**: verifies your identity when you choose **Continue with Google**. Receives what your browser sends to Google's sign-in service, and returns your name, email address, and profile photo to us.
@@ -204,9 +204,9 @@ ARU deploys multi-layered technical and organizational security controls:
 | **1. In-Transit Encryption** | TLS 1.3 / HTTPS across all web domains and mobile APIs. |
 | **2. At-Rest Encryption** | AES-256 bit encryption across databases & object storage. |
 | **3. Credential Hashing** | **Argon2id**, the memory-hard algorithm recommended by OWASP, with a per-credential salt. Applied to account passwords, one-time verification codes, and payout authorization codes alike. |
-| **4. Mobile Device Security** | JWT tokens stored in **iOS Keychain** & **Android KeyStore** via hardware-isolated `expo-secure-store`. |
+| **4. Mobile Device Security** | JWT tokens stored in **iOS Keychain** & **Android KeyStore** via hardware-isolated secure mobile storage. |
 | **5. Media Access Controls** | Private attachments and KYC files protected via HMAC-SHA256 pre-signed temporary URLs expiring within minutes. |
-| **6. Legal Acceptance Audit Trail** | Cryptographically logged `LegalAcceptance` database rows recording document key, version, timestamp, IP, & device. |
+| **6. Legal Acceptance Audit Trail** | Cryptographically logged legal acceptance records recording document key, version, timestamp, IP, & device. |
 
 ---
 
@@ -269,7 +269,7 @@ Security researchers who discover potential vulnerabilities in ARU's infrastruct
 When you request account deletion via Settings (`/settings/delete-account`):
 1. **Public Eradication**: Your public profile, Runway posts, video lookbooks, comments, likes, and bookmarks are immediately removed from public display.
 2. **Session Revocation**: All active JWT refresh tokens and password credentials are invalidated.
-3. **Identifier Pseudonymization**: Your active email is converted into an anonymous, non-routable placeholder address and your @username is randomized (`deleted_timestamp`).
+3. **Identifier Pseudonymization**: Your active email is converted into an anonymous, non-routable placeholder address and your @username is randomized using a deletion timestamp.
 4. **Discovery Data**: Your taste profile and regional opt-in are deleted. Market activity events are deleted by our retention process, and server-side recent searches expire within 30 days. Discovery details kept with past orders (such as the section an item was bought from) remain only as part of the commercial record and are never used for personalisation again.
 5. **Commerce & Ledger Preservation**: Past order ledgers, escrow settlement records, and dispute archives remain preserved in an archived, pseudonymized state to satisfy tax, audit, and legal defense requirements.
 
