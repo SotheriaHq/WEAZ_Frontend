@@ -174,7 +174,7 @@ function StoreFilterDrawerPanel({ title, groups, search = '', onSearchChange, on
                       onClick={() => setDraft((prev) => ({ ...prev, [group.key]: option.value }))}
                       className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--wiez-border-focus)] ${
                         selected
-                          ? 'bg-[color:var(--wiez-action-brand)] text-white'
+                          ? 'bg-black/10 text-[color:var(--wiez-text-primary)] dark:bg-white/20'
                           : 'bg-black/[0.05] text-[color:var(--wiez-text-primary)] hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15'
                       }`}
                     >

@@ -1541,3 +1541,59 @@ for(const theme of ['light','dark'] as const) for(const width of [390,1363]){
     await noHorizontalOverflow(page);expect(writes).toEqual([]);
   });
 }
+
+// UI-18: Studio Stock options are filter selections, not branded action CTAs.
+for(const theme of ['light','dark'] as const) for(const width of [390,1363]){
+  test(`Studio Store stock options use neutral selected colours at ${width}px (${theme})`,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    await installOwnerMocks(page,false,false,true,false,theme);
+    await page.goto('/studio/store');
+    await dismissConsent(page);
+    const trigger=page.getByRole('button',{name:/Search, filter and sort/i});
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    const dialog=page.getByRole('dialog',{name:'Filter products'});
+    const stock=dialog.getByRole('group',{name:'Stock',exact:true});
+    const all=stock.getByRole('button',{name:'All Stock',exact:true});
+    const low=stock.getByRole('button',{name:'Low Stock',exact:true});
+    await expect(all).toHaveAttribute('aria-pressed','true');
+    await expect(low).toHaveAttribute('aria-pressed','false');
+    await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+    const neutral=async(control:typeof all)=>{
+      await expect.poll(()=>control.evaluate((el,dark)=>{
+        const probe=document.createElement('span');
+        probe.style.color='var(--wiez-text-primary)';
+        probe.style.backgroundColor=dark?'rgba(255,255,255,0.2)':'rgba(0,0,0,0.1)';
+        el.append(probe);
+        const expected=getComputedStyle(probe), actual=getComputedStyle(el);
+        const canvas=document.createElement('canvas').getContext('2d')!;
+        const color=(value:string)=>{canvas.fillStyle='#123456';canvas.fillStyle=value;return canvas.fillStyle;};
+        const checked= {ink:color(actual.color)===color(expected.color),fill:color(actual.backgroundColor)===color(expected.backgroundColor)};
+        probe.remove();return checked;
+      },theme==='dark')).toEqual({ink:true,fill:true});
+    };
+    const size=await low.evaluate(el=>({w:(el as HTMLElement).offsetWidth,h:(el as HTMLElement).offsetHeight}));
+    await neutral(all);
+    await low.focus();
+    await page.keyboard.press('Enter');
+    await expect(low).toBeFocused();
+    await expect(low).toHaveAttribute('aria-pressed','true');
+    await expect(all).toHaveAttribute('aria-pressed','false');
+    await neutral(low);
+    expect(await low.evaluate(el=>({w:(el as HTMLElement).offsetWidth,h:(el as HTMLElement).offsetHeight}))).toEqual(size);
+    await expect(page).not.toHaveURL(/stock=low_stock/);
+    await dialog.getByRole('button',{name:'Show results'}).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page).toHaveURL(/stock=low_stock/);
+    await trigger.click();
+    await expect(low).toHaveAttribute('aria-pressed','true');
+    await neutral(low);
+    await dialog.getByRole('button',{name:'Clear all'}).click();
+    await expect(all).toHaveAttribute('aria-pressed','true');
+    await neutral(all);
+    await dialog.getByRole('button',{name:'Show results'}).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page).not.toHaveURL(/stock=low_stock/);
+    await noHorizontalOverflow(page);
+  });
+}
