@@ -946,3 +946,47 @@ for(const width of [390,1363]){
     expect(fixture.calls).toEqual([]);expect(fixture.unexpectedWrites).toEqual([]);
   });
 }
+
+for(const theme of ['light','dark'] as const) for(const width of [390,1363]){
+  test(`Studio selected product action tray is neutral with unchanged price and Bag It at ${width}px (${theme})`,async({page})=>{
+    await page.setViewportSize({width,height:880});
+    const fixture:UnpublishFixture={draft:false,calls:[],unexpectedWrites:[]};
+    await installOwnerMocks(page,'loaded',true,theme,true,fixture);
+    await page.goto('/studio/store');await dismissConsent(page);
+    const selection=page.getByRole('checkbox',{name:'Select Fixture product 1',exact:true});
+    await expect(selection).toBeVisible({timeout:25000});
+    const card=page.getByRole('article').filter({has:selection});
+    const footer=card.locator('.aru-studio-product-footer');
+    await expect(footer).toBeVisible();
+    await expect(footer.getByRole('button',{name:'Bag It',exact:true})).toBeVisible();
+    await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+    const footerColours=()=>footer.evaluate(el=>Array.from(el.querySelectorAll('*')).map(child=>{
+      const css=getComputedStyle(child);
+      return [child.textContent?.trim(),css.color,css.backgroundColor,css.fontWeight];
+    }));
+    const before=await footerColours();
+    await selection.focus();await page.keyboard.press('Space');
+    await expect(selection).toBeChecked();
+    const tray=page.getByRole('group',{name:'Selected product actions'});
+    await expect(tray).toBeVisible();
+    await expect(tray.getByText('1 selected',{exact:true})).toBeVisible();
+    await expect(tray.getByRole('button',{name:'Unpublish',exact:true})).toBeEnabled();
+    await expect.poll(()=>tray.evaluate(el=>{
+      const probe=document.createElement('span');
+      probe.style.color='var(--text-primary)';probe.style.backgroundColor='var(--surface-primary)';
+      probe.style.borderColor='var(--border-default)';el.append(probe);
+      const expected=getComputedStyle(probe),actual=getComputedStyle(el);
+      const neutral=actual.color===expected.color&&actual.backgroundColor===expected.backgroundColor&&
+        actual.borderTopColor===expected.borderTopColor&&actual.borderTopStyle==='solid'&&
+        Array.from(el.querySelectorAll('button')).every(button=>getComputedStyle(button).color===expected.color);
+      probe.remove();return neutral;
+    })).toBe(true);
+    expect(await footerColours()).toEqual(before);
+    await tray.getByRole('button',{name:'Clear',exact:true}).click();
+    await expect(tray).toHaveCount(0);
+    await expect(selection).not.toBeChecked();
+    expect(await footerColours()).toEqual(before);
+    expect(fixture.calls).toEqual([]);expect(fixture.unexpectedWrites).toEqual([]);
+    await noHorizontalOverflow(page);
+  });
+}
