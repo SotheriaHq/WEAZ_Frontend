@@ -406,7 +406,33 @@ for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:6
     const titleOpener=card.getByText(title,{exact:true}).first();
     if(variant.width<1024)await titleOpener.scrollIntoViewIfNeeded();else await opener.focus();
     const original=await page.evaluate(()=>({x:scrollX,y:scrollY,width:document.documentElement.clientWidth}));
-    const originalCard=await opener.boundingBox();
+    const readCardLayout=()=>opener.evaluate(node=>{
+      const anchor=node as HTMLElement,cell=anchor.closest<HTMLElement>('[data-market-cell]')!;
+      const rect=anchor.getBoundingClientRect(),cellRect=cell.getBoundingClientRect(),style=getComputedStyle(anchor);
+      // ARU deliberately scales keyboard-focused links (independent CSS
+      // scale, not a layout change). Keep both actual layout and the intended
+      // visual focus cue independently measured, without disabling either.
+      const scale=style.scale==='none'?1:Number.parseFloat(style.scale);
+      const originX=Number.parseFloat(style.transformOrigin);
+      return {width:rect.width/scale,x:rect.x+(scale-1)*originX,visualWidth:rect.width,visualX:rect.x,
+        offsetWidth:anchor.offsetWidth,offsetLeft:anchor.offsetLeft,cellWidth:cellRect.width,cellX:cellRect.x,
+        scale,originX,transform:style.transform,focusVisible:anchor.matches(':focus-visible'),filter:style.filter,
+        focusScale:Number.parseFloat(style.getPropertyValue('--aru-scale-control'))};
+    });
+    const originalLayout=await readCardLayout();
+    expect(originalLayout.transform).toBe('none');
+    expect(originalLayout.focusScale).toBeCloseTo(1.03,3);
+    const assertCardLayout=(actual:Awaited<ReturnType<typeof readCardLayout>>)=>{
+      expect(actual.transform).toBe('none');
+      expect(Math.abs(originalLayout.width-actual.width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.x-actual.x)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.offsetWidth-actual.offsetWidth)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.offsetLeft-actual.offsetLeft)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.cellWidth-actual.cellWidth)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.cellX-actual.cellX)).toBeLessThanOrEqual(2);
+      expect(Math.abs(actual.visualWidth-originalLayout.width*actual.scale)).toBeLessThanOrEqual(2);
+      expect(Math.abs(actual.visualX-(originalLayout.x-(actual.scale-1)*actual.originX))).toBeLessThanOrEqual(2);
+    };
     if(variant.width<1024)await titleOpener.click();else await opener.press('Enter');
     const layer=page.locator('[data-product-layer]'),pane=layer.locator('[data-product-layer-scroll]');
     await expect(layer.getByRole('heading',{name:title,exact:true})).toBeVisible();
@@ -425,7 +451,8 @@ for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:6
     expect(headerColors.surface).toBe(variant.theme==='dark'?'rgb(22, 18, 38)':'rgb(255, 255, 255)');
     expect(headerColors.text).toBe(variant.theme==='dark'?'rgb(250, 250, 250)':'rgb(10, 10, 10)');
     expect(await page.evaluate(()=>document.documentElement.clientWidth)).toBe(original.width);
-    const retainedCard=await opener.boundingBox();expect(originalCard&&retainedCard).toBeTruthy();expect(Math.abs(originalCard!.width-retainedCard!.width)).toBeLessThanOrEqual(2);expect(Math.abs(originalCard!.x-retainedCard!.x)).toBeLessThanOrEqual(2);
+    await expect.poll(async()=>Math.abs((await readCardLayout()).scale-1)).toBeLessThanOrEqual(.001);
+    const retainedLayout=await readCardLayout();expect(retainedLayout.focusVisible).toBe(false);assertCardLayout(retainedLayout);
     const suggested=layer.getByRole('button',{name:new RegExp(names[b])}).first();await suggested.scrollIntoViewIfNeeded();
     const aScroll=await pane.evaluate(el=>el.scrollTop);
     await suggested.evaluate(el=>{el.addEventListener('click',()=>{const pane=el.closest('[data-product-layer-scroll]') as HTMLElement;pane.dataset.fixtureActivationScroll=String(pane.scrollTop);},{capture:true,once:true});});
@@ -462,9 +489,18 @@ for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:6
     await pane.evaluate(el=>{el.scrollTop=0;el.dispatchEvent(new WheelEvent('wheel',{bubbles:true}));});
     await expect(layer.locator('[data-product-layer-content-ready="true"]')).toBeVisible();
     await expect(collapse).toBeFocused();expect(await pane.evaluate(el=>el.scrollTop)).toBeLessThanOrEqual(3);
-    await collapse.click();await expect(layer).not.toBeVisible();
+    // The control is already keyboard-focused above; activate it by Enter
+    // so the restored card must show the approved keyboard focus cue.
+    await collapse.press('Enter');await expect(layer).not.toBeVisible();
     await expect(opener).toBeFocused();
-    const restoredCard=await opener.boundingBox();expect(restoredCard).toBeTruthy();expect(Math.abs(originalCard!.width-restoredCard!.width)).toBeLessThanOrEqual(2);expect(Math.abs(originalCard!.x-restoredCard!.x)).toBeLessThanOrEqual(2);
+    await expect(opener).toBeVisible();
+    await expect.poll(async()=>Math.abs((await readCardLayout()).scale-1.03)).toBeLessThanOrEqual(.001);
+    const restoredLayout=await readCardLayout();
+    // Preserve the original strict layout and verify the actual visual
+    // bounds separately: only the approved neutral focus lift may differ.
+    assertCardLayout(restoredLayout);
+    expect(restoredLayout.focusVisible).toBe(true);expect(restoredLayout.focusScale).toBeCloseTo(1.03,3);
+    expect(restoredLayout.filter).toContain('drop-shadow');expect(restoredLayout.filter).toMatch(/rgba?\(0,\s*0,\s*0/);
     await expect(page.locator('#root')).not.toHaveAttribute('aria-hidden','true');
     expect(await page.evaluate(()=>({x:scrollX,y:scrollY,width:document.documentElement.clientWidth}))).toEqual(original);
     for(const [id,name] of [[privateId,'Private forbidden fixture'],[draftId,'Draft forbidden fixture'],[mismatchId,'Mismatched forbidden fixture']]){

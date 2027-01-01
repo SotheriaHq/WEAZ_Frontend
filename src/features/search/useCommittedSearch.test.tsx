@@ -1,9 +1,12 @@
+import { useEffect } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import SearchBarWithSuggestions from '@/components/search/SearchBarWithSuggestions';
 import SearchResultsPage, { SearchResultCard } from '@/pages/SearchResultsPage';
 import { useCommittedSearch } from './useCommittedSearch';
+import ProductLayerHost from '@/components/catalog/ProductLayerHost';
+import { useProductLayerSecurityFence } from '@/components/catalog/productLayerNavigation';
 
 vi.mock('@/hooks/useSearch', () => ({
   default: ({ query }: { query: string }) => ({
@@ -15,11 +18,19 @@ vi.mock('@/hooks/useSearch', () => ({
   }),
 }));
 
+vi.mock('@/api/httpClient',async(importOriginal)=>({...await importOriginal<typeof import('@/api/httpClient')>(),getApiSecurityIdentity:()=>null,getApiSessionScope:()=>1,subscribeAccessToken:()=>()=>{}}));
+vi.mock('@/hooks/useEmbeddedSurface',()=>({useEmbeddedSurface:()=>null}));
+vi.mock('@/pages/catalog/ProductDetailsPage',()=>({
+  default:function MockProductDetails({resolvedProductId,onLayerTitleChange,onLayerReadyChange}:{resolvedProductId:string;onLayerTitleChange?:(title:string)=>void;onLayerReadyChange?:(ready:boolean)=>void}){
+    useEffect(()=>{onLayerTitleChange?.(resolvedProductId);onLayerReadyChange?.(true);},[resolvedProductId,onLayerTitleChange,onLayerReadyChange]);
+    return <h1 data-product-layer-content-ready="true">{resolvedProductId}</h1>;
+  },
+}));
 const history = vi.hoisted(() => ({ store: vi.fn() }));
 vi.mock('@/hooks/useSearchAudienceScope', () => ({ useSearchAudienceScope: () => 'actor:fixture' }));
 vi.mock('@/lib/searchHistory', () => ({ getRecentSearches: () => [], storeRecentSearch: history.store }));
 vi.mock('@/hooks/useSearchSuggestions', () => ({ default: () => ({ suggestions: null, isLoading: false }) }));
-afterEach(() => { cleanup(); history.store.mockClear(); });
+afterEach(() => { cleanup(); history.store.mockClear(); vi.restoreAllMocks(); });
 
 function SearchSurface() {
   const { query, submitQuery, clearQuery } = useCommittedSearch();
@@ -85,20 +96,27 @@ it('formats and styles regular and discounted search prices without dropping cen
   expect(screen.queryByText('₦95,000')).not.toBeInTheDocument();
 });
 
-it('opens the exact product from actual Search results and returns to the submitted search', async () => {
-  function Destination() {
-    const location = useLocation();
-    const navigate = useNavigate();
-    return <><output>{location.pathname}</output><button onClick={() => navigate(-1)}>Return to Search</button></>;
+it('opens the exact product in the mounted Search layer and returns to the submitted search, same card and input', async () => {
+  function SearchLayerFixture(){
+    const location=useLocation(),{active}=useProductLayerSecurityFence();
+    return <><div data-testid="search-background" inert={active} aria-hidden={active||undefined}><SearchResultsPage/></div><output data-testid="search-route">{location.pathname}{location.search}</output><ProductLayerHost/></>;
   }
-
+  vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
   render(<MemoryRouter initialEntries={['/search?q=Indigo&type=product']}><Routes>
-    <Route path="/search" element={<SearchResultsPage />} />
-    <Route path="/products/:id" element={<Destination />} />
+    <Route path="/search" element={<SearchLayerFixture />} />
   </Routes></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('button', { name: /Indigo Kaftan/ }));
-  expect(screen.getByText('/products/product-indigo')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Return to Search' }));
-  expect(await screen.findByRole('button', { name: /Indigo Kaftan/ })).toBeVisible();
-  expect(screen.getByRole('combobox')).toHaveValue('Indigo');
+  const opener=await screen.findByRole('button',{name:/Indigo Kaftan/});
+  const input=screen.getByRole('combobox');
+  opener.focus();fireEvent.click(opener);
+  await waitFor(()=>expect(screen.getByRole('heading',{name:'product-indigo'})).toBeVisible());
+  expect(screen.getByTestId('search-route').textContent).toBe('/search?q=Indigo&type=product&productLayer=product-indigo');
+  await waitFor(()=>expect(screen.getByRole('dialog',{name:'Product details: product-indigo'})).toBeVisible());
+  expect(screen.getByTestId('search-background')).toHaveAttribute('aria-hidden','true');
+  expect(opener.isConnected).toBe(true);expect(input.isConnected).toBe(true);expect(input).toHaveValue('Indigo');
+  fireEvent.click(screen.getByRole('button',{name:'Previous product or listing'}));
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(()=>expect(opener).toHaveFocus());
+  expect(screen.getByTestId('search-route').textContent).toBe('/search?q=Indigo&type=product');
+  expect(screen.getByRole('button',{name:/Indigo Kaftan/})).toBe(opener);
+  expect(screen.getByRole('combobox')).toBe(input);expect(input).toHaveValue('Indigo');
 });
