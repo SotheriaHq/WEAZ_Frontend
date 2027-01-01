@@ -108,6 +108,38 @@ describe('routed shopper bag',()=>{
     expect(mocks.remove).not.toHaveBeenCalled();
   });
 
+  const expiredCustom = {
+    sessionId:'expired-custom',sourceTitle:'Synthetic expired custom garment',sourceBrandName:'Synthetic Atelier',
+    measurementCount:4,buyerPriceSummary:{grandTotal:105000,subtotal:105000,queueJumpFee:0,vatAmount:0,shippingFee:0,currency:'NGN'},
+    priceLockExpiresAt:'2000-01-01T00:00:00Z',canProceedToPayment:false,isPriceLockExpired:true,canRelockPrice:true,
+  };
+  it.each([true,false])('blocks Checkout for only expired requests, retaining explicit refresh (pageMode=%s)', async (pageMode) => {
+    mocks.state.cart.isDrawerOpen=!pageMode;
+    mocks.list.mockResolvedValue({items:[expiredCustom]});
+    render(<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode={pageMode}/><Path/></MemoryRouter>);
+    await screen.findByRole('button',{name:'Open Synthetic expired custom garment'});
+    expect(screen.getByText(/Refresh its price to pay for it at checkout/)).toBeVisible();
+    expect(screen.getByRole('button',{name:'Refresh price'})).toBeEnabled();
+    const checkout=screen.getByRole('button',{name:'Checkout'});
+    expect(checkout).toBeDisabled();
+    fireEvent.click(checkout);
+    expect(screen.getByTestId('route')).toHaveTextContent('/bag');
+    expect(screen.queryByText('Loading checkout…')).not.toBeInTheDocument();
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+  it('allows checkout with another current custom request while retaining expired request', async () => {
+    const current={...expiredCustom,sessionId:'current-custom',sourceTitle:'Synthetic current garment',
+      priceLockExpiresAt:'2099-01-01T00:00:00Z',canProceedToPayment:true,isPriceLockExpired:false,canRelockPrice:false};
+    mocks.list.mockResolvedValue({items:[expiredCustom,current]});
+    render(<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode/><Path/></MemoryRouter>);
+    await screen.findByRole('button',{name:'Open Synthetic current garment'});
+    expect(screen.getByRole('button',{name:'Open Synthetic expired custom garment'})).toBeVisible();
+    const checkout=screen.getByRole('button',{name:'Checkout'});
+    expect(checkout).toBeEnabled();
+    fireEvent.click(checkout);
+    expect(screen.getByTestId('route')).toHaveTextContent('/checkout');
+  });
+
   it('keeps the bag route until the shopper explicitly presses Checkout',async()=>{
     mocks.state.cart.items=[{id:'line',productId:'product',quantity:1,itemTotal:1000,product:{id:'product',name:'Coat',price:1000,effectivePrice:1000,isOnSale:false,sizes:[],colors:[],totalStock:5},brand:{id:'brand',name:'Atelier',currency:'NGN'}}];
     mocks.state.cart.subtotal=1000;

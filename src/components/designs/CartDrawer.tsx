@@ -186,6 +186,11 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
     (item) => !item.canProceedToPayment,
   ).length;
 
+  // Expired custom lines stay in the bag; only disable navigation when none of
+  // the displayed requests can be purchased and there are no store items.
+  const expiredOnlyBag = items.length === 0 && customBagItems.length > 0 &&
+    customBagItems.every(item => item.isPriceLockExpired && !item.canProceedToPayment);
+
   const handleQuantityChange = async (itemId: string, newQuantity: number) => {
     const line = items.find(item => item.id === itemId);
     const max = line ? cartLineQuantityLimit(line) : null;
@@ -297,7 +302,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
   );
 
   const handleCheckout = () => {
-    if (blockedStandardCount || cartError || isLoading) return;
+    if (blockedStandardCount || cartError || isLoading || expiredOnlyBag) return;
     if (pageMode) navigate('/checkout');
     else setDrawerView('checkout');
   };
@@ -694,7 +699,7 @@ const CartDrawer: React.FC<{pageMode?: boolean}> = ({pageMode = false}) => {
                     </button>
                     <button
                       onClick={handleCheckout}
-                      disabled={isLoading || Boolean(cartError) || blockedStandardCount > 0 || (pageMode && customBagLoading) || pageLoadFailed}
+                      disabled={isLoading || Boolean(cartError) || blockedStandardCount > 0 || expiredOnlyBag || (pageMode && customBagLoading) || pageLoadFailed}
                       className="flex-1 h-8 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-semibold text-[11px] flex items-center justify-center gap-1 shadow-md shadow-purple-500/25 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Lock size={12} />
