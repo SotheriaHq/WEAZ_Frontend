@@ -132,12 +132,21 @@ describe('routed shopper bag',()=>{
       priceLockExpiresAt:'2099-01-01T00:00:00Z',canProceedToPayment:true,isPriceLockExpired:false,canRelockPrice:false};
     mocks.list.mockResolvedValue({items:[expiredCustom,current]});
     render(<MemoryRouter initialEntries={['/bag']}><CartDrawer pageMode/><Path/></MemoryRouter>);
-    await screen.findByRole('button',{name:'Open Synthetic current garment'});
-    expect(screen.getByRole('button',{name:'Open Synthetic expired custom garment'})).toBeVisible();
+    // Each custom row is mounted with opacity 0 before its staggered
+    // entrance animation. Wait for both genuine visible rows, not just DOM presence.
+    await waitFor(() => {
+      expect(screen.getByRole('button',{name:'Open Synthetic current garment'})).toBeVisible();
+      expect(screen.getByRole('button',{name:'Open Synthetic expired custom garment'})).toBeVisible();
+      expect(screen.getByRole('button',{name:'Refresh price'})).toBeVisible();
+    });
+    expect(screen.getByRole('button',{name:'Refresh price'})).toBeEnabled();
     const checkout=screen.getByRole('button',{name:'Checkout'});
     expect(checkout).toBeEnabled();
+    expect(screen.getByTestId('route')).toHaveTextContent('/bag');
     fireEvent.click(checkout);
     expect(screen.getByTestId('route')).toHaveTextContent('/checkout');
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 
   it('keeps the bag route until the shopper explicitly presses Checkout',async()=>{
