@@ -139,16 +139,26 @@
   scale: var(--aru-scale-field);
 }
 
-/* Monitoring date/search fields need a distinct neutral keyboard cue.
- * Keep the shared field scale and forced-colours system outline unchanged. */
+/* Native date segments can focus their host without :focus-visible during
+ * reverse keyboard traversal. Date hosts keep a neutral cue for all focus;
+ * Search remains keyboard-only. Preserve the shared field scale. */
 @media (forced-colors: none) {
-  input.aru-monitoring-filter:not(.bg-transparent):focus:focus-visible {
+  input[type='date'].aru-monitoring-filter:not(.bg-transparent):focus,
+  input[type='search'].aru-monitoring-filter:not(.bg-transparent):focus:focus-visible {
     outline: 2px solid rgb(var(--palette-slate-700)) !important;
     outline-offset: 2px;
   }
 
-  :where(.dark) input.aru-monitoring-filter:not(.bg-transparent):focus:focus-visible {
+  :where(.dark) input[type='date'].aru-monitoring-filter:not(.bg-transparent):focus,
+  :where(.dark) input[type='search'].aru-monitoring-filter:not(.bg-transparent):focus:focus-visible {
     outline-color: rgb(var(--palette-slate-200)) !important;
+  }
+}
+
+@media (forced-colors: active) {
+  input[type='date'].aru-monitoring-filter:not(.bg-transparent):focus {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
   }
 }
 

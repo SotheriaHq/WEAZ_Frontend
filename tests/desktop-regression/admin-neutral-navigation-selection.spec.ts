@@ -134,9 +134,17 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(search).toBeVisible();
     const assertVisibleFocus = async (control: Locator) => {
       await expect(control).toBeFocused();
-      await expect.poll(() => control.evaluate(el => el.matches(':focus-visible'))).toBe(true);
+      // Chromium's native date segments may focus the host without
+      // :focus-visible in reverse order; the visible outline is required anyway.
+      if (await control.getAttribute('type') === 'search') {
+        await expect.poll(() => control.evaluate(el => el.matches(':focus-visible'))).toBe(true);
+      } else {
+        await expect(control).toHaveAttribute('type', 'date');
+        await expect.poll(() => control.evaluate(el => el.matches(':focus'))).toBe(true);
+      }
       await expect(control).toHaveCSS('outline-style','solid');
       await expect(control).toHaveCSS('outline-width','2px');
+      await expect(control).toHaveCSS('outline-offset','2px');
       await expect(control).toHaveCSS('outline-color',theme==='light'?'rgb(51, 65, 85)':'rgb(226, 232, 240)');
     };
     const traverseTo = async (control: Locator, key: 'Tab' | 'Shift+Tab', target: string, limit: number) => {
@@ -145,7 +153,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.keyboard.press(key);
         visited.push(await page.evaluate(() => {
           const el = document.activeElement;
-          return el ? [el.tagName.toLowerCase(), el.getAttribute('type'), el.getAttribute('aria-label'), el.id || null, el.getAttribute('name')].filter(Boolean).join(':') : '<none>';
+          return el ? [el.tagName.toLowerCase(), el.getAttribute('type'), el.getAttribute('aria-label'), el.id || null, el.getAttribute('name'), el.matches(':focus-visible') ? 'focus-visible' : 'not-focus-visible'].filter(Boolean).join(':') : '<none>';
         }));
         if (await control.evaluate(el => el === document.activeElement)) break;
       }
