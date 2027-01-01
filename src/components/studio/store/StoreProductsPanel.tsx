@@ -194,6 +194,8 @@ const COLLECTION_SORT_OPTIONS = [
   { value: 'title_desc', label: 'Title Z-A' },
   { value: 'items_desc', label: 'Most items' },
 ];
+// The floating selection tray is a neutral secondary control, not a purchase CTA.
+const STORE_SELECTION_TRAY_SURFACE = 'rounded-full border border-theme bg-[color:var(--surface-primary)] text-theme shadow-2xl';
 const DEFAULT_COLLECTION_LIMIT = '12';
 const COLLECTION_LIMIT_OPTIONS = [
   { value: '6', label: '6 per page' },
@@ -3182,7 +3184,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       />
 
       {showsProductCatalog && selectedOwnerUnpublishId && ownerUnpublishScope && !showBulkActions && (
-        <div className="fixed bottom-8 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-full bg-purple-600 px-4 py-3 text-sm font-semibold text-white shadow-2xl" role="group" aria-label="Selected product actions">
+        <div className={`fixed bottom-8 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 px-4 py-3 text-sm font-semibold ${STORE_SELECTION_TRAY_SURFACE}`} role="group" aria-label="Selected product actions">
           <span>1 selected</span>
           <button type="button" disabled={ownerUnpublishBusy} onClick={() => setOwnerUnpublishIntent({ scope: ownerUnpublishScope, id: selectedOwnerUnpublishId })}>Unpublish</button>
           <button type="button" disabled={ownerUnpublishBusy} onClick={() => setOwnerUnpublishSelection(null)}>Clear</button>
@@ -3199,15 +3201,15 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       />}
 
       {outletView === 'products' && showBulkActions && (
-        <div className="fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-purple-600 px-6 py-3 text-sm font-semibold text-white shadow-2xl">
+        <div className={`fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 px-6 py-3 text-sm font-semibold ${STORE_SELECTION_TRAY_SURFACE}`}>
           <span>{selectedProducts.length} selected</span>
-          <div className="h-5 w-px bg-white/30" />
+          <div className="h-5 w-px bg-[color:var(--border-default)]" />
           {!isDeletedTab && (
             <button
               type="button"
               onClick={() => handleBulkAction('Edit')}
               disabled={bulkActionBusy}
-              className="hover:text-purple-200 disabled:cursor-not-allowed disabled:opacity-60"
+              className="hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {'\u270F\uFE0F'} Edit
             </button>
@@ -3216,7 +3218,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             type="button"
             onClick={() => handleBulkAction(isDeletedTab ? 'Permanent-Delete' : 'Delete')}
             disabled={bulkActionBusy}
-            className="hover:text-purple-200 disabled:cursor-not-allowed disabled:opacity-60"
+            className="hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {'\uD83D\uDDD1\uFE0F'} {isDeletedTab ? 'Permanent Delete' : 'Delete'}
           </button>
@@ -3226,7 +3228,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 type="button"
                 onClick={() => handleBulkAction('Archive')}
                 disabled={bulkActionBusy}
-                className="hover:text-purple-200 disabled:cursor-not-allowed disabled:opacity-60"
+                className="hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {'\uD83D\uDCE6'} Archive
               </button>
@@ -3234,7 +3236,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 type="button"
                 onClick={() => handleBulkAction('Unpublish')}
                 disabled={bulkActionBusy}
-                className="hover:text-purple-200 disabled:cursor-not-allowed disabled:opacity-60"
+                className="hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {'\uD83D\uDCE5'} Unpublish
               </button>
@@ -3244,7 +3246,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
             type="button"
             onClick={() => setSelectedProducts([])}
             disabled={bulkActionBusy}
-            className="ml-2 hover:text-purple-200 disabled:cursor-not-allowed disabled:opacity-60"
+            className="ml-2 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {'\u2716'} Clear
           </button>
