@@ -1769,6 +1769,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                 <button
                   key={view}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleViewChange(view)}
                   className={`rounded-xl px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold transition ${
                     active
@@ -1799,6 +1800,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
               <button
                 key={opt}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   if (activeView === 'standard') {
                     setStandardStatus(opt as StandardStatusFilter);

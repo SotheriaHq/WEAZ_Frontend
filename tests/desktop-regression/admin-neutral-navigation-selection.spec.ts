@@ -31,6 +31,8 @@ async function installMocks(page: Page, theme: 'light' | 'dark') {
     if (path.endsWith('/admin/brands/verification-queue')) return ok({ items: [{ id: brandId, name: 'Fixture Review Brand', owner, verificationStatus: 'IN_REVIEW', verificationAttemptNumber: 1, verificationSubmittedAt: '2026-01-01T00:00:00Z' }], totalPending: 1 });
     if (path.endsWith('/admin/brands')) return ok({ items: [{ id: brandId, name: 'Fixture Brand', owner, isStoreOpen: true, verificationStatus: 'APPROVED', createdAt: '2026-01-01T00:00:00Z' }] });
     if (['/admin/products','/admin/designs','/admin/collections'].some(endpoint => path.endsWith(endpoint))) return ok({ items: [] });
+    if (path.endsWith('/admin/alerts/summary')) return ok({open:0,critical:0,paymentWebhook:0,ranking:0,uploadSecurity:0});
+    if (path.endsWith('/admin/alerts')) return ok({ items: [], nextCursor: null });
     if (path.endsWith('/notifications/unread-count')) return ok({ count: 0 });
     if (path.endsWith('/notifications') || path.endsWith('/admin/users/reactivation-requests')) return ok({ items: [], hasNextPage: false });
     return ok({});
@@ -118,4 +120,34 @@ for (const theme of ['light', 'dark'] as const) {
       });
     }
   }
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`Monitoring date and search keyboard focus is visible (${theme})`, async ({page}) => {
+    await page.setViewportSize({ width: 1020, height: 416 });
+    const writes = await installMocks(page, theme);
+    await page.goto('/admin/monitoring');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const from = page.getByLabel('From', {exact:true});
+    const to = page.getByLabel('To', {exact:true});
+    const search = page.getByRole('searchbox', {name:'Search',exact:true});
+    await expect(search).toBeVisible();
+    const assertVisibleFocus = async (control: Locator) => {
+      await expect(control).toBeFocused();
+      await expect.poll(() => control.evaluate(el => el.matches(':focus-visible'))).toBe(true);
+      await expect(control).toHaveCSS('outline-style','solid');
+      await expect(control).toHaveCSS('outline-width','2px');
+      await expect(control).toHaveCSS('outline-color',theme==='light'?'rgb(51, 65, 85)':'rgb(226, 232, 240)');
+    };
+    await from.focus();
+    await page.keyboard.press('Tab');
+    await assertVisibleFocus(to);
+    await page.keyboard.press('Tab');
+    await assertVisibleFocus(search);
+    await page.keyboard.press('Shift+Tab');
+    await assertVisibleFocus(to);
+    await page.keyboard.press('Shift+Tab');
+    await assertVisibleFocus(from);
+    expect(writes).toEqual([]);
+  });
 }

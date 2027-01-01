@@ -90,6 +90,8 @@ jobs:
 
       - name: Owner profile selected tab and panel geometry
         run: npx playwright test --config playwright.quick-share.config.ts --grep 'owner profile tabs preserve stable selected geometry and panel identity'
+      - name: Owner shopper order selection accessibility
+        run: npx playwright test --config playwright.quick-share.config.ts --grep 'populated shopper Recent Orders filters and Upgrade remain readable'
       - name: Owner shopper Settings selected section and geometry
         run: npx playwright test --config playwright.quick-share.config.ts --grep 'owner shopper Settings section selection remains neutral and stable'
       - name: Billing section selector neutral geometry
