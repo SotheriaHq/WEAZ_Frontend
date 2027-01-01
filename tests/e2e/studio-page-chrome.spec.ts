@@ -757,15 +757,49 @@ test('Mobile Studio alias collection Back restores exact filtered index and brow
   const detailUrl=page.url();
   const linked=page.getByRole('button',{name:`View product ${liveProduct.name}`,exact:true});
   await expect(linked).toBeVisible({timeout:25000});
+  // Record only synthetic geometry and event order, without changing scroll,
+  // focus, or the exact restoration assertion.
+  const linkedLabel=await linked.getAttribute('aria-label');
+  await page.evaluate((label)=>{
+    type Sample={event:string;time:number;y:number;maxY:number;openerTop:number|null;openerBottom:number|null;route:string;focused:string|null};
+    type DiagnosticWindow=Window&{__studioScrollSamples?:Sample[];__captureStudioScroll?:(event:string)=>void};
+    const state=window as DiagnosticWindow;
+    const samples:Sample[]=[];
+    const capture=(event:string)=>{
+      const opener=[...document.querySelectorAll('button[aria-label]')].find(el=>el.getAttribute('aria-label')===label);
+      const rect=opener?.getBoundingClientRect();
+      samples.push({event,time:Math.round(performance.now()),y:window.scrollY,
+        maxY:document.documentElement.scrollHeight-window.innerHeight,
+        openerTop:rect?.top??null,openerBottom:rect?.bottom??null,
+        route:location.pathname,focused:document.activeElement?.getAttribute('aria-label')??null});
+      if(samples.length>100)samples.shift();
+    };
+    state.__studioScrollSamples=samples;
+    state.__captureStudioScroll=capture;
+    for(const event of ['pointerdown','click','focusin','scroll'])window.addEventListener(event,()=>capture(event),{capture:true,passive:true});
+  },linkedLabel);
   await linked.scrollIntoViewIfNeeded();
-  const detailPosition=await page.evaluate(()=>window.scrollY);
+  const detailPosition=await page.evaluate(()=>{
+    (window as Window&{__captureStudioScroll?:(event:string)=>void}).__captureStudioScroll?.('before-linked-click');
+    return window.scrollY;
+  });
   await linked.click();
   await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible({timeout:25000});
   const linkedBack=page.getByRole('button',{name:'Back to collection',exact:true});
   await expect(linkedBack).toHaveText('👈');await linkedBack.click();
   await expect(page).toHaveURL(detailUrl);
   await expect(linked).toBeFocused();
-  await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-detailPosition)).toBeLessThanOrEqual(4);
+  try {
+    await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-detailPosition)).toBeLessThanOrEqual(4);
+  } catch(error) {
+    const samples=await page.evaluate(()=>{
+      const state=window as Window&{__captureStudioScroll?:(event:string)=>void;__studioScrollSamples?:unknown[]};
+      state.__captureStudioScroll?.('restoration-failed');
+      return state.__studioScrollSamples;
+    });
+    console.log('Studio linked collection return geometry:',JSON.stringify({detailPosition,samples}));
+    throw error;
+  }
   await page.getByRole('button',{name:'Back to collections',exact:true}).click();
   await assertIndex(indexPosition);
   await filter.click();
