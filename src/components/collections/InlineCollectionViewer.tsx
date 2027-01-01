@@ -1,3 +1,4 @@
+import { useProductLayerNavigation } from '@/components/catalog/productLayerNavigation';
 import { BAG_ALL_LABEL } from '@/constants/bagging';
 import { formatMoney } from '@/utils/moneyFormatting';
 import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
@@ -52,6 +53,7 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
   onPriceUpdated,
 }) => {
   const navigate = useNavigate();
+  const { open: openLayer } = useProductLayerNavigation();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const highlightCommentId = searchParams.get('commentId');
@@ -701,7 +703,8 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
                     <div key={product.id} className="rounded-xl border border-gray-200/60 dark:border-white/10 bg-white/80 dark:bg-white/5 overflow-hidden">
                       <button
                         type="button"
-                        onClick={() => navigate(`/products/${product.id}`)}
+                        data-product-layer-opener={product.id}
+                        onClick={(event) => { if (!openLayer(product.id, { collectionId, collectionTitle: detail?.title ?? undefined }, event.currentTarget)) navigate(`/products/${product.id}`); }}
                         className="block w-full text-left"
                       >
                         <div className="aspect-square bg-gray-100 dark:bg-zinc-800/50 flex items-center justify-center">
@@ -747,7 +750,8 @@ export const InlineCollectionViewer: React.FC<InlineCollectionViewerProps> = ({
                         ) : (
                         <button
                           type="button"
-                          onClick={() => navigate(`/products/${product.id}?collectionId=${encodeURIComponent(collectionId)}&collectionTitle=${encodeURIComponent(detail?.title || 'Collection')}`)}
+                          data-product-layer-opener={product.id}
+                          onClick={(event) => { if (!openLayer(product.id, { collectionId, collectionTitle: detail?.title ?? undefined }, event.currentTarget)) navigate(`/products/${product.id}?collectionId=${encodeURIComponent(collectionId)}&collectionTitle=${encodeURIComponent(detail?.title || 'Collection')}`); }}
                           className="w-full rounded-lg border border-gray-300/70 dark:border-white/20 text-xs font-semibold py-2 text-gray-700 dark:text-gray-200"
                         >
                           View options

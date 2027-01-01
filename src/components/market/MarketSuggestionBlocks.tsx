@@ -1,3 +1,4 @@
+import { useProductLayerNavigation } from '@/components/catalog/productLayerNavigation';
 import { formatMoney } from '@/utils/moneyFormatting';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -28,6 +29,7 @@ type MarketSuggestionBlocksProps = {
   limit?: number;
   className?: string;
   onBeforeNavigate?: () => void;
+  allowProductLayer?: boolean;
 };
 
 const contextSurface: Record<MarketSuggestionContext, MarketSignalSurface> = {
@@ -122,6 +124,7 @@ const SuggestionCard = ({
     >
       <button
         type="button"
+        data-product-layer-nav={getSectionItemTargetId(item)}
         onClick={() => onOpen(item, block, index)}
         className="flex flex-1 flex-col text-left"
       >
@@ -183,8 +186,10 @@ const MarketSuggestionBlocks: React.FC<MarketSuggestionBlocksProps> = ({
   limit = 8,
   className = '',
   onBeforeNavigate,
+  allowProductLayer = false,
 }) => {
   const navigate = useNavigate();
+  const { open: openLayer, openBrand: openBrandLayer, active: insideLayer } = useProductLayerNavigation();
   const { anonymousSessionId, flushMarketSignals, trackMarketSignal } =
     useMarketSignals(`market-suggestions:${context}`);
   const [blocks, setBlocks] = React.useState<MarketSuggestionBlock[]>([]);
@@ -356,9 +361,13 @@ const MarketSuggestionBlocks: React.FC<MarketSuggestionBlocksProps> = ({
       });
       void flushMarketSignals();
       onBeforeNavigate?.();
-      navigate(resolveSuggestionRoute(item));
+      const route = resolveSuggestionRoute(item);
+      const productTarget = getSectionItemTargetId(item);
+      if ((allowProductLayer || insideLayer) && productTarget && (item.target?.type ?? item.entityType) === 'BRAND' && openBrandLayer(productTarget)) return;
+      if (productTarget && (allowProductLayer || context !== 'PRODUCT_DETAIL') && /^\/products\/[^/]+$/.test(route) && openLayer(productTarget)) return;
+      navigate(route);
     },
-    [context, flushMarketSignals, navigate, onBeforeNavigate, trackMarketSignal],
+    [context, flushMarketSignals, navigate, onBeforeNavigate, trackMarketSignal, allowProductLayer, openLayer, openBrandLayer, insideLayer],
   );
 
   const handleHide = React.useCallback(

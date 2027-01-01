@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+import { useEffect } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CatalogShopTab from './CatalogShopTab';
+import ProductLayerHost from './ProductLayerHost';
+import { useProductLayerSecurityFence } from './productLayerNavigation';
 
 const fixture = vi.hoisted(() => ({
   product: { id: 'fixture-product', name: 'Synthetic collection product', brandId: 'fixture-brand', publicationStatus: 'PUBLISHED', isActive: true, price: 100, currency: 'NGN', colors: [], sizes: [] },
@@ -49,11 +52,20 @@ vi.mock('./InlineProductDetail', () => ({
   default: ({ onBack }: { onBack: () => void }) => <section><h1>Synthetic detail</h1><button type="button" onClick={onBack}>Back to products</button></section>,
 }));
 
+vi.mock('@/pages/catalog/ProductDetailsPage',()=>({default:function MockProductDetails({resolvedProductId,onLayerReadyChange}:{resolvedProductId:string;onLayerReadyChange?:(ready:boolean)=>void}){
+  useEffect(()=>{onLayerReadyChange?.(true)},[onLayerReadyChange]);
+  return <h1>{resolvedProductId===fixture.product.id?'Synthetic detail':resolvedProductId}</h1>;
+}}));
+
 const start = '/profile/fixture-brand?tab=Store&collectionId=fixture-collection';
+function LayerFixture(){
+  const {active}=useProductLayerSecurityFence();
+  return <><div data-testid="collection-background" inert={active} aria-hidden={active||undefined}><CatalogShopTab brandId="fixture-brand" isStoreOpen /></div><ProductLayerHost/></>;
+}
 
 function mount() {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  const router = createMemoryRouter([{ path: '/profile/:id', element: <CatalogShopTab brandId="fixture-brand" isStoreOpen /> }], { initialEntries: [start] });
+  const router = createMemoryRouter([{ path: '/profile/:id', element: <LayerFixture /> }], { initialEntries: [start] });
   const view = render(<QueryClientProvider client={query}><RouterProvider router={router} /></QueryClientProvider>);
   return { router, view, query };
 }
@@ -85,16 +97,17 @@ describe('mounted CatalogShopTab collection return through real router history',
     });
     opener.focus();
     fireEvent.click(opener);
-    await screen.findByRole('heading', { name: 'Synthetic detail' });
-    expect(router.state.location.search).toContain('productId=fixture-product');
+    await waitFor(()=>expect(screen.getByRole('heading',{name:'Synthetic detail'})).toBeVisible());
+    expect(router.state.location.search).toBe('?tab=Store&collectionId=fixture-collection&productLayer=fixture-product&productLayerCollection=fixture-collection');
     expect(container.isConnected).toBe(true);
-    expect(container).toHaveAttribute('hidden');
-    expect(container).toHaveAttribute('inert');
-    expect(container).toHaveAttribute('aria-hidden', 'true');
+    expect(container).not.toHaveAttribute('hidden');
+    expect(screen.getByTestId('collection-background')).toHaveAttribute('inert');
+    expect(screen.getByTestId('collection-background')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('dialog',{name:'Product details'})).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Open synthetic product' })).not.toBeInTheDocument();
     vi.stubGlobal('scrollY', 913);
     scroll.mockClear();
-    if (kind === 'explicit') fireEvent.click(screen.getByRole('button', { name: 'Back to products' }));
+    if (kind === 'explicit') fireEvent.click(screen.getByRole('button', { name: 'Previous product or listing' }));
     else await act(async () => { await router.navigate(-1); });
     await waitFor(() => {
       expect(router.state.location.pathname + router.state.location.search).toBe(start);
@@ -105,6 +118,8 @@ describe('mounted CatalogShopTab collection return through real router history',
     expect(container).not.toHaveAttribute('hidden');
     expect(container).not.toHaveAttribute('inert');
     expect(container).not.toHaveAttribute('aria-hidden');
+    expect(screen.getByTestId('collection-background')).not.toHaveAttribute('inert');
+    expect(screen.getByTestId('collection-background')).not.toHaveAttribute('aria-hidden');
     expect(scroll).toHaveBeenCalledWith({ left: 0, top: 1270, behavior: 'instant' });
     query.clear();
   });
@@ -113,7 +128,7 @@ describe('mounted CatalogShopTab collection return through real router history',
     const { router, query } = mount();
     const opener = await screen.findByRole('button', { name: 'Open synthetic product' });
     fireEvent.click(opener);
-    await screen.findByRole('heading', { name: 'Synthetic detail' });
+    await waitFor(()=>expect(screen.getByRole('heading',{name:'Synthetic detail'})).toBeVisible());
     const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     await act(async () => { await router.navigate('/profile/fixture-brand?tab=Store&collectionId=other-collection', { replace: true }); });
     await waitFor(() => expect(screen.getByTestId('fixture-collection')).toHaveAttribute('data-collection-id', 'other-collection'));
@@ -127,7 +142,7 @@ describe('mounted CatalogShopTab collection return through real router history',
     const { router, query } = mount();
     const opener = await screen.findByRole('button', { name: 'Open synthetic product' });
     fireEvent.click(opener);
-    await screen.findByRole('heading', { name: 'Synthetic detail' });
+    await waitFor(()=>expect(screen.getByRole('heading',{name:'Synthetic detail'})).toBeVisible());
     const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     await act(async () => {
       fixture.scope = 8;
@@ -135,8 +150,12 @@ describe('mounted CatalogShopTab collection return through real router history',
       [...fixture.listeners].forEach(listener => listener());
     });
     await waitFor(() => expect(opener.isConnected).toBe(false));
-    await screen.findByRole('heading', { name: 'Synthetic detail' });
+    await waitFor(() => {expect(router.state.location.pathname + router.state.location.search).toBe(start);expect(screen.queryByRole('heading',{name:'Synthetic detail'})).not.toBeInTheDocument();});
+    // Back and Forward cannot resurrect the previous actor's layer.
     await act(async () => { await router.navigate(-1); });
+    expect(screen.queryByRole('heading',{name:'Synthetic detail'})).not.toBeInTheDocument();
+    await act(async () => { await router.navigate(1); });
+    expect(screen.queryByRole('heading',{name:'Synthetic detail'})).not.toBeInTheDocument();
     const newOpener = await screen.findByRole('button', { name: 'Open synthetic product' });
     expect(newOpener).not.toBe(opener);
     expect(document.activeElement).not.toBe(opener);

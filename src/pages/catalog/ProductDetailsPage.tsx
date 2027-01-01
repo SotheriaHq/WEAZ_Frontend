@@ -1,4 +1,8 @@
-import { useId, useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
+import { useId, useState, useEffect, useMemo, useRef, useLayoutEffect, type RefObject } from 'react';
+import ImageLightbox from '@/components/catalog/ImageLightbox';
+import { isPublishedCatalogProduct } from '@/utils/isPublishedCatalogProduct';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useProductLayerNavigation, type ProductLayerSource } from '@/components/catalog/productLayerNavigation';
 import { useParams, useNavigate, Link, useLocation, useNavigationType } from 'react-router-dom';
 import { useOptionalReturnTo } from '@/hooks/useReturnTo';
 import { isStudioCollectionReturn } from '@/utils/studioCollectionLifecycle';
@@ -11,6 +15,7 @@ import {
   Check, 
   X, 
   Ruler,
+  Share2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { toToastMessage } from '@/utils/errorMessage';
@@ -178,13 +183,21 @@ function ProductDetailsSkeleton() {
 
 type ProductDetailsPageProps = {
   resolvedProductId?: string;
+  layerScrollRef?: RefObject<HTMLElement | null>;
+  layerSource?: ProductLayerSource;
+  onLayerBack?: () => void;
+  onLayerTitleChange?: (title: string) => void;
+  onLayerReadyChange?: (ready: boolean) => void;
 };
 
-export default function ProductDetailsPage({ resolvedProductId }: ProductDetailsPageProps = {}) {
+export default function ProductDetailsPage({ resolvedProductId, layerScrollRef, layerSource, onLayerBack, onLayerTitleChange, onLayerReadyChange }: ProductDetailsPageProps = {}) {
   const { id: routeProductId } = useParams<{ id: string }>();
   const id = resolvedProductId ?? routeProductId;
   const navigate = useNavigate();
-  const smartBack = useSmartBack();
+  const standaloneBack = useSmartBack();
+  const smartBack = onLayerBack ?? standaloneBack;
+  const isLayer = Boolean(onLayerBack);
+  const { openBrand: openBrandLayer } = useProductLayerNavigation();
   const location = useLocation();
   const returnTarget = useOptionalReturnTo();
   const dispatch = useDispatch<AppDispatch>();
@@ -196,7 +209,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const initializedProductIdRef = useRef<string | null>(null);
   const navigationType = useNavigationType();
   // Opening another product keeps this page mounted, so start each one at its top. Back keeps its own position.
-  useScrollTopOnForwardEntry(id);
+  useScrollTopOnForwardEntry(isLayer ? undefined : id);
   const guideIdentity = { locationKey: location.key, productId: id ?? '', viewer: getApiSecurityIdentity(), scope: getApiSessionScope() };
   const [guideSnapshot] = useState(() => navigationType === 'POP' ? peekProductGuideReturn(guideIdentity) : null);
   const activeGuideSnapshot = guideSnapshot && guideSnapshot.locationKey === guideIdentity.locationKey &&
@@ -210,12 +223,14 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
 
   const {
     data: product = null,
-    loading,
+    loading: productLoading,
+    fetching: productFetching,
     error: fetchError,
     refetch,
   } = useCachedResource<ProductDto | null>({
-    queryKey: ['products', 'detail', id, getApiSecurityIdentity(), getApiSessionScope(), ...(activeGuideSnapshot ? ['size-guide-return', activeGuideSnapshot.nonce] : recommendationSnapshot ? ['recommendation-return', recommendationSnapshot.nonce] : [])],
+    queryKey: ['products', 'detail', id, getApiSecurityIdentity(), getApiSessionScope(), ...(isLayer ? ['public-layer', location.key] : []), ...(activeGuideSnapshot ? ['size-guide-return', activeGuideSnapshot.nonce] : recommendationSnapshot ? ['recommendation-return', recommendationSnapshot.nonce] : [])],
     retainPreviousData: false,
+    ...(isLayer ? { staleTime: 0, refetchOnMount: 'always' as const, refetchOnWindowFocus: false } : {}),
     queryFn: async ({ signal }) => {
       const response = await apiClient.get(`/products/${id}`, {
         params: { includeDeleted: false, ...(activeReturnSnapshot ? { freshInventory: true } : {}) },
@@ -224,12 +239,15 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
       const raw = response.data?.data ?? response.data;
       const normalized = normalizeProductDto(raw as ProductDto | null);
       if (!normalized || normalized.id !== id) throw new Error('Invalid product response');
+      if (isLayer && (!isPublishedCatalogProduct(normalized) || normalized.status === 'DRAFT' || normalized.status === 'ARCHIVED' || (raw as { visibility?: string } | null)?.visibility === 'PRIVATE')) return null;
       return normalized;
     },
     enabled: Boolean(id),
   });
+  const loading = productLoading || (isLayer && productFetching);
+  useEffect(() => { if (isLayer) onLayerReadyChange?.(!loading); }, [isLayer, loading, onLayerReadyChange]);
   const error = fetchError;
-  const missing = (fetchError as { response?: { status?: number } } | null)?.response?.status === 404;
+  const missing = (fetchError as { response?: { status?: number } } | null)?.response?.status === 404 || (isLayer && !loading && !error && !product);
 
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const detailsHandleRef = useRef<HTMLButtonElement>(null);
@@ -242,12 +260,18 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [measurementValues, setMeasurementValues] = useState<Record<string, string>>({});
   const [wishlistBusy, setWishlistBusy] = useState(false);
+  const [layerLightboxOpen, setLayerLightboxOpen] = useState(false);
   const [showMeasurementModal, setShowMeasurementModal] = useState(false);
   const [modalMeasurementValues, setModalMeasurementValues] = useState<Record<string, string>>({});
   const [savingMeasurements, setSavingMeasurements] = useState(false);
   const [startingCustomOrder, setStartingCustomOrder] = useState(false);
   const [customOrderComposerOpen, setCustomOrderComposerOpen] = useState(false);
+  const layerMeasurementDialog = useRef<HTMLDivElement>(null);
+  const layerCustomDialog = useRef<HTMLDivElement>(null);
+  useFocusTrap({ active: isLayer && showMeasurementModal, containerRef: layerMeasurementDialog, onEscape: () => setShowMeasurementModal(false), preventFocusScroll: true });
+  useFocusTrap({ active: isLayer && customOrderComposerOpen, containerRef: layerCustomDialog, onEscape: () => setCustomOrderComposerOpen(false), preventFocusScroll: true });
   
+  useEffect(() => { if (isLayer) onLayerTitleChange?.(product?.title || ''); }, [isLayer, onLayerTitleChange, product?.title]);
   const mediaList = useMemo(() => {
     if (!product) return [];
     if (Array.isArray((product as any).media) && (product as any).media.length > 0) {
@@ -262,6 +286,11 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     }
     return [];
   }, [product]);
+  const layerImages = useMemo(() => (mediaList as Array<{id?: string;fileUploadId?: string;url?: string;type?: string}>)
+    .map((media,index) => ({ media, index }))
+    .filter(({media}) => !String(media.type ?? '').toLowerCase().includes('video'))
+    .map(({media,index}) => ({ index, id: media.fileUploadId || media.id || `img-${index}`, url: media.url || '', type: media.type })), [mediaList]);
+  const layerImageIndex = layerImages.findIndex(image => image.index === selectedMediaIndex);
 
   useLayoutEffect(() => {
     if (!product?.id) return;
@@ -295,10 +324,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   }, [product, guideIdentity.viewer, guideIdentity.scope, activeReturnSnapshot, activeGuideSnapshot, recommendationSnapshot?.nonce, mediaList]);
 
   useLayoutEffect(() => {
-    if (activeReturnSnapshot && product?.id === activeReturnSnapshot.productId) {
+    if (!isLayer && activeReturnSnapshot && product?.id === activeReturnSnapshot.productId) {
       return restoreProductGuidePosition(activeReturnSnapshot);
     }
-  }, [activeReturnSnapshot, product?.id]);
+  }, [activeReturnSnapshot, product?.id, isLayer]);
 
   const colorImageUrl = useMemo(
     () => findMappedColorValue(product?.colorImages, selectedColor),
@@ -451,8 +480,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   }, [product, variants, selectedColor, selectedSize]);
 
   const searchParams = new URLSearchParams(location.search);
-  const sourceCollectionId = searchParams.get('collectionId');
-  const sourceCollectionTitle = searchParams.get('collectionTitle') || 'Collection';
+  const sourceCollectionId = isLayer ? layerSource?.collectionId : searchParams.get('collectionId');
+  const sourceCollectionTitle = (isLayer ? layerSource?.collectionTitle : searchParams.get('collectionTitle')) || 'Collection';
 
   if (loading) return <ProductDetailsSkeleton />;
   if (error || !product) {
@@ -460,8 +489,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <h2 className="text-xl font-semibold">{missing ? 'Product not found' : 'Unable to load product'}</h2>
         {!missing && <button onClick={() => void refetch()} className="text-purple-600 hover:underline">Try again</button>}
-        <button onClick={smartBack} className="text-purple-600 hover:underline">
-          Go Back
+        <button onClick={smartBack} aria-label="Back" title="Back" className={isLayer ? "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-theme" : "text-purple-600 hover:underline"}>
+          {isLayer ? <span aria-hidden="true">👈</span> : "Go Back"}
         </button>
         <Link to="/market" className="text-sm font-semibold text-primary hover:underline">Go to Market</Link>
       </div>
@@ -589,7 +618,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
     return isStrictlyOutOfStockProduct(product);
   })();
   const unsizedLowCount = isOutOfStock ? null : getUnsizedLowCount(product);
-  const isStudioStoreView = location.pathname.startsWith('/studio/store');
+  const isStudioStoreView = !isLayer && location.pathname.startsWith('/studio/store');
+  const naturalDetail = isStudioStoreView || isLayer;
   const ownerCandidates = [
     product.brandId,
     product.brand?.id,
@@ -621,6 +651,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   const productThreads = typeof product.threadsCount === 'number' ? product.threadsCount : null;
   const goToSourceCollection = () => {
     if (!sourceCollectionId) return;
+    if (isLayer) { onLayerBack?.(); return; }
     if (isStudioStoreView) {
       if (location.state?.studioCollectionProduct === true && isStudioCollectionReturn(returnTarget?.to, sourceCollectionId)) {
         navigate(-1);
@@ -691,7 +722,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
   });
 
   return (
-    <div className={`bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 ${isStudioStoreView ? 'min-h-0 pb-0' : 'min-h-0 lg:min-h-screen lg:pb-10'}`}>
+    <div data-product-layer-content-ready={isLayer ? "true" : undefined} className={`${isLayer ? "bg-[color:var(--surface-primary)] text-theme" : "bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100"} ${naturalDetail ? 'min-h-0 pb-0' : 'min-h-0 lg:min-h-screen lg:pb-10'}`}>
       {/* Measurement Modal */}
       <AnimatePresence>
         {showMeasurementModal && (
@@ -710,7 +741,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
               transition={{ type: 'spring', damping: 28, stiffness: 300 }}
               className="fixed inset-0 z-layer-modal flex items-center justify-center p-4"
             >
-              <div className="w-full max-w-md bg-white dark:bg-gray-950 rounded-2xl shadow-2xl border border-black/10 dark:border-white/10 overflow-hidden">
+              <div ref={layerMeasurementDialog} role={isLayer ? "dialog" : undefined} aria-modal={isLayer || undefined} aria-label={isLayer ? "Measurements" : undefined} tabIndex={isLayer ? -1 : undefined} className="w-full max-w-md bg-white dark:bg-gray-950 rounded-2xl shadow-2xl border border-black/10 dark:border-white/10 overflow-hidden">
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-black/10 dark:border-white/10 bg-gradient-to-r from-purple-500/10 to-fuchsia-500/10 dark:from-purple-500/5 dark:to-fuchsia-500/5">
                   <div className="flex items-center gap-2.5">
@@ -803,11 +834,11 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         )}
       </AnimatePresence>
 
-      <main className={`flex-grow w-full max-w-[1440px] mx-auto px-4 md:px-8 lg:px-12 py-2 lg:py-10 ${!isStudioStoreView ? 'max-lg:flex max-lg:flex-col max-lg:h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] max-lg:overflow-hidden' : ''} ${isStudioStoreView ? 'rounded-2xl border border-gray-200 dark:border-white/10 bg-white/90 dark:bg-white/5 shadow-lg' : ''}`}>
+      <main className={`flex-grow w-full max-w-[1440px] mx-auto px-4 md:px-8 lg:px-12 py-2 lg:py-10 ${!naturalDetail ? 'max-lg:flex max-lg:flex-col max-lg:h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] max-lg:overflow-hidden' : ''} ${isStudioStoreView ? 'rounded-2xl border border-gray-200 dark:border-white/10 bg-white/90 dark:bg-white/5 shadow-lg' : ''}`}>
         {/* Shown only when something sent the reader here (a notification, for
             instance) — otherwise every visitor would get a way "back" to a
             screen they never came from. */}
-        {returnTarget ? (
+        {returnTarget && !isLayer ? (
           <button
             type="button"
             onClick={() => {
@@ -823,7 +854,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
           </button>
         ) : null}
 
-        <nav className={`mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400 ${isStudioStoreView ? '' : 'max-lg:hidden'}`}>
+        <nav className={`mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400 ${naturalDetail ? '' : 'max-lg:hidden'}`}>
           {isStudioStoreView ? (
             <>
               <Link to="/studio" className="hover:text-slate-900 dark:hover:text-white transition-colors">Studio</Link>
@@ -874,6 +905,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                 <>
                   <Link
                     to={`/profile/${product.brandId}`}
+                    data-product-layer-nav={isLayer ? product.brandId : undefined}
+                    onClick={(event) => { if (isLayer && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && product.brandId && openBrandLayer(product.brandId)) { event.preventDefault(); rememberProductRecommendationReturn(guideIdentity, { size: selectedSize, color: selectedColor, variantId: currentVariant?.id, mediaId: stableProductMediaId(mediaList[selectedMediaIndex]), detailsExpanded, scrollY: layerScrollRef?.current?.scrollTop ?? 0, metadataScrollTop: document.getElementById("product-metadata-panel")?.scrollTop ?? 0 }); } }}
                     className="hover:text-slate-900 dark:hover:text-white transition-colors"
                   >
                     {product.brand.name}
@@ -888,26 +921,27 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
           )}
         </nav>
 
-        {!isStudioStoreView && (
+        {!naturalDetail && (
           <div className="lg:hidden flex shrink-0 items-center gap-3 py-2">
             <button type="button" onClick={() => smartBack()} aria-label="Back" className="shrink-0 min-h-10 min-w-10 rounded-full focus-visible:ring-2 focus-visible:ring-violet-500">←</button>
             <h1 className="aru-content-title min-w-0 text-lg font-semibold leading-tight line-clamp-2">{product.title}</h1>
           </div>
         )}
-        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 ${isStudioStoreView ? '' : 'max-lg:relative max-lg:flex max-lg:flex-1 max-lg:min-h-0 max-lg:overflow-hidden max-lg:gap-0'}`}>
-          <div className={`lg:col-span-7 xl:col-span-8 flex flex-col gap-6 ${isStudioStoreView ? '' : 'max-lg:w-full max-lg:min-h-0 max-lg:gap-2 max-lg:pb-14'}`}>
-            <div className={`w-full overflow-hidden rounded-2xl ${isStudioStoreView ? '' : 'max-lg:flex-1 max-lg:min-h-0 max-lg:flex max-lg:items-center max-lg:justify-center max-lg:[&>div]:h-full max-lg:[&>div]:max-h-full max-lg:[&_img]:max-h-full max-lg:[&_video]:max-h-full'}`}>
+        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 ${naturalDetail ? '' : 'max-lg:relative max-lg:flex max-lg:flex-1 max-lg:min-h-0 max-lg:overflow-hidden max-lg:gap-0'}`}>
+          <div className={`lg:col-span-7 xl:col-span-8 flex flex-col gap-6 ${naturalDetail ? '' : 'max-lg:w-full max-lg:min-h-0 max-lg:gap-2 max-lg:pb-14'}`}>
+            <div className={`relative w-full overflow-hidden rounded-2xl ${naturalDetail ? '' : 'max-lg:flex-1 max-lg:min-h-0 max-lg:flex max-lg:items-center max-lg:justify-center max-lg:[&>div]:h-full max-lg:[&>div]:max-h-full max-lg:[&_img]:max-h-full max-lg:[&_video]:max-h-full'}`}>
               {activeMedia ? (
                 <SignedMediaItem
                   media={activeMedia}
                   alt={product.title}
-                  className={isStudioStoreView ? "w-full" : "w-full max-lg:h-full"}
+                  className={naturalDetail ? "w-full" : "w-full max-lg:h-full"}
                 />
               ) : (
                 <div className="w-full min-h-[220px] flex items-center justify-center text-slate-500 dark:text-slate-400">
                   No image
                 </div>
               )}
+              {isLayer && layerImageIndex >= 0 && <button type="button" aria-label="Zoom product image" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setLayerLightboxOpen(true); }} className="absolute inset-0 z-[1] rounded-2xl cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--wiez-border-focus)]" />}
             </div>
 
             {mediaList.length > 1 ? (
@@ -926,8 +960,8 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
             ) : null}
           </div>
 
-          <div className={isStudioStoreView ? 'contents' : `lg:contents max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:flex max-lg:flex-col max-lg:max-h-full max-lg:rounded-t-2xl max-lg:bg-surface-primary max-lg:shadow-lg max-lg:transition-[height] max-lg:duration-200 max-lg:motion-reduce:transition-none ${detailsExpanded ? 'max-lg:h-[65%]' : 'max-lg:h-14'}`}>
-            {!isStudioStoreView && (
+          <div className={naturalDetail ? 'contents' : `lg:contents max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:flex max-lg:flex-col max-lg:max-h-full max-lg:rounded-t-2xl max-lg:bg-surface-primary max-lg:shadow-lg max-lg:transition-[height] max-lg:duration-200 max-lg:motion-reduce:transition-none ${detailsExpanded ? 'max-lg:h-[65%]' : 'max-lg:h-14'}`}>
+            {!naturalDetail && (
               <button
                 ref={detailsHandleRef}
                 type="button"
@@ -968,12 +1002,12 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
               </button>
             )}
             <div id="product-metadata-panel" onKeyDown={event => {
-              if (!isStudioStoreView && event.key === 'Escape' && detailsExpanded) {
+              if (!naturalDetail && event.key === 'Escape' && detailsExpanded) {
                 event.stopPropagation();
                 setDetailsExpanded(false);
                 detailsHandleRef.current?.focus();
               }
-            }} className={isStudioStoreView ? 'contents' : `lg:contents max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:min-h-0 max-lg:flex-1 max-lg:space-y-3 max-lg:pb-3 ${detailsExpanded ? '' : 'max-lg:invisible'}`}>
+            }} className={naturalDetail ? 'contents' : `lg:contents max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:min-h-0 max-lg:flex-1 max-lg:space-y-3 max-lg:pb-3 ${detailsExpanded ? '' : 'max-lg:invisible'}`}>
           <div className="lg:col-span-5 xl:col-span-4">
             <div className="lg:sticky lg:top-24 flex flex-col gap-4">
               <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur p-6 flex flex-col gap-4">
@@ -984,7 +1018,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                         {product.category.name}
                       </span>
                     ) : null}
-                    <h1 className={`aru-content-title text-2xl md:text-3xl font-bold leading-tight ${isStudioStoreView ? '' : 'max-lg:hidden'}`}>{product.title}</h1>
+                    <h1 className={`aru-content-title text-2xl md:text-3xl font-bold leading-tight ${naturalDetail ? '' : 'max-lg:hidden'}`}>{product.title}</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                       {product.brand?.name ? `${product.brand.name} drop` : 'Limited release'}
                     </p>
@@ -1109,7 +1143,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                               rememberProductGuideReturn(guideIdentity, {
                                 size: selectedSize, color: selectedColor, variantId: currentVariant?.id,
                                 mediaId: stableProductMediaId(mediaList[selectedMediaIndex]), detailsExpanded,
-                                scrollY: window.scrollY,
+                                scrollY: layerScrollRef?.current?.scrollTop ?? window.scrollY,
                                 metadataScrollTop: document.getElementById('product-metadata-panel')?.scrollTop ?? 0,
                               });
                               navigate('/size-charts');
@@ -1258,9 +1292,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                   <button
                     type="button"
                     onClick={handleShare}
-                    className="flex-1 h-10 rounded-full border border-black/10 dark:border-white/15 text-sm text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-center gap-2"
+                    aria-label={isLayer ? 'Share product' : undefined}
+                    className={`${isLayer ? 'min-h-11 min-w-11 max-w-[135px]' : 'h-10'} flex-1 rounded-full border border-black/10 dark:border-white/15 text-sm text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-center gap-2`}
                   >
-                    <span aria-hidden="true">🔗</span>
+                    {isLayer ? <Share2 size={16} aria-hidden /> : <span aria-hidden="true">🔗</span>}
                     Share
                   </button>
                   <ReportContentButton
@@ -1274,12 +1309,15 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                     <button
                       type="button"
                       onClick={goToSourceCollection}
-                      aria-label={isStudioStoreView ? 'Back to Collection' : undefined}
+                      aria-label={isStudioStoreView ? 'Back to Collection' : isLayer ? 'Back to collection' : undefined}
+                      title={isLayer ? 'Back to collection' : undefined}
                       className={isStudioStoreView
                         ? "grid size-11 shrink-0 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2"
-                        : "flex-1 h-10 rounded-full border border-black/10 dark:border-white/15 text-sm text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"}
+                        : isLayer
+                          ? "grid size-11 shrink-0 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2"
+                          : "flex-1 h-10 rounded-full border border-black/10 dark:border-white/15 text-sm text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"}
                     >
-                      {isStudioStoreView ? <span aria-hidden="true">👈</span> : 'Back to Collection'}
+                      {isStudioStoreView || isLayer ? <span aria-hidden="true">👈</span> : 'Back to Collection'}
                     </button>
                   ) : null}
                 </div>
@@ -1339,9 +1377,10 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         onBeforeNavigate={() => rememberProductRecommendationReturn(guideIdentity, {
           size: selectedSize, color: selectedColor, variantId: currentVariant?.id,
           mediaId: stableProductMediaId(mediaList[selectedMediaIndex]), detailsExpanded,
-          scrollY: window.scrollY,
+          scrollY: layerScrollRef?.current?.scrollTop ?? window.scrollY,
           metadataScrollTop: document.getElementById('product-metadata-panel')?.scrollTop ?? 0,
         })}
+        allowProductLayer={isLayer}
         className="lg:col-span-12 w-full lg:pb-12"
       />
             </div>
@@ -1349,6 +1388,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
         </div>
       </main>
 
+      {isLayer && layerLightboxOpen && layerImageIndex >= 0 && <ImageLightbox images={layerImages} currentIndex={layerImageIndex} productName={product.title} onClose={() => setLayerLightboxOpen(false)} onPrevious={() => setSelectedMediaIndex(layerImages[(layerImageIndex + layerImages.length - 1) % layerImages.length].index)} onNext={() => setSelectedMediaIndex(layerImages[(layerImageIndex + 1) % layerImages.length].index)} onSelectIndex={index => setSelectedMediaIndex(layerImages[index].index)} />}
       {customOrderComposerOpen && customOrderAvailability.configurationId ? (
         <OverlayPortal>
           <div
@@ -1359,7 +1399,7 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
               }
             }}
           >
-            <div className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
+            <div ref={layerCustomDialog} role={isLayer ? "dialog" : undefined} aria-modal={isLayer || undefined} aria-label={isLayer ? "Custom order" : undefined} tabIndex={isLayer ? -1 : undefined} className="relative h-[92vh] w-[98vw] max-w-[1280px] overflow-y-auto rounded-3xl border border-white/20 bg-white/90 p-4 text-slate-900 shadow-2xl dark:bg-[#0d0b12] dark:text-white">
               <button
                 type="button"
                 aria-label="Close custom order composer"

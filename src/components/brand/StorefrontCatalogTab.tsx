@@ -1,3 +1,4 @@
+import { useProductLayerNavigation } from '@/components/catalog/productLayerNavigation';
 import React from 'react';
 import { motion } from 'framer-motion';
 import type { Variants } from 'framer-motion';
@@ -30,6 +31,7 @@ export const StorefrontCatalogTab: React.FC<StorefrontCatalogTabProps> = ({
   loading,
 }) => {
   const navigate = useNavigate();
+  const { open: openLayer } = useProductLayerNavigation();
 
   if (loading) {
     return (
@@ -73,7 +75,9 @@ export const StorefrontCatalogTab: React.FC<StorefrontCatalogTabProps> = ({
             initial="hidden"
             animate="visible"
             variants={variants}
-            onClick={() => navigate(`/products/${product.id}`)}
+            role="button" tabIndex={0} data-product-layer-opener={product.id}
+            onClick={(event) => { if (!openLayer(product.id, undefined, event.currentTarget)) navigate(`/products/${product.id}`); }}
+            onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); if (!openLayer(product.id, undefined, event.currentTarget)) navigate(`/products/${product.id}`); } }}
             className="group flex cursor-pointer flex-col"
           >
             <div className="relative aspect-[3/4] w-full origin-bottom overflow-hidden rounded-[1.5rem] bg-gray-100 shadow-sm transition-all duration-300 group-hover:shadow-[0_20px_40px_-5px_rgba(0,0,0,0.1)] dark:bg-zinc-800/40">

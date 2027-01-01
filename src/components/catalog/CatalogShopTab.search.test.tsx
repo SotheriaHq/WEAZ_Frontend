@@ -1,7 +1,10 @@
+import { useEffect } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import ProductLayerHost from './ProductLayerHost';
+import { useProductLayerSecurityFence } from './productLayerNavigation';
 import { beforeEach,describe,expect,it,vi } from 'vitest';
 import CatalogShopTab from './CatalogShopTab';
 import { queryKeys } from '@/query/queryKeys';
@@ -12,6 +15,10 @@ vi.mock('@/api/BrandApi',()=>({brandApi:{getCollections:vi.fn(async()=>mock.coll
 vi.mock('@/query/queries',()=>({useSavedBatchStatusQuery:()=>({})}));
 vi.mock('@/components/designs/StoreProductCard',()=>({default:({product,onViewProduct}:{product:{name:string};onViewProduct:(p:unknown)=>void})=><button type="button" onClick={()=>onViewProduct(product)}>{product.name}</button>}));
 vi.mock('@/components/catalog/InlineProductDetail',()=>({default:({product,onBack}:{product:{name:string};onBack:()=>void})=><div><h1>{product.name}</h1><button onClick={onBack}>Back to products</button></div>}));
+vi.mock('@/pages/catalog/ProductDetailsPage',()=>({default:function MockProductDetails({resolvedProductId,onLayerReadyChange}:{resolvedProductId:string;onLayerReadyChange?:(ready:boolean)=>void}){
+  useEffect(()=>{onLayerReadyChange?.(true)},[onLayerReadyChange]);
+  return <h1>{resolvedProductId==='navy'?'Navy Public Product':resolvedProductId}</h1>;
+}}));
 vi.mock('@/components/catalog/InlineStoreCollectionView',()=>({default:()=>null}));
 vi.mock('@/components/market/MarketSuggestionBlocks',()=>({default:()=>null}));
 vi.mock('@/components/designs/StoreEmptyState',()=>({default:()=>null}));
@@ -19,15 +26,23 @@ const brand='brand-fixture';
 const product=(id:string,name:string,publicationStatus='PUBLISHED',brandId=brand)=>({id,name,brandId,publicationStatus,isActive:true,colors:[],sizes:[],isOutOfStock:false,brand:{id:brandId,name:'Fixture'}});
 const ownerId='owner-fixture';
 const page=(items:unknown[],catalogScope:unknown={brandId:brand,ownerId})=>({data:{catalogScope,items,total:items.length,hasNextPage:false,nextCursor:null}});
-function mount(owner=false,compact=false,requestedId=brand){const query=new QueryClient({defaultOptions:{queries:{retry:false}}});const view=(b=requestedId)=> <QueryClientProvider client={query}><MemoryRouter><CatalogShopTab brandId={b} isStoreOpen isOwner={owner} compactMobile={compact}/></MemoryRouter></QueryClientProvider>;return {...render(view()),view,query};}
+function LayerFixture({brandId,owner,compact}:{brandId:string;owner:boolean;compact:boolean}){
+ const {active}=useProductLayerSecurityFence();const location=useLocation();
+ return <><div inert={active} aria-hidden={active||undefined}><CatalogShopTab brandId={brandId} isStoreOpen isOwner={owner} compactMobile={compact}/></div><output data-testid="fixture-route">{location.pathname}{location.search}</output><ProductLayerHost/></>;
+}
+function mount(owner=false,compact=false,requestedId=brand){const query=new QueryClient({defaultOptions:{queries:{retry:false}}});const view=(b=requestedId)=> <QueryClientProvider client={query}><MemoryRouter><LayerFixture brandId={b} owner={owner} compact={compact}/></MemoryRouter></QueryClientProvider>;return {...render(view()),view,query};}
 describe('Catalog Store interactive search',()=>{
  beforeEach(()=>{vi.clearAllMocks();vi.stubGlobal('matchMedia',vi.fn((media:string)=>({matches:false,media,addListener:vi.fn(),removeListener:vi.fn(),addEventListener:vi.fn(),removeEventListener:vi.fn()})));mock.scope=1;mock.identity=null;mock.authenticated=false;mock.collections=[];mock.post.mockResolvedValue({data:{}});mock.delete.mockResolvedValue({data:{}});mock.get.mockImplementation(async (path,opts)=>path.endsWith('/categories')?{data:[]}:(opts?.params?.q?page([product('navy','Navy Public Product'),product('draft','Navy Private Draft','DRAFT'),product('foreign','Navy Foreign','PUBLISHED','different-brand')]):page([product('linen','Linen product')])));});
- it.each([false,true])('selects only published current-brand suggestions, preserving inline Back (%s owner)',async(owner)=>{
+ it.each([false,true])('selects only published current-brand suggestions, preserving public-layer or owner-inline Back (%s owner)',async(owner)=>{
   mount(owner);await screen.findByRole('button',{name:'Linen product'});fireEvent.click(screen.getByRole('button',{name:'Open search'}));const input=screen.getByRole('combobox',{name:'Search'});
   fireEvent.change(input,{target:{value:'NaVy'}});expect(await screen.findByRole('option',{name:'Navy Public Product'})).toBeVisible();
   expect(screen.queryByRole('option',{name:'Navy Private Draft'})).not.toBeInTheDocument();expect(screen.queryByRole('option',{name:'Navy Foreign'})).not.toBeInTheDocument();
   fireEvent.keyDown(input,{key:'ArrowDown'});await waitFor(()=>expect(screen.getByRole('option',{name:'Navy Public Product'})).toHaveAttribute('aria-selected','true'));fireEvent.keyDown(input,{key:'Enter'});
-  expect(await screen.findByRole('heading',{name:'Navy Public Product'})).toBeVisible();fireEvent.click(screen.getByRole('button',{name:'Back to products'}));expect(screen.getByRole('button',{name:'Navy Public Product'})).toBeVisible();
+  await waitFor(()=>expect(screen.getByRole('heading',{name:'Navy Public Product'})).toBeVisible());
+  expect(screen.getByTestId('fixture-route').textContent).toContain(owner?'productId=navy':'productLayer=navy');
+  if(!owner)expect(screen.getByRole('dialog',{name:'Product details'})).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:owner?'Back to products':'Previous product or listing'}));
+  expect(await screen.findByRole('button',{name:'Navy Public Product'})).toBeVisible();expect(screen.getByTestId('fixture-route').textContent).toBe('/');
  });
  it('does not publish late old query or prior actor results and distinguishes empty',async()=>{
   let resolveOld!:(r:unknown)=>void;mock.get.mockImplementation(async(path,opts)=>{if(path.endsWith('/categories'))return {data:[]};const q=opts?.params?.q;if(q==='Old')return new Promise(r=>resolveOld=r);if(q==='New')return page([product('new','New match')]);return page([]);});
@@ -51,7 +66,7 @@ describe('Catalog Store interactive search',()=>{
   expect(await screen.findByRole('option',{name:'Navy other storefront'})).toBeVisible();await act(async()=>resolveOld(page([product('prior','Navy previous storefront')])));
   expect(screen.queryByRole('option',{name:'Navy previous storefront'})).not.toBeInTheDocument();expect(screen.getByRole('option',{name:'Navy other storefront'})).toBeVisible();
  });
- it('resolves a distinct owner id for public product cards, search and inline selection',async()=>{
+ it('resolves a distinct owner id for public product cards, search and layer selection',async()=>{
   mount(false,false,ownerId);
   expect(await screen.findByRole('button',{name:'Linen product'})).toBeVisible();
   expect(mock.get).toHaveBeenCalledWith('/brands/'+ownerId+'/products',expect.anything());
@@ -62,7 +77,12 @@ describe('Catalog Store interactive search',()=>{
   expect(screen.queryByRole('option',{name:'Navy Foreign'})).not.toBeInTheDocument();
   expect(screen.queryByRole('option',{name:'Navy Private Draft'})).not.toBeInTheDocument();
   fireEvent.click(option);
-  expect(await screen.findByRole('heading',{name:'Navy Public Product'})).toBeVisible();
+  await waitFor(()=>expect(screen.getByRole('heading',{name:'Navy Public Product'})).toBeVisible());
+  expect(screen.getByTestId('fixture-route').textContent).toBe('/?productLayer=navy');
+  expect(screen.getByRole('dialog',{name:'Product details'})).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Collapse product details'}));
+  expect(await screen.findByRole('button',{name:'Navy Public Product'})).toBeVisible();
+  expect(screen.getByTestId('fixture-route').textContent).toBe('/');
  });
  it.each([undefined,null,{}, {brandId:'other',ownerId:'other-owner'}, {brandId:brand}, {brandId:brand,ownerId:''}])('fails closed on missing, malformed or foreign catalog scope %j',async(scope)=>{
   mock.get.mockImplementation(async(path,opts)=>path.endsWith('/categories')?{data:[]}:(opts?.params?.q?{data:{items:[product('navy','Navy must not leak')],total:1,hasNextPage:false,nextCursor:null,...(scope===undefined?{}:{catalogScope:scope})}}:page([])));

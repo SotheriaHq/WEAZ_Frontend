@@ -35,7 +35,9 @@ describe('mobile product detail metadata panel', () => {
 
   it('retains reviews, recommendations, and title once on the mobile product route', () => {
     expect(page).toContain('<h1 className="aru-content-title min-w-0 text-lg font-semibold leading-tight line-clamp-2">');
-    expect(page).toContain("isStudioStoreView ? '' : 'max-lg:hidden'");
+    expect(page).toContain("naturalDetail ? '' : 'max-lg:hidden'");
+    expect(page).toContain('const naturalDetail = isStudioStoreView || isLayer;');
+    expect(page).toContain('useScrollTopOnForwardEntry(isLayer ? undefined : id)');
     expect(page.indexOf('<ProductReviewSection')).toBeGreaterThan(page.indexOf('id="product-metadata-panel"'));
     expect(page.indexOf('<MarketSuggestionBlocks')).toBeGreaterThan(page.indexOf('id="product-metadata-panel"'));
   });

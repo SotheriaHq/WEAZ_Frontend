@@ -780,9 +780,56 @@ for(const [width,visitor] of [[320,false],[360,true],[390,false],[430,true],[144
   expect(Math.abs(await page.evaluate(()=>window.scrollY)-scrollBefore)).toBeLessThanOrEqual(2);
   const afterScroll=await anchor.boundingBox();for(const k of ['x','y','width','height'] as const)expect(Math.abs(after![k]-afterScroll![k])).toBeLessThanOrEqual(2);
   await input.fill('missing');await expect(main.getByText('No matching products in loaded results.')).toBeVisible();
-  await input.fill('Owner');await expect(option).toBeVisible();await input.press('ArrowDown');await expect(option).toHaveAttribute('aria-selected','true');await input.press('Enter');
-  await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:1})).toBeVisible();
-  await main.getByRole('button',{name:/Back to/}).click();await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:3})).toBeVisible();
+  await input.fill('Owner');await expect(option).toBeVisible();await input.press('ArrowDown');await expect(option).toHaveAttribute('aria-selected','true');
+  if(visitor){
+    // The Store projection deliberately uses image objects and a resolved
+    // canonical brand distinct from its owner. The actual public detail DTO
+    // is a different contract: Prisma String[] images + typed media.
+    const detailBrandId='44444444-4444-4444-8444-444444444444';
+    const detailReads:string[]=[];
+    await page.route(new RegExp('/products/'+product.id+'(?:\\?|$)'),route=>{
+      const request=route.request(),method=request.method();
+      const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':request.headers()['access-control-request-headers']??'authorization,content-type'};
+      if(method==='OPTIONS')return route.fulfill({status:204,headers});
+      if(method!=='GET')throw new Error('Unexpected mutation of synthetic public detail');
+      detailReads.push(new URL(request.url()).pathname);
+      return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,data:{
+        ...product,title:product.name,description:'Synthetic published Store search detail',status:'ACTIVE',currency:'NGN',
+        brandId:detailBrandId,brand:{...product.brand,id:detailBrandId,isVerified:true},
+        images:[cover],media:[{id:'detail-image',url:cover,type:'image',isPrimary:true}],
+        variants:[{size:'M',color:'Black',stock:product.totalStock,price:product.price}],standardCheckoutEnabled:true,
+      }})});
+    });
+    const card=main.locator('[data-card-branch="product"][data-product-id="'+product.id+'"] [data-product-opener]');
+    await expect(card).toBeVisible();
+    const originalCard=await card.elementHandle(),originalInput=await input.elementHandle();
+    expect(originalCard&&originalInput).toBeTruthy();
+    const storeUrl=page.url(),layerUrl=new URL(storeUrl);layerUrl.searchParams.set('productLayer',product.id);
+    const originalScroll=await page.evaluate(()=>window.scrollY),originalIndex=await page.evaluate(()=>history.state.idx);
+    await input.press('Enter');
+    const layer=page.getByRole('dialog',{name:'Product details: Owner Product'});
+    await expect(layer).toBeVisible();
+    await expect(layer.getByRole('heading',{name:'Owner Product',exact:true,level:1})).toBeVisible();
+    await expect(layer.getByRole('img',{name:'Owner Product',exact:true}).first()).toBeVisible();
+    await expect(layer.getByRole('link',{name:'Fixture Atelier',exact:true})).toHaveAttribute('href','/profile/'+detailBrandId);
+    expect(detailReads.length).toBeGreaterThan(0);
+    await expect(page).toHaveURL(layerUrl.toString());
+    expect(await page.evaluate(()=>history.state.idx)).toBe(originalIndex+1);
+    await expect(page.locator('#root')).toHaveAttribute('aria-hidden','true');
+    await noHorizontalOverflow(page);
+    await layer.getByRole('button',{name:'Previous product or listing'}).click();
+    await expect(layer).not.toBeVisible();await expect(page).toHaveURL(storeUrl);
+    expect(await page.evaluate(()=>history.state.idx)).toBe(originalIndex);
+    await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:3})).toBeVisible();
+    await expect(card).toBeFocused();await expect(input).toHaveValue('Owner');
+    expect(await card.evaluate((node,original)=>node===original,originalCard!)).toBe(true);
+    expect(await input.evaluate((node,original)=>node===original,originalInput!)).toBe(true);
+    await expect.poll(async()=>Math.abs(await page.evaluate(()=>window.scrollY)-originalScroll)).toBeLessThanOrEqual(2);
+  }else{
+    await input.press('Enter');
+    await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:1})).toBeVisible();
+    await main.getByRole('button',{name:/Back to/}).click();await expect(main.getByRole('heading',{name:'Owner Product',exact:true,level:3})).toBeVisible();
+  }
   await noHorizontalOverflow(page);
  });
 }

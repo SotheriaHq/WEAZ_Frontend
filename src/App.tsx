@@ -40,6 +40,7 @@ import type { AppDispatch, RootState } from '@/store';
 import { selectIsMobile, setViewportWidth } from '@/features/uiSlice';
 import RequireAdmin from './components/admin/RequireAdmin';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
+import { useProductLayerSecurityFence } from '@/components/catalog/productLayerNavigation';
 import { useEmbeddedSurface } from '@/hooks/useEmbeddedSurface';
 import { useNotificationsBootstrap } from '@/hooks/useNotifications';
 import { useStudioNativeNavBridge } from '@/hooks/useStudioNativeNavBridge';
@@ -52,7 +53,7 @@ import { isNewBuildAvailable } from '@/utils/buildVersionGuard';
 import { hasInFlightPublishTask } from '@/utils/publishTracker';
 import { GenderPrompt } from '@/components/profile/GenderPrompt';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
-import { selectCartIsDrawerOpen } from '@/features/cartSlice';
+import { closeCartDrawer, selectCartIsDrawerOpen } from '@/features/cartSlice';
 import { selectWishlistIsDrawerOpen } from '@/features/wishlistSlice';
 
 const SettingsHome = lazy(() => import('./pages/settings/SettingsHome'));
@@ -85,6 +86,7 @@ const SearchResultsPage = lazy(loadSearchPage);
 const Profile = lazy(() => import('./pages/catalog/Catalog'));
 const CreateDesignPage = lazy(() => import('./pages/catalog/CreateDesign'));
 const CollectionRouter = lazy(() => import('./pages/catalog/CollectionRouter'));
+const ProductLayerHost = lazy(() => import('./components/catalog/ProductLayerHost'));
 const ProductDetailsPage = lazy(() => import('./pages/catalog/ProductDetailsPage'));
 const BrandCanonicalPage = lazy(() => import('./pages/redirects/BrandCanonicalPage'));
 const ProductCanonicalPage = lazy(() => import('./pages/redirects/ProductCanonicalPage'));
@@ -309,11 +311,14 @@ const ViewportSync: React.FC<{ watchKey?: string }> = ({ watchKey }) => {
 };
 
 const RootLayout: React.FC = () => {
+  const dispatch = useDispatch<AppDispatch>();
+  const closeBagFromLayer = React.useCallback(() => dispatch(closeCartDrawer()), [dispatch]);
   const bagOpen = useSelector(selectCartIsDrawerOpen);
   const wishlistOpen = useSelector(selectWishlistIsDrawerOpen);
   const location = useLocation();
   const embeddedSurface = useEmbeddedSurface();
   const isEmbeddedMobile = embeddedSurface === 'mobile-app';
+  const { active: layerActive } = useProductLayerSecurityFence();
 
   useNotificationsBootstrap();
   useStudioNativeNavBridge();
@@ -401,9 +406,10 @@ const RootLayout: React.FC = () => {
           </Suspense>
         ) : null}
         <Suspense fallback={<AppRouteFallback />}>
-          <Outlet />
+          <div style={{ display: 'contents' }} inert={layerActive} aria-hidden={layerActive ? true : undefined}><Outlet /></div>
         </Suspense>
-        <GenderPrompt />
+        {!isEmbeddedMobile && <Suspense fallback={null}><ProductLayerHost covered={bagOpen || wishlistOpen} bagOpen={bagOpen} onBagBack={closeBagFromLayer} /></Suspense>}
+        <GenderPrompt deferred={layerActive} />
         <SubscriptionNotice />
         <MfaVerificationDialog />
       </>

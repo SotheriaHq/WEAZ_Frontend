@@ -157,9 +157,9 @@ for(const width of [390,1440])test(`Market quick view traps keyboard, closes nes
   await card.getByText(title,{exact:true}).first().click();
   const dialog=page.getByRole('dialog',{name:`Product details: ${title}`});
   await expect(dialog).toBeVisible();await expect(dialog).toHaveAttribute('aria-modal','true');
-  const close=dialog.getByRole('button',{name:/Close/}).first();await expect(close).toBeFocused();
-  await close.press('Shift+Tab');expect(await dialog.evaluate(node=>node.contains(document.activeElement))).toBe(true);
-  await page.keyboard.press('Tab');await expect(close).toBeFocused();
+  const back=dialog.getByRole('button',{name:'Previous product or listing'});const close=dialog.getByRole('button',{name:'Collapse product details'});await expect(back).toBeFocused();
+  await back.press('Shift+Tab');expect(await dialog.evaluate(node=>node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Tab');await expect(back).toBeFocused();
   const zoom=dialog.getByRole('button',{name:'Zoom product image'});await expect(zoom).toBeVisible();await zoom.click();
   const gallery=page.getByRole('dialog',{name:'Image lightbox'});await expect(gallery).toBeVisible();
   await expect(gallery.getByRole('button',{name:'Close lightbox'})).toBeFocused();
@@ -167,7 +167,7 @@ for(const width of [390,1440])test(`Market quick view traps keyboard, closes nes
   await expect(zoom).toBeFocused();
   await zoom.press('Escape');await expect(dialog).not.toBeVisible();await expect(opener).toBeFocused();
   await expect(page).toHaveURL(/\/market$/);expect(reads).toEqual([]);expect(writes).toEqual([]);
-  await opener.press('Enter');await expect(dialog).toBeVisible();await expect(close).toBeFocused();
+  await opener.press('Enter');await expect(dialog).toBeVisible();await expect(back).toBeFocused();
   await close.click();await expect(dialog).not.toBeVisible();await expect(opener).toBeFocused();
   await expect(page).toHaveURL(/\/market$/);expect(writes).toEqual([]);expect(commerceWrites).toEqual([]);
 });
@@ -363,4 +363,196 @@ for (const {width,height,ownerPreview} of [
     await page.screenshot({path:info.outputPath(`main-media-${index+1}.png`)});
   }
   expect(commerceWrites).toEqual([]);
+});
+
+// Real built Web routes and actual ProductDetailsPage/Brand layer, intercepted synthetic reads only.
+for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:620,theme:'dark'}] as const) {
+  test(`product side canvas retains actual Market/Brand history, public scope, geometry and focus at ${variant.width} ${variant.theme}`, async({page})=>{
+    await page.setViewportSize({width:variant.width,height:variant.height});
+    await page.emulateMedia({colorScheme:variant.theme,reducedMotion:'reduce'});
+    const {commerceWrites}=await install(page,'guest');
+    const b='66666666-6666-4666-8666-666666666666', c='77777777-7777-4777-8777-777777777777';
+    const privateId='88888888-8888-4888-8888-888888888888', draftId='99999999-9999-4999-8999-999999999999', mismatchId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const names:Record<string,string>={[productId]:title,[b]:'Synthetic indigo recommendation',[c]:'Synthetic copper brand product'};
+    const fixtureResponse=(route:import('@playwright/test').Route,data:unknown,status=200)=>route.fulfill({status,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:status,data})});
+    const foreignBrand='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', foreignProduct='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const catalogRows=Array.from({length:16},(_,i)=>({...product,id:`fixture-${i}`,title:`Fixture product ${i}`,name:`Fixture product ${i}`,brandId,isActive:true,publicationStatus:'PUBLISHED',sizes:['M'],colors:[],sizeAvailability:[{size:'M',inStock:true,quantity:7}],threadsCount:0,viewsCount:0,isOutOfStock:false,isLowStock:false,isFeatured:false}));
+    const validC={...catalogRows.at(-1)!,id:c,title:names[c],name:names[c]};
+    const productReads=new Map<string,number>();let brandReads=0;
+    await page.route(new RegExp('/products/('+[productId,b,c,privateId,draftId,mismatchId].join('|')+')(?:\\?|$)'),async route=>{
+      if(route.request().method()!=='GET')return route.fallback();
+      const id=new URL(route.request().url()).pathname.split('/').at(-1)!;
+      const count=(productReads.get(id)??0)+1; productReads.set(id,count);
+      if(count>1 && [productId,b,c].includes(id))await new Promise(resolve=>setTimeout(resolve,950));
+      if(id===privateId)return fixtureResponse(route,{...product,id,title:'Private forbidden fixture',visibility:'PRIVATE'});
+      if(id===draftId)return fixtureResponse(route,{...product,id,title:'Draft forbidden fixture',publicationStatus:'DRAFT',status:'DRAFT'});
+      if(id===mismatchId)return fixtureResponse(route,{...product,id:foreignProduct,title:'Mismatched forbidden fixture'});
+      return fixtureResponse(route,{...product,id,title:names[id],name:names[id]});
+    });
+    await page.route(new RegExp('/brands/'+brandId+'(?:\\?|$)'),route=>fixtureResponse(route,{id:brandId,brandFullName:brand.name,description:'Synthetic public brand only.',isStoreOpen:true,storeAvailability:'OPEN',verificationStatus:'APPROVED',tags:[],socialLinks:{},contactInfo:{},country:'Nigeria'}));
+    await page.route(new RegExp('/brands/'+brandId+'/products(?:\\?|$)'),async route=>{if(++brandReads>1)await new Promise(resolve=>setTimeout(resolve,950));return fixtureResponse(route,{catalogScope:{brandId,ownerId:brandId},items:[...catalogRows.slice(0,-1),{...catalogRows[0],id:draftId,name:'Draft forbidden card',publicationStatus:'DRAFT'},{...catalogRows[0],id:foreignProduct,name:'Foreign forbidden card',brandId:foreignBrand},validC],hasNextPage:false,nextCursor:null});});
+    await page.route(/\/market\/suggestions(?:\?|$)/,route=>{
+      if(route.request().method()!=='GET')return route.fallback();
+      const targetId=new URL(route.request().url()).searchParams.get('targetId');
+      return fixtureResponse(route,{generatedAt:new Date().toISOString(),context:'PRODUCT_DETAIL',targetType:'PRODUCT',targetId,blocks:targetId===productId?[{blockKey:'fixture-recommendations',title:'Related products',layout:'MIXED_GRID',sourceType:'PRODUCT',items:[{...marketItem,id:b,sourceId:b,title:names[b]}]}]:[]});
+    });
+    await page.goto('/market');await dismissFixtureConsent(page);
+    await page.evaluate(theme=>{const root=document.documentElement;root.classList.remove('light','dark');root.classList.add(theme);root.dataset.theme=theme;root.style.colorScheme=theme;},variant.theme);
+    const card=page.locator('[data-market-cell]').filter({hasText:title}).first();
+    const opener=card.locator('a[data-market-card]');await expect(opener).toBeVisible();
+    // The Market anchor is intentionally keyboard-only (pointer-events:none).
+    // Use the same real title click as shoppers at phone width and keyboard
+    // activation of the accessible card anchor at desktop width.
+    const titleOpener=card.getByText(title,{exact:true}).first();
+    if(variant.width<1024)await titleOpener.scrollIntoViewIfNeeded();else await opener.focus();
+    const original=await page.evaluate(()=>({x:scrollX,y:scrollY,width:document.documentElement.clientWidth}));
+    const readCardLayout=()=>opener.evaluate(node=>{
+      const anchor=node as HTMLElement,cell=anchor.closest<HTMLElement>('[data-market-cell]')!;
+      const rect=anchor.getBoundingClientRect(),cellRect=cell.getBoundingClientRect(),style=getComputedStyle(anchor);
+      // ARU deliberately scales keyboard-focused links (independent CSS
+      // scale, not a layout change). Keep both actual layout and the intended
+      // visual focus cue independently measured, without disabling either.
+      const scale=style.scale==='none'?1:Number.parseFloat(style.scale);
+      const originX=Number.parseFloat(style.transformOrigin);
+      return {width:rect.width/scale,x:rect.x+(scale-1)*originX,visualWidth:rect.width,visualX:rect.x,
+        offsetWidth:anchor.offsetWidth,offsetLeft:anchor.offsetLeft,cellWidth:cellRect.width,cellX:cellRect.x,
+        scale,originX,transform:style.transform,focusVisible:anchor.matches(':focus-visible'),filter:style.filter,
+        focusScale:Number.parseFloat(style.getPropertyValue('--aru-scale-control'))};
+    });
+    const originalLayout=await readCardLayout();
+    expect(originalLayout.transform).toBe('none');
+    expect(originalLayout.focusScale).toBeCloseTo(1.03,3);
+    const assertCardLayout=(actual:Awaited<ReturnType<typeof readCardLayout>>)=>{
+      expect(actual.transform).toBe('none');
+      expect(Math.abs(originalLayout.width-actual.width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.x-actual.x)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.offsetWidth-actual.offsetWidth)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.offsetLeft-actual.offsetLeft)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.cellWidth-actual.cellWidth)).toBeLessThanOrEqual(2);
+      expect(Math.abs(originalLayout.cellX-actual.cellX)).toBeLessThanOrEqual(2);
+      expect(Math.abs(actual.visualWidth-originalLayout.width*actual.scale)).toBeLessThanOrEqual(2);
+      expect(Math.abs(actual.visualX-(originalLayout.x-(actual.scale-1)*actual.originX))).toBeLessThanOrEqual(2);
+    };
+    if(variant.width<1024)await titleOpener.click();else await opener.press('Enter');
+    const layer=page.locator('[data-product-layer]'),pane=layer.locator('[data-product-layer-scroll]');
+    await expect(layer.getByRole('heading',{name:title,exact:true})).toBeVisible();
+    await expect(page.locator('#root')).toHaveAttribute('aria-hidden','true');
+    expect(await page.locator('#root').evaluate(el=>(el as HTMLElement).inert)).toBe(true);
+    const box=await layer.boundingBox();expect(box).toBeTruthy();
+    expect(box!.width / variant.width).toBeGreaterThanOrEqual(variant.width<1024?.98:.84);
+    expect(box!.width / variant.width).toBeLessThanOrEqual(variant.width<1024?1.01:.88);
+    if(variant.width<1024){expect(Math.abs(box!.x)).toBeLessThanOrEqual(1);expect(Math.abs(box!.x+box!.width-variant.width)).toBeLessThanOrEqual(1);}
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+    expect(await pane.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
+    const colors=await layer.evaluate(el=>({primary:getComputedStyle(el).backgroundColor, token:getComputedStyle(document.documentElement).getPropertyValue('--surface-primary').trim()}));
+    expect(colors.primary).toBe(variant.theme==='dark'?'rgb(0, 0, 0)':'rgb(248, 250, 252)');expect(colors.token).not.toBe('');
+    const header=layer.locator('header').first();
+    const headerColors=await header.evaluate(el=>({surface:getComputedStyle(el).backgroundColor,text:getComputedStyle(el.querySelector('button')!).color}));
+    expect(headerColors.surface).toBe(variant.theme==='dark'?'rgb(22, 18, 38)':'rgb(255, 255, 255)');
+    expect(headerColors.text).toBe(variant.theme==='dark'?'rgb(250, 250, 250)':'rgb(10, 10, 10)');
+    expect(await page.evaluate(()=>document.documentElement.clientWidth)).toBe(original.width);
+    await expect.poll(async()=>Math.abs((await readCardLayout()).scale-1)).toBeLessThanOrEqual(.001);
+    const retainedLayout=await readCardLayout();expect(retainedLayout.focusVisible).toBe(false);assertCardLayout(retainedLayout);
+    const suggested=layer.getByRole('button',{name:new RegExp(names[b])}).first();await suggested.scrollIntoViewIfNeeded();
+    const aScroll=await pane.evaluate(el=>el.scrollTop);
+    await suggested.evaluate(el=>{el.addEventListener('click',()=>{const pane=el.closest('[data-product-layer-scroll]') as HTMLElement;pane.dataset.fixtureActivationScroll=String(pane.scrollTop);},{capture:true,once:true});});
+    await suggested.click();
+    const activationScroll=await pane.getAttribute('data-fixture-activation-scroll');expect(activationScroll).not.toBeNull();
+    expect(Math.abs(Number(activationScroll)-aScroll)).toBeLessThanOrEqual(3);await expect(layer.getByRole('heading',{name:names[b],exact:true})).toBeVisible();
+    await layer.getByRole('button',{name:'Previous product or listing'}).click();
+    await expect(layer.locator('[data-product-layer-content-ready="true"]')).not.toBeVisible();
+    await expect(layer.getByRole('heading',{name:title,exact:true})).toBeVisible();
+    await expect(layer.locator('[data-product-layer-content-ready="true"]')).toBeVisible();
+    await expect.poll(()=>pane.evaluate((el,y)=>Math.abs(el.scrollTop-y),aScroll)).toBeLessThanOrEqual(3);
+    await expect(suggested).toBeFocused();
+    const brandLink=layer.getByRole('link',{name:brand.name,exact:true});await brandLink.click();
+    await expect(layer.getByRole('heading',{name:brand.name,exact:true})).toBeVisible();
+    await expect(layer.getByText('Draft forbidden card')).toHaveCount(0);
+    await expect(layer.getByText('Foreign forbidden card')).toHaveCount(0);
+    const brandC=layer.getByText(names[c],{exact:true}).first();await brandC.scrollIntoViewIfNeeded();
+    const brandScroll=await pane.evaluate(el=>el.scrollTop);expect(brandScroll).toBeGreaterThan(0);
+    await brandC.click();await expect(layer.getByRole('heading',{name:names[c],exact:true})).toBeVisible();
+    await layer.getByRole('button',{name:'Previous product or listing'}).click();
+    await expect(layer.locator('[data-product-layer-content-ready="true"]')).not.toBeVisible();
+    await expect(layer.getByRole('heading',{name:brand.name,exact:true})).toBeVisible();
+    await expect(layer.locator('[data-product-layer-content-ready="true"]')).toBeVisible();
+    await expect.poll(()=>pane.evaluate((el,y)=>Math.abs(el.scrollTop-y),brandScroll)).toBeLessThanOrEqual(3);
+    await layer.getByRole('button',{name:'Previous product or listing'}).click();
+    await expect(layer.getByRole('heading',{name:title,exact:true})).toBeVisible();
+    await expect(brandLink).toBeFocused();
+    // A deliberate keyboard/wheel gesture while the returning Product read is still delayed cancels both historical retries.
+    await suggested.scrollIntoViewIfNeeded();await suggested.click();
+    await expect(layer.getByRole('heading',{name:names[b],exact:true})).toBeVisible();
+    const back=layer.getByRole('button',{name:'Previous product or listing'}),collapse=layer.getByRole('button',{name:'Collapse product details'});
+    await back.click();await expect(layer.locator('[data-product-layer-content-ready="true"]')).not.toBeVisible();
+    await back.focus();await page.keyboard.press('Tab');await expect(collapse).toBeFocused();
+    await pane.evaluate(el=>{el.scrollTop=0;el.dispatchEvent(new WheelEvent('wheel',{bubbles:true}));});
+    await expect(layer.locator('[data-product-layer-content-ready="true"]')).toBeVisible();
+    await expect(collapse).toBeFocused();expect(await pane.evaluate(el=>el.scrollTop)).toBeLessThanOrEqual(3);
+    // The control is already keyboard-focused above; activate it by Enter
+    // so the restored card must show the approved keyboard focus cue.
+    await collapse.press('Enter');await expect(layer).not.toBeVisible();
+    await expect(opener).toBeFocused();
+    await expect(opener).toBeVisible();
+    await expect.poll(async()=>Math.abs((await readCardLayout()).scale-1.03)).toBeLessThanOrEqual(.001);
+    const restoredLayout=await readCardLayout();
+    // Preserve the original strict layout and verify the actual visual
+    // bounds separately: only the approved neutral focus lift may differ.
+    assertCardLayout(restoredLayout);
+    expect(restoredLayout.focusVisible).toBe(true);expect(restoredLayout.focusScale).toBeCloseTo(1.03,3);
+    expect(restoredLayout.filter).toContain('drop-shadow');expect(restoredLayout.filter).toMatch(/rgba?\(0,\s*0,\s*0/);
+    await expect(page.locator('#root')).not.toHaveAttribute('aria-hidden','true');
+    expect(await page.evaluate(()=>({x:scrollX,y:scrollY,width:document.documentElement.clientWidth}))).toEqual(original);
+    for(const [id,name] of [[privateId,'Private forbidden fixture'],[draftId,'Draft forbidden fixture'],[mismatchId,'Mismatched forbidden fixture']]){
+      await page.goto('/market?productLayer='+id);await dismissFixtureConsent(page);
+      await expect(layer.getByText(/Product not found|Unable to load product/)).toBeVisible();
+      await expect(layer.getByText(name,{exact:true})).toHaveCount(0);
+    }
+    expect(commerceWrites).toEqual([]);
+  });
+}
+
+for(const width of [390,1363])test(`successful synthetic recommendation add at ${width}px hands off to Bag and returns to the exact Market listing`,async({page})=>{
+  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
+  const {commerceWrites}=await install(page,'REGULAR');
+  const other='66666666-6666-4666-8666-666666666666',otherTitle='Synthetic recommendation for bag handoff';
+  const bagPosts:unknown[]=[];
+  const response=(route:import('@playwright/test').Route,data:unknown)=>route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data})});
+  await page.route(new RegExp('/products/'+other+'(?:\\?|$)'),route=>route.request().method()==='GET'?response(route,{...product,id:other,title:otherTitle,name:otherTitle}):route.fallback());
+  await page.route(/\/market\/suggestions(?:\?|$)/,route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const targetId=new URL(route.request().url()).searchParams.get('targetId');
+    return response(route,{generatedAt:new Date().toISOString(),context:'PRODUCT_DETAIL',targetType:'PRODUCT',targetId,blocks:targetId===productId?[{blockKey:'fixture-bag-recommendation',title:'Related products',layout:'MIXED_GRID',sourceType:'PRODUCT',items:[{...marketItem,id:other,sourceId:other,title:otherTitle}]}]:[]});
+  });
+  await page.route(new RegExp('/store/products/'+other+'/bag-status(?:\\?|$)'),route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    return response(route,{canBag:true,standard:{available:true,stock:7,requiresSize:false,requiresColor:false,sizes:['M'],colors:[],alreadyBagged:bagPosts.length>0,selectedSize:'M'},custom:{available:false,fittingState:'COMPLETE',alreadyBagged:false},ui:{defaultAction:'ADD_STANDARD'}});
+  });
+  await page.route(/\/store\/cart(?:\?|$)/,route=>{
+    const method=route.request().method();
+    if(method==='POST')bagPosts.push(route.request().postDataJSON());else if(method!=='GET')return route.fallback();
+    const items=bagPosts.length?[{id:'synthetic-bag-line',productId:other,quantity:1,selectedSize:'M',itemTotal:95000,product:{id:other,name:otherTitle,thumbnail:image,price:95000,effectivePrice:95000,isOnSale:false,sizes:['M'],colors:[],totalStock:7},brand}]:[];
+    return response(route,{items,itemCount:items.length,totalQuantity:items.length,subtotal:items.length?95000:0,currency:'NGN'});
+  });
+  await page.goto('/market');await dismissFixtureConsent(page);
+  const card=page.locator('[data-market-cell]').filter({hasText:title}).first(),anchor=card.locator('a[data-market-card]');
+  await expect(anchor).toBeVisible();
+  const listingUrl=page.url(),listingIdx=await page.evaluate(()=>window.history.state.idx);
+  await card.getByText(title,{exact:true}).first().click();
+  const layer=page.locator('[data-product-layer]');
+  await expect(layer.getByRole('heading',{name:title,exact:true})).toBeVisible();
+  await layer.getByRole('button',{name:new RegExp(otherTitle)}).first().click();
+  await expect(layer.getByRole('heading',{name:otherTitle,exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>window.history.state.idx)).toBe(listingIdx+2);
+  await layer.getByRole('button',{name:'Bag It',exact:true}).click();
+  const drawer=page.getByRole('dialog',{name:'My Bag'});
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByText(otherTitle,{exact:true})).toBeVisible();
+  await expect(layer).not.toBeVisible();
+  expect(bagPosts).toHaveLength(1);expect(bagPosts[0]).toMatchObject({productId:other,quantity:1});expect(commerceWrites).toEqual([]);
+  if(width<1024)await page.goBack();else await page.keyboard.press('Escape');
+  await expect(drawer).not.toBeVisible();await expect(layer).not.toBeVisible();
+  await expect(page).toHaveURL(listingUrl);await expect(anchor).toBeFocused();
+  expect(await page.evaluate(()=>window.history.state.idx)).toBe(listingIdx);
+  expect(bagPosts).toHaveLength(1);expect(commerceWrites).toEqual([]);
 });

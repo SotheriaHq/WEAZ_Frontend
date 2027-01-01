@@ -1,3 +1,4 @@
+import { useProductLayerNavigation } from '@/components/catalog/productLayerNavigation';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useParams, useLocation } from 'react-router-dom';
 import { brandApi } from '@/api/BrandApi';
@@ -16,6 +17,7 @@ const CollectionRouter: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const smartBack = useSmartBack();
   const location = useLocation();
+  const { open: openLayer } = useProductLayerNavigation();
   useScrollTopOnForwardEntry(id);
 
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
@@ -26,10 +28,11 @@ const CollectionRouter: React.FC = () => {
   const [restoreProductId, setRestoreProductId] = useState<string | null>(null);
 
   const openProduct = useCallback((product: StoreProduct) => {
+    if (openLayer(product.id, { collectionId: id })) return;
     openerRef.current = { productId: product.id, scrollY: window.scrollY };
     setRestoreProductId(null);
     setSelectedProduct(product);
-  }, []);
+  }, [id, openLayer]);
 
   const closeProduct = useCallback(() => {
     setSelectedProduct(null);

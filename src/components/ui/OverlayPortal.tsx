@@ -1,9 +1,12 @@
-import React, { useInsertionEffect, useState } from 'react';
+import React, { createContext, useContext, useInsertionEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+
+export const OverlayIsolationScope = createContext<string | null>(null);
 
 interface OverlayPortalProps {
   children: React.ReactNode;
   rootId?: string;
+  isolationScope?: string;
 }
 
 const containerOrder = new WeakMap<Element, number>();
@@ -25,14 +28,19 @@ const attachContainer = (root: HTMLElement, element: HTMLElement) => {
   root.insertBefore(element, newer ?? null);
 };
 
-export const OverlayPortal: React.FC<OverlayPortalProps> = ({ children, rootId = 'overlay-root' }) => {
+export const OverlayPortal: React.FC<OverlayPortalProps> = ({ children, rootId = 'overlay-root', isolationScope }) => {
   const [containerEl] = useState(createContainer);
+  const inheritedScope = useContext(OverlayIsolationScope);
+  const scope = isolationScope ?? inheritedScope;
 
   useInsertionEffect(() => {
     if (!containerEl) return;
+    containerEl.dataset.overlayPortal = 'true';
+    if (scope) containerEl.dataset.overlayIsolationScope = scope;
+    else delete containerEl.dataset.overlayIsolationScope;
     attachContainer(document.getElementById(rootId) ?? document.body, containerEl);
     return () => containerEl.remove();
-  }, [containerEl, rootId]);
+  }, [containerEl, rootId, scope]);
 
   return containerEl ? createPortal(children, containerEl) : null;
 };

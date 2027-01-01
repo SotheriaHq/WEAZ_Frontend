@@ -1,3 +1,4 @@
+import { useProductLayerNavigation } from '@/components/catalog/productLayerNavigation';
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import SearchBarWithSuggestions from '@/components/search/SearchBarWithSuggestions';
@@ -67,6 +68,7 @@ export const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }
   return (
     <button
       type="button"
+      data-product-layer-opener={item.type === "product" ? item.id : undefined}
       onClick={onOpen}
       className="flex w-full min-h-14 min-w-0 items-center gap-2.5 rounded-xl border border-[var(--wiez-border-subtle,#e5e7eb)] bg-[var(--wiez-surface-card,#ffffff)]/90 px-2.5 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 sm:px-3 dark:border-white/10 dark:bg-white/5"
     >
@@ -116,6 +118,7 @@ export const SearchResultCard: React.FC<{ item: SearchItem; onOpen: () => void }
 
 const SearchResultsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { open: openLayer } = useProductLayerNavigation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { query, submitQuery, clearQuery } = useCommittedSearch();
   const activeType = (searchParams.get('type') as SearchEntityType | 'all' | null) || 'all';
@@ -248,7 +251,7 @@ const SearchResultsPage: React.FC = () => {
                   <SearchResultCard
                     key={`${item.type}:${item.id}`}
                     item={item}
-                    onOpen={() => navigate(route.to, route.state ? { state: route.state } : undefined)}
+                    onOpen={() => { if (/^\/products\/[^/]+$/.test(route.to) && openLayer(item.id)) return; navigate(route.to, route.state ? { state: route.state } : undefined); }}
                   />
                 );
               })}
