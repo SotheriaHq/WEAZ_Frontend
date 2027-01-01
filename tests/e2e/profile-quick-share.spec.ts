@@ -4,7 +4,7 @@ const origin = 'http://127.0.0.1:4192';
 const user = { id: '22222222-2222-4222-8222-222222222222', type: 'REGULAR', role: 'USER', firstName: 'Fixture', lastName: 'Shopper', username: 'fixturequickshare', isEmailVerified: true, gender: 'MAN', email: 'synthetic@example.invalid' };
 const fit = { id:'fixture-fit', userId:user.id, visibility:'PRIVATE', sharePolicy:'REQUIRE_PERMISSION', notifyOnShare:true, requireUpdateEveryDays:14, version:1, preferredLengthUnit:'CM', preferredWeightUnit:'KG', fitPreference:'REGULAR', label:'Default', measurements:{}, baselineMeasurementPoints:[], notes:'', lastUpdatedAt:null, nextReminderAt:null, isUpdateDue:false };
 
-async function installMocks(page: Page, theme: "light" | "dark" = "light", updateDue = false, populatedOrders = false) {
+async function installMocks(page: Page, theme: "light" | "dark" = "light", updateDue = false, populatedOrders = false, focusCustom = false) {
   const viewer = {...user, themePreference: theme};
   const token = 'eyJhbGciOiJub25lIn0.' + Buffer.from(JSON.stringify({ sub:user.id, sid:'33333333-3333-4333-8333-333333333333', authVersion:1, role:'USER' })).toString('base64url') + '.sig';
   const writes: string[] = [];
@@ -32,11 +32,15 @@ async function installMocks(page: Page, theme: "light" | "dark" = "light", updat
     }
     if (path.endsWith('/orders/messages/summaries')) return ok({items:[]});
     if (path.endsWith('/store/orders/version')) return ok({version:'fixture',count:populatedOrders?1:0,lastUpdated:null});
+    const standardFixture={id:'11111111-1111-4111-8111-111111111111',status:'SHIPPED',currency:'NGN',totalAmount:72500,createdAt:'2026-12-01T12:00:00Z',items:[{name:'Synthetic shipped garment',thumbnail:null}]};
+    if (populatedOrders && path.endsWith('/store/orders/'+standardFixture.id)) return ok({...standardFixture,paymentStatus:'UNPAID',updatedAt:standardFixture.createdAt,items:[{...standardFixture.items[0],quantity:1,price:72500}]});
     if (path.endsWith('/store/orders')) {
-      const items=populatedOrders?[{id:'11111111-1111-4111-8111-111111111111',status:'SHIPPED',currency:'NGN',totalAmount:72500,createdAt:'2026-12-01T12:00:00Z',items:[{name:'Synthetic shipped garment',thumbnail:null}]}]:[];
+      const items=populatedOrders?[standardFixture]:[];
       return ok({items,total:items.length,totalPages:items.length?1:0,page:1,limit:50});
     }
-    if (path.endsWith('/custom-orders') || path.endsWith('/custom-orders/checkout-bag')) return ok({items:[],total:0,totalPages:0,page:1,limit:50});
+    const customFixture={id:'44444444-4444-4444-8444-444444444444',status:'COMPLETED',paymentStatus:'REFUNDED',sourceType:'DESIGN',sourceId:'fixture-design',sourceTitle:'Synthetic custom focus garment',brand:{name:'Fixture Brand'},buyerPriceSummary:{grandTotal:72500,currency:'NGN'},createdAt:'2026-12-01T12:00:00Z'};
+    if(focusCustom && path.endsWith('/custom-orders/'+customFixture.id)) return ok({...customFixture,source:{title:customFixture.sourceTitle,brandName:'Fixture Brand',mediaUrls:[]},extensionRequests:[],disputes:[],progressEvents:[],timelineEvents:[],measurementSnapshot:{}});
+    if (path.endsWith('/custom-orders') || path.endsWith('/custom-orders/checkout-bag')) { const items=focusCustom && path.endsWith('/custom-orders')?[customFixture]:[];return ok({items,total:items.length,totalPages:items.length?1:0,page:1,limit:50}); }
     if (path.includes('/notification')) return ok({items:[],unreadCount:0,total:0});
     if (path.includes('/saved') || path.includes('/designs/user/') || path.includes('/collections/user/')) return ok({items:[],hasNextPage:false});
     if (['image','font','media'].includes(request.resourceType())) return route.abort();
@@ -352,3 +356,103 @@ for (const theme of ['light','dark'] as const) {
     });
   }
 }
+
+for (const width of [390,1363]) {
+  test(`shopper detail Back restores exact keyboard opener at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:850});
+    const writes=await installMocks(page,'light',false,true,true);
+    await page.goto('/profile?tab=orders');
+    const consent=page.getByRole('button',{name:'Reject optional'});
+    if(await consent.isVisible()) await consent.click();
+    const card=page.getByRole('region',{name:'Your order list'}).getByRole('button',{name:/Synthetic shipped garment/});
+    await expect(card).toBeVisible({timeout:20000});
+    await card.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/orderId=11111111-1111-4111-8111-111111111111/);
+    const back=page.getByRole('button',{name:'Orders',exact:true});
+    await expect(back).toBeVisible({timeout:20000});
+    await back.focus();
+    await page.keyboard.press('Enter');
+    await expect(card).toBeVisible();
+    await expect(card).toBeFocused();
+    expect(new URL(page.url()).searchParams.has('orderId')).toBe(false);
+    await page.getByRole('button',{name:'Custom',exact:true}).click();
+    const custom=page.getByRole('region',{name:'Your order list'}).getByRole('button',{name:/Synthetic custom focus garment/});
+    await expect(custom).toBeVisible();
+    await custom.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/orderId=44444444-4444-4444-8444-444444444444/);
+    await expect(back).toBeVisible({timeout:20000});
+    await back.focus();
+    await page.keyboard.press('Enter');
+    await expect(custom).toBeVisible();
+    await expect(custom).toBeFocused();
+    expect(new URL(page.url()).searchParams.has('orderId')).toBe(false);
+    expect(writes).toEqual([]);
+  });
+}
+
+async function switchMountedOrderRoute(page: Page, kind: 'standard' | 'custom', id: string, status?: string) {
+  await page.evaluate(({kind,id,status}) => {
+    const next = new URL(location.href);
+    next.searchParams.set('kind', kind);
+    next.searchParams.set('orderId', id);
+    if (status) next.searchParams.set('status', status);
+    history.replaceState(history.state, '', next);
+    dispatchEvent(new PopStateEvent('popstate', {state: history.state}));
+  }, {kind,id,status});
+}
+
+test('shopper detail Back discards stale opener on mounted route switch and deep link', async ({page}) => {
+  const writes = await installMocks(page,'light',false,true,true);
+  await page.goto('/profile?tab=orders');
+  const consent = page.getByRole('button',{name:'Reject optional'});
+  if (await consent.isVisible()) await consent.click();
+  const card = page.getByRole('region',{name:'Your order list'}).getByRole('button',{name:/Synthetic shipped garment/});
+  await expect(card).toBeVisible({timeout:20000});
+  await card.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('#11111111',{exact:true})).toBeVisible({timeout:20000});
+  await switchMountedOrderRoute(page,'custom','44444444-4444-4444-8444-444444444444');
+  await expect(page.getByText('Synthetic custom focus garment',{exact:true}).first()).toBeVisible({timeout:20000});
+  await switchMountedOrderRoute(page,'standard','11111111-1111-4111-8111-111111111111');
+  await expect(page.getByText('#11111111',{exact:true})).toBeVisible({timeout:20000});
+  const back = page.getByRole('button',{name:'Orders',exact:true});
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(card).toBeVisible();
+  await expect(card).not.toBeFocused();
+  expect(new URL(page.url()).searchParams.has('orderId')).toBe(false);
+
+  // A direct in-app deep link, without a list activation, must not restore a stale opener.
+  await switchMountedOrderRoute(page,'standard','11111111-1111-4111-8111-111111111111');
+  await expect(back).toBeVisible();
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(card).toBeVisible();
+  await expect(card).not.toBeFocused();
+  expect(writes).toEqual([]);
+});
+
+test('shopper detail Back uses list fallback when originating card becomes filtered out', async ({page}) => {
+  const writes = await installMocks(page,'light',false,true,true);
+  await page.goto('/profile?tab=orders');
+  const consent = page.getByRole('button',{name:'Reject optional'});
+  if (await consent.isVisible()) await consent.click();
+  const region = page.getByRole('region',{name:'Your order list'});
+  const card = region.getByRole('button',{name:/Synthetic shipped garment/});
+  await expect(card).toBeVisible({timeout:20000});
+  await card.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('#11111111',{exact:true})).toBeVisible({timeout:20000});
+  // Existing route filter changes while the same order detail remains mounted.
+  await switchMountedOrderRoute(page,'standard','11111111-1111-4111-8111-111111111111','completed');
+  await expect(page).toHaveURL(/status=completed/);
+  const back = page.getByRole('button',{name:'Orders',exact:true});
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(region).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(region).toBeFocused();
+  expect(writes).toEqual([]);
+});
