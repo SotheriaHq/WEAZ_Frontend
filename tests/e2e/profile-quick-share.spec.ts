@@ -143,6 +143,18 @@ for (const width of [711,760,800]) {
     const heading=page.getByRole('heading',{name:'Recent Orders',exact:true});
     await expect(heading).toBeVisible({timeout:20000});
     const section=heading.locator('xpath=ancestor::section[1]');
+    const standard=section.getByRole('button',{name:'Standard',exact:true});
+    const custom=section.getByRole('button',{name:'Custom',exact:true});
+    await expect(standard).toHaveAttribute('aria-pressed','true');
+    await expect(custom).toHaveAttribute('aria-pressed','false');
+    await custom.focus();
+    await page.keyboard.press('Enter');
+    await expect(custom).toHaveAttribute('aria-pressed','true');
+    await expect(standard).toHaveAttribute('aria-pressed','false');
+    await standard.focus();
+    await page.keyboard.press('Enter');
+    await expect(standard).toHaveAttribute('aria-pressed','true');
+    await expect(custom).toHaveAttribute('aria-pressed','false');
     await expect(section.getByText('Synthetic shipped garment',{exact:true})).toBeVisible({timeout:20000});
     const assertContained=async(label:string)=>{
       const button=section.getByRole('button',{name:label,exact:true});
@@ -160,12 +172,21 @@ for (const width of [711,760,800]) {
       });
       expect(clipped, label+' filter clipping').toBeLessThanOrEqual(1);
     };
-    for(const label of ['All','Pending','Processing','Shipped','Completed']) await assertContained(label);
+    for(const label of ['All','Pending','Processing','Shipped','Completed']) {
+      await assertContained(label);
+      await expect(section.getByRole('button',{name:label,exact:true})).toHaveAttribute('aria-pressed',String(label==='All'));
+    }
     await section.getByRole('button',{name:'Shipped',exact:true}).click();
     await expect(section.getByText('Synthetic shipped garment',{exact:true})).toBeVisible();
+    await expect(section.getByRole('button',{name:'Shipped',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(section.getByRole('button',{name:'All',exact:true})).toHaveAttribute('aria-pressed','false');
     await section.getByRole('button',{name:'Pending',exact:true}).click();
+    await expect(section.getByRole('button',{name:'Pending',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(section.getByRole('button',{name:'Shipped',exact:true})).toHaveAttribute('aria-pressed','false');
     await expect(section.getByText('Synthetic shipped garment',{exact:true})).toHaveCount(0);
     await section.getByRole('button',{name:'All',exact:true}).click();
+    await expect(section.getByRole('button',{name:'All',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(section.getByRole('button',{name:'Pending',exact:true})).toHaveAttribute('aria-pressed','false');
     await expect(section.getByText('Synthetic shipped garment',{exact:true})).toBeVisible();
     const upgrade=page.getByRole('button',{name:'Upgrade Now',exact:true});
     await expect(upgrade).toBeVisible();

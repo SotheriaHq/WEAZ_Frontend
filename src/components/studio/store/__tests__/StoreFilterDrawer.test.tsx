@@ -61,6 +61,29 @@ describe('store filter drawer', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+
+  it('keeps selected stock options neutral while retaining press and apply semantics', () => {
+    const onChange = vi.fn();
+    const stock: StoreFilterGroup = {
+      key: 'stock', label: 'Stock', value: 'all', defaultValue: 'all', onChange,
+      options: [{ value: 'all', label: 'All Stock' }, { value: 'low_stock', label: 'Low Stock' }],
+    };
+    render(<MemoryRouter><StoreFilterDrawer open title="Filter products" groups={[stock]} onClose={vi.fn()} /></MemoryRouter>);
+    const all = screen.getByRole('button', { name: 'All Stock' });
+    const low = screen.getByRole('button', { name: 'Low Stock' });
+    expect(all).toHaveAttribute('aria-pressed', 'true');
+    expect(all).toHaveClass('bg-black/10', 'dark:bg-white/20');
+    expect(all.className).not.toContain('wiez-action-brand');
+    fireEvent.click(low);
+    expect(all).toHaveAttribute('aria-pressed', 'false');
+    expect(low).toHaveAttribute('aria-pressed', 'true');
+    expect(low).toHaveClass('bg-black/10', 'dark:bg-white/20');
+    expect(low.className).not.toContain('wiez-action-brand');
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Show results' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('low_stock');
+  });
+
   it('discards the draft when dismissed and clears back to defaults', () => {
     const { list, onStatus, onSort } = groups({ status: 'draft', sort: 'price' });
     const onClose = vi.fn();

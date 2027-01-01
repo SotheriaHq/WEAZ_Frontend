@@ -57,7 +57,7 @@ export default function StudioOrdersHeader({ kind, standardHref, customHref }: S
         <span aria-hidden="true" className={`absolute inset-y-0.5 left-0.5 -z-10 w-[calc(50%-0.125rem)] rounded-full bg-surface-primary shadow-sm transition-transform duration-200 motion-reduce:transition-none ${kind === 'custom' ? 'translate-x-full' : ''}`} />
         {[{ key: 'standard', label: 'Standard', href: standardHref }, { key: 'custom', label: 'Custom', href: customHref }].map((item) => (
           <Link key={item.key} to={item.href} replace aria-current={kind === item.key ? 'page' : undefined}
-            className={`grid min-h-10 min-w-0 place-items-center rounded-full px-2.5 font-semibold focus-visible:ring-2 focus-visible:ring-primary ${kind === item.key ? 'text-primary' : 'text-theme-secondary'}`}>
+            className={`grid min-h-10 min-w-0 place-items-center rounded-full px-2.5 font-semibold focus-visible:ring-2 focus-visible:ring-primary ${kind === item.key ? 'text-theme' : 'text-theme-secondary'}`}>
             {item.label}
           </Link>
         ))}

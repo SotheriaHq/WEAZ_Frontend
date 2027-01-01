@@ -86,6 +86,47 @@ async function settleScroll(page:Page){
   }));
 }
 for(const width of [390,1440]){
+  test('Studio order types stay neutral and keyboard navigable at '+width,async({page})=>{
+    await page.setViewportSize({width,height:820});
+    await installOwnerMocks(page);
+    await page.goto('/studio?tab=orders&orderTab=custom');
+    await dismissConsent(page);
+    const types=page.getByRole('navigation',{name:'Order types'});
+    const custom=types.getByRole('link',{name:'Custom',exact:true});
+    const standard=types.getByRole('link',{name:'Standard',exact:true});
+    const assertType=async(selected:typeof custom,other:typeof custom)=>{
+      await expect(selected).toHaveAttribute('aria-current','page');
+      await expect(other).not.toHaveAttribute('aria-current','page');
+      await expect(types.locator('[aria-current="page"]')).toHaveCount(1);
+      expect(await selected.evaluate(el=>{
+        const probe=document.createElement('span');
+        probe.style.color='var(--text-primary)';
+        el.append(probe);
+        const neutral=getComputedStyle(el).color===getComputedStyle(probe).color;
+        probe.remove();return neutral;
+      })).toBe(true);
+      expect(await other.evaluate(el=>{
+        const probe=document.createElement('span');
+        probe.className='text-theme-secondary';
+        el.append(probe);
+        const neutral=getComputedStyle(el).color===getComputedStyle(probe).color;
+        probe.remove();return neutral;
+      })).toBe(true);
+    };
+    await assertType(custom,standard);
+    await standard.focus();
+    await expect(standard).toBeFocused();
+    await standard.press('Enter');
+    await expect(page).toHaveURL(url=>url.pathname==='/studio'&&url.searchParams.get('tab')==='orders'&&!url.searchParams.has('orderTab'));
+    await assertType(standard,custom);
+    await custom.focus();
+    await expect(custom).toBeFocused();
+    await custom.press('Enter');
+    await expect(page).toHaveURL(url=>url.pathname==='/studio'&&url.searchParams.get('tab')==='orders'&&url.searchParams.get('orderTab')==='custom');
+    await assertType(custom,standard);
+    await noHorizontalOverflow(page);
+  });
+
   test('Studio custom queue five-one-zero stable shell and rapid route return at '+width,async({page})=>{
     await page.setViewportSize({width,height:820});await installOwnerMocks(page);
     await page.goto('/studio?tab=orders&orderTab=custom');await dismissConsent(page);

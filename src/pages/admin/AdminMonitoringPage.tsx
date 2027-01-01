@@ -468,7 +468,7 @@ const AdminMonitoringPage: React.FC = () => {
               type="date"
               value={filters.from}
               onChange={(event) => setFilters((current) => ({ ...current, from: event.target.value }))}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none aru-monitoring-filter dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
           </label>
           <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -477,7 +477,7 @@ const AdminMonitoringPage: React.FC = () => {
               type="date"
               value={filters.to}
               onChange={(event) => setFilters((current) => ({ ...current, to: event.target.value }))}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none aru-monitoring-filter dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
           </label>
           <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -487,7 +487,7 @@ const AdminMonitoringPage: React.FC = () => {
               value={filters.search}
               onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
               placeholder="Event, entity, correlation"
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none dark:border-white/10 dark:bg-black/20 dark:text-white"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none aru-monitoring-filter dark:border-white/10 dark:bg-black/20 dark:text-white"
             />
           </label>
         </div>

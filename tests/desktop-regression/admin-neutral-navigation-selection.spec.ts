@@ -31,6 +31,8 @@ async function installMocks(page: Page, theme: 'light' | 'dark') {
     if (path.endsWith('/admin/brands/verification-queue')) return ok({ items: [{ id: brandId, name: 'Fixture Review Brand', owner, verificationStatus: 'IN_REVIEW', verificationAttemptNumber: 1, verificationSubmittedAt: '2026-01-01T00:00:00Z' }], totalPending: 1 });
     if (path.endsWith('/admin/brands')) return ok({ items: [{ id: brandId, name: 'Fixture Brand', owner, isStoreOpen: true, verificationStatus: 'APPROVED', createdAt: '2026-01-01T00:00:00Z' }] });
     if (['/admin/products','/admin/designs','/admin/collections'].some(endpoint => path.endsWith(endpoint))) return ok({ items: [] });
+    if (path.endsWith('/admin/alerts/summary')) return ok({open:0,critical:0,paymentWebhook:0,ranking:0,uploadSecurity:0});
+    if (path.endsWith('/admin/alerts')) return ok({ items: [], nextCursor: null });
     if (path.endsWith('/notifications/unread-count')) return ok({ count: 0 });
     if (path.endsWith('/notifications') || path.endsWith('/admin/users/reactivation-requests')) return ok({ items: [], hasNextPage: false });
     return ok({});
@@ -118,4 +120,74 @@ for (const theme of ['light', 'dark'] as const) {
       });
     }
   }
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`Monitoring date and search keyboard focus is visible (${theme})`, async ({page}) => {
+    await page.setViewportSize({ width: 1020, height: 416 });
+    const writes = await installMocks(page, theme);
+    await page.goto('/admin/monitoring');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const from = page.getByLabel('From', {exact:true});
+    const to = page.getByLabel('To', {exact:true});
+    const search = page.getByRole('searchbox', {name:'Search',exact:true});
+    await expect(search).toBeVisible();
+    let outlineColor = theme==='light'?'rgb(51, 65, 85)':'rgb(226, 232, 240)';
+    const assertVisibleFocus = async (control: Locator) => {
+      await expect(control).toBeFocused();
+      // Native segments can retarget activeElement to the date host even
+      // when :focus and :focus-visible are false. Require the actual host
+      // and exact computed visual cue, not Chromium's host pseudo state.
+      if (await control.getAttribute('type') === 'search') {
+        await expect.poll(() => control.evaluate(el => el.matches(':focus-visible'))).toBe(true);
+      } else {
+        await expect(control).toHaveAttribute('type', 'date');
+        await expect.poll(() => control.evaluate(el => el === document.activeElement)).toBe(true);
+      }
+      await expect(control).toHaveCSS('outline-style','solid');
+      await expect(control).toHaveCSS('outline-width','2px');
+      await expect(control).toHaveCSS('outline-offset','2px');
+      await expect(control).toHaveCSS('outline-color',outlineColor);
+    };
+    const traverseTo = async (control: Locator, key: 'Tab' | 'Shift+Tab', target: string, limit: number) => {
+      const visited: string[] = [];
+      for (let i = 0; i < limit; i++) {
+        await page.keyboard.press(key);
+        visited.push(await page.evaluate(() => {
+          const el = document.activeElement;
+          return el ? [el.tagName.toLowerCase(), el.getAttribute('type'), el.getAttribute('aria-label'), el.id || null, el.getAttribute('name'), el.matches(':focus-visible') ? 'focus-visible' : 'not-focus-visible', el.matches(':focus') ? 'focus' : 'not-focus', el.matches(':focus-within') ? 'focus-within' : 'not-focus-within', el.parentElement?.matches(':focus-within') ? 'parent-focus-within' : 'no-parent-focus-within'].filter(Boolean).join(':') : '<none>';
+        }));
+        if (await control.evaluate(el => el === document.activeElement)) break;
+      }
+      await test.info().attach(`Monitoring ${key} to ${target}`, {
+        body: JSON.stringify(visited),
+        contentType: 'application/json',
+      });
+      expect(await control.evaluate(el => el === document.activeElement), `${key} to ${target}; visited: ${visited.join(' → ')}`).toBe(true);
+      await assertVisibleFocus(control);
+    };
+    // Native date fields have multiple keyboard-focusable segments in Chromium.
+    // Tab from the actual page rather than simulating a focused date segment.
+    await traverseTo(from, 'Tab', 'From', 100);
+    await traverseTo(to, 'Tab', 'To', 12);
+    await traverseTo(search, 'Tab', 'Search', 12);
+    await traverseTo(to, 'Shift+Tab', 'To', 12);
+    await traverseTo(from, 'Shift+Tab', 'From', 12);
+
+    // Keep genuine keyboard navigation and the same solid/width/offset
+    // assertions in forced colours, resolving the browser system Highlight.
+    await page.emulateMedia({ forcedColors: 'active' });
+    outlineColor = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:fixed;visibility:hidden;outline:2px solid Highlight;forced-color-adjust:none';
+      document.body.appendChild(probe);
+      try { return getComputedStyle(probe).outlineColor; }
+      finally { probe.remove(); }
+    });
+    await traverseTo(to, 'Tab', 'To (forced colours)', 12);
+    await traverseTo(search, 'Tab', 'Search (forced colours)', 12);
+    await traverseTo(to, 'Shift+Tab', 'To (forced colours)', 12);
+    await traverseTo(from, 'Shift+Tab', 'From (forced colours)', 12);
+    expect(writes).toEqual([]);
+  });
 }
