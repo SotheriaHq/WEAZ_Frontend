@@ -1,5 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
 import AdminReviewsPage from './AdminReviewsPage';
 import AdminAuditPage from './AdminAuditPage';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -113,13 +115,17 @@ function LocationProbe() {
   const location=useLocation(); const navigate=useNavigate();
   return <><output aria-label="Current route">{location.pathname+location.search}</output><button onClick={()=>navigate(-1)}>History back</button></>;
 }
-const renderPage=(path='/admin/reviews')=>render(<MemoryRouter initialEntries={[path]}>
-  <Routes>
-    <Route path="/admin/reviews" element={<AdminReviewsPage/>}/>
-    <Route path="/admin/audit" element={<AdminAuditPage/>}/>
-  </Routes>
-  <LocationProbe/>
-</MemoryRouter>);
+const renderPage=(path='/admin/reviews')=>{
+  const actorState = { user: { profile: { id: 'synthetic-review-admin' } } };
+  const store = configureStore({ reducer: (state = actorState) => state });
+  return render(<Provider store={store}><MemoryRouter initialEntries={[path]}>
+    <Routes>
+      <Route path="/admin/reviews" element={<AdminReviewsPage/>}/>
+      <Route path="/admin/audit" element={<AdminAuditPage/>}/>
+    </Routes>
+    <LocationProbe/>
+  </MemoryRouter></Provider>);
+};
 
 describe('AdminReviewsPage', () => {
   afterEach(() => {

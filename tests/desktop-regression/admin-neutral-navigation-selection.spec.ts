@@ -36,6 +36,13 @@ async function installMocks(page: Page, theme: 'light' | 'dark') {
     if (path.endsWith('/admin/reviews/lifecycle/'+review.id)) return ok(review);
     if (path.endsWith('/admin/reviews/lifecycle/'+otherReview.id)) return ok(otherReview);
     if (path.endsWith('/admin/reviews/lifecycle')) return ok({items:[review],nextCursor:null});
+    if (path.endsWith('/admin/reviews/analytics')) return ok({
+      totalReviews:1, averageRating:5, activeReviewCount:1,
+      statusCounts:{APPROVED:1,PENDING_MODERATION:0,HIDDEN:0,FLAGGED:0,DELETED:0},
+      targetTypeCounts:{PRODUCT:1,COLLECTION:0,DESIGN:0,CUSTOM_ORDER:0,BRAND:0},
+      satisfactionDistribution:{HAPPY:1}, flaggedCount:0,hiddenCount:0,deletedCount:0,pendingModerationCount:0,
+      reviewsCreatedOverTime:{'2026-01-01':1},topReviewedBrands:[],topReviewedProducts:[],
+    });
     if (path.endsWith('/admin/alerts/summary')) return ok({open:0,critical:0,paymentWebhook:0,ranking:0,uploadSecurity:0});
     if (path.endsWith('/admin/alerts')) return ok({ items: [], nextCursor: null });
     if (path.endsWith('/notifications/unread-count')) return ok({ count: 0 });

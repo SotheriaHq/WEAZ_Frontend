@@ -27,10 +27,15 @@ async function installMocks(page: Page, theme: "light" | "dark" = "light", updat
     if (path.endsWith('/users/me/size-fit/computed')) return ok({categoryBreakdown:{},missingBaselineMeasurements:[],measurementProblems:[]});
     if (path.endsWith('/users/me/size-fit')) return ok({...fit,isUpdateDue:updateDue});
     if (path.endsWith('/store/cart')) return ok({items:[],itemCount:0,totalQuantity:0,subtotal:0,currency:'NGN'});
-    if (populatedOrders && path.includes('/orders') && !['GET','HEAD','OPTIONS'].includes(request.method()) && !path.endsWith('/messages/summaries')) {
+    // Both bulk summary POSTs are read-only; the mounted detail tests still
+    // fail closed for any actual standard or custom order mutation.
+    const summaryRead = request.method() === 'POST' &&
+      (path.endsWith('/orders/messages/summaries') || path.endsWith('/custom-orders/messages/summaries'));
+    if (populatedOrders && (path.includes('/orders') || path.includes('/custom-orders')) &&
+      !['GET','HEAD','OPTIONS'].includes(request.method()) && !summaryRead) {
       writes.push(request.method() + ' ' + path); return route.fulfill({status:409,headers});
     }
-    if (path.endsWith('/orders/messages/summaries')) return ok({items:[]});
+    if (summaryRead) return ok({items:[]});
     if (path.endsWith('/store/orders/version')) return ok({version:'fixture',count:populatedOrders?1:0,lastUpdated:null});
     const standardFixture={id:'11111111-1111-4111-8111-111111111111',status:'SHIPPED',currency:'NGN',totalAmount:72500,createdAt:'2026-12-01T12:00:00Z',items:[{name:'Synthetic shipped garment',thumbnail:null}]};
     if (populatedOrders && path.endsWith('/store/orders/'+standardFixture.id)) return ok({...standardFixture,paymentStatus:'UNPAID',updatedAt:standardFixture.createdAt,items:[{...standardFixture.items[0],quantity:1,price:72500}]});
