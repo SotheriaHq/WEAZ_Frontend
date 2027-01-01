@@ -761,16 +761,40 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     await opener.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await opener.focus();
     const origin = page.url();
+    const layerUrl = new URL(origin); layerUrl.searchParams.set('productLayer','p-2');
+    // The shared public layer fetches the full, scoped ProductDetailsPage.
+    // Supply this exact published fixture instead of falling through to any
+    // live endpoint or relying on the previous quick-view listing projection.
+    const detailReads:string[]=[];
+    const item=ITEMS[1];const appOrigin=new URL(origin).origin;
+    await page.route(/\/products\/p-2(?:\?|$)/, route=>{
+      const method=route.request().method();
+      const headers={'access-control-allow-origin':appOrigin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,OPTIONS','access-control-allow-headers':route.request().headers()['access-control-request-headers']??'authorization,content-type'};
+      if(method==='OPTIONS')return route.fulfill({status:204,headers});
+      if(method!=='GET')throw new Error('Unexpected write to published detail fixture');
+      detailReads.push(new URL(route.request().url()).pathname);
+      return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,data:{
+        id:item.id,title:item.title,name:item.title,description:item.subtitle,brandId:item.brand.id,brand:{...item.brand,acceptsOrders:true,isVerified:true},
+        price:item.price.amount,effectivePrice:item.price.effectiveAmount,currency:item.price.currency,status:'ACTIVE',publicationStatus:'PUBLISHED',isActive:true,
+        images:[item.media.url],media:[{id:'fixture-image',url:item.media.url,type:'IMAGE'}],totalStock:item.availability.totalStock,
+        variants:[{size:'M',stock:item.availability.totalStock,price:item.price.amount}],standardCheckoutEnabled:true,customOrderEnabled:false,createdAt:item.createdAt,
+      }})});
+    });
     const scroll = await page.evaluate(() => window.scrollY);
     expect(scroll).toBeGreaterThan(0);
     const historyLength = await page.evaluate(() => history.length);
+    const historyIndex = await page.evaluate(() => history.state.idx);
     const dialog = page.getByRole('dialog', { name: 'Product details: Indigo Trench Coat' });
     await opener.press('Enter');
     await expect(dialog).toBeVisible();
-    await expect(page).toHaveURL(origin);
+    await expect(dialog.getByRole('heading',{name:item.title,exact:true})).toBeVisible();
+    await expect(page).toHaveURL(layerUrl.toString());
+    expect(await page.evaluate(()=>history.state.idx)).toBe(historyIndex+1);
+    const firstDetailReads=detailReads.length;expect(firstDetailReads).toBeGreaterThan(0);
     await page.goBack();
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(origin);
+    expect(await page.evaluate(()=>history.state.idx)).toBe(historyIndex);
     await expect(opener).toBeFocused();
     await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - scroll)).toBeLessThanOrEqual(5);
     await expect(heading).toBeVisible();
@@ -778,10 +802,15 @@ test.describe('Phase 1: Market Search, Sorting & Filtering', () => {
     // without introducing another step before the original browser history.
     await opener.press('Enter');
     await expect(dialog).toBeVisible();
-    await dialog.locator('[data-market-quick-view-close]').click();
+    await expect(page).toHaveURL(layerUrl.toString());
+    expect(await page.evaluate(()=>history.state.idx)).toBe(historyIndex+1);
+    await dialog.getByRole('button',{name:'Collapse product details'}).click();
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(origin);
+    expect(await page.evaluate(()=>history.state.idx)).toBe(historyIndex);
+    expect(detailReads.length).toBeGreaterThan(firstDetailReads);
     await expect(opener).toBeFocused();
+    await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - scroll)).toBeLessThanOrEqual(5);
     await expect.poll(() => page.evaluate(() => Boolean(history.state?.__wiezOverlayId))).toBe(false);
     await expect.poll(() => page.evaluate(() => history.length)).toBeLessThanOrEqual(historyLength + 1);
     await page.goBack();
