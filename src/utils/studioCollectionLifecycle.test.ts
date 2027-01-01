@@ -6,7 +6,7 @@ import panel from '@/components/studio/store/StoreProductsPanel.tsx?raw';
 import builder from '@/pages/studio/store/StoreCollectionCreate.tsx?raw';
 import brandApiSource from '@/api/BrandApi.ts?raw';
 import back from '@/components/studio/store/StudioCollectionBack.tsx?raw';
-import { isStudioCollectionReturn, isStudioStoreReturn, planCollectionMembership, studioCollectionCardUrl, studioCollectionIndexUrl, studioCollectionProductUrl, studioStoreUrlFromCollections } from './studioCollectionLifecycle';
+import { isStudioCollectionIndexReturn, isStudioCollectionReturn, isStudioStoreReturn, planCollectionMembership, studioCollectionCardUrl, studioCollectionIndexUrl, studioCollectionProductUrl, studioStoreUrlFromCollections } from './studioCollectionLifecycle';
 
 describe('Studio collection lifecycle', () => {
   it('opens a saved draft in the full editor and a published collection in its owner view', () => {
@@ -22,12 +22,14 @@ describe('Studio collection lifecycle', () => {
     expect(openCard).toContain('studioCollectionCardUrl(collection.id, navigationStatus, location.search)');
     expect(openCard).toContain("if (navigationStatus === 'DRAFT')");
     expect(openCard).toContain('navigate(destination)');
-    expect(openCard).toContain('navigate(destination, { state: { studioCollectionIndex: location.pathname + location.search } })');
+    expect(openCard).toContain('navigate(mountedStoreDestination(destination),');
+    expect(openCard).toContain('studioCollectionIndex: location.pathname + location.search + location.hash');
     expect(openCard).not.toContain('replace: true');
-    expect(panel).toContain("setActiveCollectionId(params.get('collectionId') || null)");
-    expect(panel).toContain('navigate(studioCollectionIndexUrl(location.search)');
-    expect(panel).toContain('if (location.state?.studioCollectionIndex === index) navigate(-1)');
-    expect(panel).toContain('if (isStudioStoreReturn(location.state?.studioCollectionOrigin)) navigate(-1)');
+    expect(panel).toContain("const activeCollectionId = viewParams.get('collectionId') || null");
+    expect(panel).toContain('studioCollectionIndexUrl(location.search)');
+    expect(panel).toContain('aria-label="Store views"');
+    expect(panel).toContain('if (isStudioCollectionIndexReturn(location.state?.studioCollectionIndex, index.pathname + index.search + index.hash)) navigate(-1)');
+    expect(panel).toContain('if (isStudioStoreReturn(origin)) navigate(-1)');
     expect(panel).toContain('onClick={() => openLinkedProduct(product)}');
     expect(panel).toContain('activeCollection?.status === \'DRAFT\'');
     const managementCards = panel.slice(panel.indexOf('pagedManagedCollections.map'), panel.indexOf(') : activeCollectionProductsLoading ?'));
@@ -49,6 +51,16 @@ describe('Studio collection lifecycle', () => {
     expect(isStudioStoreReturn('/studio/store?sort=oldest')).toBe(true);
     expect(isStudioStoreReturn(index)).toBe(false);
     expect(isStudioStoreReturn('/studio/store/anything')).toBe(false);
+    const alias = '/studio?tab=store&surface=mobile-app';
+    const aliasIndex = alias + '&view=collections&collectionStatus=published';
+    expect(isStudioStoreReturn(alias)).toBe(true);
+    expect(isStudioStoreReturn('/studio?tab=orders')).toBe(false);
+    expect(isStudioCollectionReturn(aliasIndex + '&collectionId=live#shop-fixture', 'live')).toBe(true);
+    expect(isStudioCollectionReturn('/studio?tab=orders&view=collections&collectionId=live', 'live')).toBe(false);
+    expect(isStudioCollectionIndexReturn(aliasIndex, '/studio?view=collections&collectionStatus=published&tab=store&surface=mobile-app')).toBe(true);
+    expect(isStudioCollectionIndexReturn(aliasIndex, '/studio/store?tab=store&surface=mobile-app&view=collections&collectionStatus=published')).toBe(false);
+    expect(isStudioCollectionIndexReturn(aliasIndex + '&collectionId=live', aliasIndex)).toBe(false);
+    expect(isStudioCollectionIndexReturn('//evil.example' + aliasIndex, aliasIndex)).toBe(false);
     expect(studioCollectionProductUrl('product id', 'live', 'Navy silver')).toBe('/studio/store/products/product%20id?collectionId=live&collectionTitle=Navy+silver');
   });
 

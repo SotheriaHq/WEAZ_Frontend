@@ -454,6 +454,7 @@ const EditProduct: React.FC = () => {
 
   const isEditMode = Boolean(productId);
   const isCollectionContext = returnContext === "collection";
+  const isShopEditorPath = location.pathname.startsWith("/studio/store/products/") || isCollectionContext;
   const isCollectionFlow = isCollectionContext && !isEditMode;
   const createRecoveryRef = useRef<{ scope: string; productId?: string } | null>(null);
   const createInFlightRef = useRef(false);
@@ -3349,9 +3350,12 @@ const EditProduct: React.FC = () => {
                 <>
                   <button
                     onClick={handleDiscard}
-                    className="hover:text-theme transition-colors flex items-center"
+                    aria-label={isShopEditorPath ? "Back" : undefined}
+                    className={isShopEditorPath
+                      ? "grid size-11 shrink-0 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2"
+                      : "hover:text-theme transition-colors flex items-center"}
                   >
-                    <ArrowLeft className="w-3 h-3 mr-1" /> Back
+                    {isShopEditorPath ? <span aria-hidden="true">👈</span> : <><ArrowLeft className="w-3 h-3 mr-1" /> Back</>}
                   </button>
                   <span>/</span>
                   <span>{pageTitle}</span>
@@ -5197,10 +5201,10 @@ const EditProduct: React.FC = () => {
               <button
                 type="button"
                 onClick={() => goToStep((wizardStep - 1) as 1 | 2 | 3)}
+                aria-label={isShopEditorPath ? "Back" : undefined}
                 className="surface-control surface-interactive-hover inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full border px-2 py-2 text-xs font-semibold transition md:min-h-10 md:flex-initial md:px-4 md:text-sm"
               >
-                <ChevronLeft className="h-4 w-4" />
-                Back
+                {isShopEditorPath ? <span aria-hidden="true">👈</span> : <><ChevronLeft className="h-4 w-4" /> Back</>}
               </button>
             )}
             {/*
@@ -5257,10 +5261,11 @@ const EditProduct: React.FC = () => {
             )}
             <button
               onClick={handleDiscard}
+              aria-label={isCollectionContext ? "Back to Collection" : undefined}
               className="surface-control surface-interactive-hover inline-flex min-h-11 flex-1 items-center justify-center rounded-full border px-2 py-2 text-xs font-semibold transition md:min-h-10 md:flex-initial md:px-4 md:text-sm"
             >
               {isCollectionContext
-                ? "Back to Collection"
+                ? <span aria-hidden="true">👈</span>
                 : isEditMode && hasChanges
                   ? "Discard Changes"
                   : "Cancel"}

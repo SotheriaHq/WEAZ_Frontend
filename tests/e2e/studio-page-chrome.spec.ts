@@ -163,7 +163,11 @@ for (const width of [320,390,1440]) {
       await page.goto('/studio?tab=store'+suffix);
       const row=page.getByTestId('studio-store-first-row');
       await expect(row).toBeVisible({timeout:25000});
-      const controls=[row.getByRole('heading',{name:'Collections',exact:true}),row.getByRole('button',{name:'Manage collections',exact:true}),row.getByRole('button',{name:'Open create menu'}),row.getByRole('button',{name:/Search, filter and sort/})];
+      const views=row.getByRole('navigation',{name:'Store views'});
+      const controls=[views.getByRole('link',{name:'Collections',exact:true}),views.getByRole('link',{name:'Products',exact:true}),row.getByRole('button',{name:'Open create menu'}),row.getByRole('button',{name:/Search, filter and sort/})];
+      await expect(controls[1]).toHaveAttribute('aria-current','page');
+      await expect(controls[0]).not.toHaveAttribute('aria-current','page');
+      await expect(controls[0]).toHaveCSS('border-bottom-width','2px');
       const bounds=await Promise.all(controls.map(async el=>{const b=await el.boundingBox();if(!b)throw Error('Missing store control');return b;}));
       expect(bounds[0].x+bounds[0].width).toBeLessThanOrEqual(bounds[1].x+2);
       expect(bounds[1].x+bounds[1].width).toBeLessThanOrEqual(bounds[2].x+2);
@@ -529,7 +533,8 @@ for(const width of [390,1440,2072]){
     await expect(page.getByText(flowStoreDistractor.name,{exact:true})).toBeVisible({timeout:25000});
     await expect(page.getByText(liveProduct.name,{exact:true})).toHaveCount(0);
     expect(flow.requests.some(request=>request.brandPath.endsWith('/brands/'+brandId+'/products')&&request.collectionId===null)).toBe(true);
-    const quick=page.getByRole('button',{name:new RegExp(flowCollectionNames.many)}).first();
+    await expect(page.getByText(flowCollectionNames.many,{exact:true})).toHaveCount(0);
+    const quick=page.getByRole('navigation',{name:'Store views'}).getByRole('link',{name:'Collections',exact:true});
     await expect(quick).toBeVisible();await quick.click();
     await expect(page).toHaveURL(/view=collections/);
     await expect(page).not.toHaveURL(/collectionId=/);
@@ -554,7 +559,9 @@ for(const width of [390,1440,2072]){
     await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible({timeout:25000});
     await expect(page.getByRole('button',{name:'Bag It',exact:true})).toHaveCount(0);
     await noHorizontalOverflow(page);
-    await page.getByRole('button',{name:'Back to collection',exact:true}).click();
+    const linkedBack=page.getByRole('button',{name:'Back to collection',exact:true});
+    await expect(linkedBack).toHaveText('👈');
+    await linkedBack.click();
     await expect(page).toHaveURL(detailUrl);
     await expect(product).toBeVisible();
     await product.click();await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible();
@@ -565,7 +572,9 @@ for(const width of [390,1440,2072]){
     await expect(storeRow).toBeVisible();
     await quick.click();await expect(page).toHaveURL(indexUrl);
     await selection.click();await expect(page).toHaveURL(detailUrl);
-    await page.getByRole('button',{name:'Back to collections',exact:true}).click();
+    const collectionBack=page.getByRole('button',{name:'Back to collections',exact:true});
+    await expect(collectionBack).toHaveText('👈');
+    await collectionBack.click();
     await expect(page).toHaveURL(indexUrl);
     await page.getByRole('button',{name:'Back to Store',exact:true}).click();
     await expect(page).toHaveURL(originUrl);
@@ -608,4 +617,244 @@ test('Studio collection direct fallback, single and empty products, and saved dr
   await expect(page).not.toHaveURL(/view=collections/);
   expect(flow.requests.every(request=>request.brandPath.endsWith('/brands/'+brandId+'/products'))).toBe(true);
   expect(flow.unexpectedWrites).toEqual([]);
+});
+
+for (const width of [390,1363]) for (const theme of ['light','dark'] as const) {
+  test(`Studio Store full view underline tabs preserve filters, scroll and history at ${width}px (${theme})`, async ({page}) => {
+    await page.setViewportSize({width,height:500});
+    const fixture:UnpublishFixture={draft:false,calls:[],unexpectedWrites:[]};
+    await installOwnerMocks(page,'loaded',true,theme,true,fixture);
+    // Exercise both the embedded-compatible Studio alias and canonical Store.
+    const route=width===390?'/studio?tab=store&surface=mobile-app&productStatus=all&stock=in_stock':'/studio/store?productStatus=all&stock=in_stock';
+    await page.goto(route);
+    await dismissConsent(page);
+    const views=page.getByRole('navigation',{name:'Store views'});
+    const products=views.getByRole('link',{name:'Products',exact:true});
+    const collectionsTab=views.getByRole('link',{name:'Collections',exact:true});
+    const neutralUnderline = async (selected:typeof products, unselected:typeof products) => {
+      await expect.poll(()=>selected.evaluate(el=>{
+        const probe=document.createElement('span');probe.style.color='var(--text-primary)';el.append(probe);
+        const expected=getComputedStyle(probe).color,actual=getComputedStyle(el);probe.remove();
+        return actual.color===expected && actual.borderBottomColor===expected && actual.borderBottomWidth==='2px';
+      })).toBe(true);
+      await expect.poll(()=>unselected.evaluate(el=>{
+        const probe=document.createElement('span');probe.style.color='var(--text-secondary)';el.append(probe);
+        const expected=getComputedStyle(probe).color,actual=getComputedStyle(el);probe.remove();
+        return actual.color===expected && actual.borderBottomColor==='rgba(0, 0, 0, 0)';
+      })).toBe(true);
+    };
+    await expect(products).toHaveAttribute('aria-current','page');
+    await neutralUnderline(products,collectionsTab);
+    await expect(page.getByRole('heading',{name:'Fixture product 1',exact:true})).toBeVisible({timeout:25000});
+    await expect(page.getByRole('heading',{name:names[0],exact:true})).toHaveCount(0);
+    await page.evaluate(()=>window.scrollTo(0,Math.min(300,document.documentElement.scrollHeight-window.innerHeight)));
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(50);
+    const productScroll=await page.evaluate(()=>window.scrollY);
+    const navBounds=await views.boundingBox();
+    await collectionsTab.click();
+    await expect(collectionsTab).toHaveAttribute('aria-current','page');
+    await expect(products).not.toHaveAttribute('aria-current','page');
+    await neutralUnderline(collectionsTab,products);
+    await expect(page).toHaveURL(/view=collections/);
+    await expect(page).toHaveURL(/stock=in_stock/);
+    await expect(page.getByRole('heading',{name:names[0],exact:true})).toBeVisible({timeout:25000});
+    await expect(page.getByRole('heading',{name:'Fixture product 1',exact:true})).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThanOrEqual(2);
+    expect(Math.abs((await views.boundingBox())!.width-navBounds!.width)).toBeLessThanOrEqual(2);
+    await page.getByRole('button',{name:/Search, filter and sort/}).click();
+    const collectionFilters=page.getByRole('dialog',{name:'Filter collections'});
+    await collectionFilters.getByRole('button',{name:'Draft',exact:true}).click();
+    await collectionFilters.getByRole('button',{name:'Oldest',exact:true}).click();
+    await collectionFilters.getByRole('searchbox',{name:'Search',exact:true}).fill('Indigo');
+    await collectionFilters.getByRole('button',{name:'Show results',exact:true}).click();
+    await expect(page.getByRole('heading',{name:names[1],exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:names[0],exact:true})).toHaveCount(0);
+    await expect(page).toHaveURL(/collectionStatus=draft/);
+    await collectionsTab.focus();
+    await page.keyboard.press('Tab');
+    await expect(products).toBeFocused();
+    await expect.poll(()=>products.evaluate(el=>{
+      const probe=document.createElement('span');
+      probe.style.scale='var(--aru-scale-control)';probe.style.filter='var(--aru-focus-lift)';el.append(probe);
+      const expected=getComputedStyle(probe),actual=getComputedStyle(el);
+      const visible=el.matches(':focus-visible')&&actual.scale===expected.scale&&actual.scale!=='none'&&
+        actual.filter===expected.filter&&actual.filter!=='none';
+      probe.remove();return visible;
+    })).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(products).toHaveAttribute('aria-current','page');
+    await expect(page).not.toHaveURL(/view=collections/);
+    await expect(page).toHaveURL(/stock=in_stock/);
+    await expect(page.getByRole('heading',{name:'Fixture product 1',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:names[1],exact:true})).toHaveCount(0);
+    await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-productScroll)).toBeLessThanOrEqual(4);
+    await page.getByRole('button',{name:/Search, filter and sort/}).click();
+    const productFilters=page.getByRole('dialog',{name:'Filter products'});
+    await expect(productFilters.getByRole('button',{name:'In Stock',exact:true})).toHaveAttribute('aria-pressed','true');
+    await productFilters.getByRole('button',{name:'Close filters',exact:true}).click();
+    await page.goBack();
+    await expect(collectionsTab).toHaveAttribute('aria-current','page');
+    await expect(page.getByRole('heading',{name:names[1],exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:names[0],exact:true})).toHaveCount(0);
+    await page.getByRole('button',{name:/Search, filter and sort/}).click();
+    await expect(collectionFilters.getByRole('button',{name:'Draft',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(collectionFilters.getByRole('button',{name:'Oldest',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(collectionFilters.getByRole('searchbox',{name:'Search',exact:true})).toHaveValue('Indigo');
+    await collectionFilters.getByRole('button',{name:'Close filters',exact:true}).click();
+    await noHorizontalOverflow(page);
+    expect(fixture.calls).toEqual([]);
+    expect(fixture.unexpectedWrites).toEqual([]);
+  });
+}
+
+test('Mobile Studio alias collection Back restores exact filtered index and browser history',async({page})=>{
+  await page.setViewportSize({width:390,height:350});
+  const flow:CollectionFlowFixture={unexpectedWrites:[],requests:[]};
+  await installOwnerMocks(page,'loaded',true,'light',false,undefined,flow);
+  await page.goto('/studio?tab=store&surface=mobile-app&view=collections#shop-fixture');
+  await dismissConsent(page);
+  const target=page.getByRole('button',{name:`View collection ${flowCollectionNames.single}`,exact:true});
+  await expect(target).toBeVisible({timeout:25000});
+  const filter=page.getByRole('button',{name:/Search, filter and sort/});
+  await filter.click();
+  const dialog=page.getByRole('dialog',{name:'Filter collections'});
+  await dialog.getByRole('button',{name:'Published',exact:true}).click();
+  await dialog.getByRole('button',{name:'Oldest',exact:true}).click();
+  await dialog.getByRole('searchbox',{name:'Search',exact:true}).fill('collection');
+  await dialog.getByRole('button',{name:'Show results',exact:true}).click();
+  await expect(page).toHaveURL(/collectionStatus=published/);
+  const indexUrl=page.url();
+  const assertIndex=async(position:number)=>{
+    await expect(page).toHaveURL(indexUrl);
+    await expect(page.getByRole('heading',{name:'Collections Management',exact:true})).toBeVisible();
+    await expect(target).toBeVisible();
+    await expect(target).toBeFocused();
+    await expect(page.getByRole('heading',{name:flowCollectionNames.draft,exact:true})).toHaveCount(0);
+    await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-position)).toBeLessThanOrEqual(4);
+  };
+  for(const browserBack of [false,true]){
+    await target.scrollIntoViewIfNeeded();
+    const position=await page.evaluate(()=>window.scrollY);
+    expect(position).toBeGreaterThan(0);
+    await target.click();
+    await expect(page).toHaveURL(/\/studio\?[^#]*tab=store[^#]*collectionId=collection-single/);
+    await expect(page.getByRole('heading',{name:flowCollectionNames.single,exact:true})).toBeVisible();
+    await expect(page.getByRole('navigation',{name:'Store views'})).toHaveCount(0);
+    if(browserBack)await page.goBack();
+    else{
+      const back=page.getByRole('button',{name:'Back to collections',exact:true});
+      await expect(back).toHaveText('👈');
+      await back.click();
+    }
+    await assertIndex(position);
+  }
+  // The linked product uses its canonical separate detail route but must
+  // return to the exact mounted Studio alias and its filtered index.
+  await target.scrollIntoViewIfNeeded();
+  const indexPosition=await page.evaluate(()=>window.scrollY);
+  await target.click();
+  await expect(page).toHaveURL(/\/studio\?[^#]*tab=store[^#]*collectionId=collection-single#shop-fixture/);
+  const detailUrl=page.url();
+  const linked=page.getByRole('button',{name:`View product ${liveProduct.name}`,exact:true});
+  await expect(linked).toBeVisible({timeout:25000});
+  await linked.scrollIntoViewIfNeeded();
+  const detailPosition=await page.evaluate(()=>window.scrollY);
+  await linked.click();
+  await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible({timeout:25000});
+  const linkedBack=page.getByRole('button',{name:'Back to collection',exact:true});
+  await expect(linkedBack).toHaveText('👈');await linkedBack.click();
+  await expect(page).toHaveURL(detailUrl);
+  await expect(linked).toBeFocused();
+  await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-detailPosition)).toBeLessThanOrEqual(4);
+  await page.getByRole('button',{name:'Back to collections',exact:true}).click();
+  await assertIndex(indexPosition);
+  await filter.click();
+  await expect(dialog.getByRole('button',{name:'Published',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(dialog.getByRole('button',{name:'Oldest',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(dialog.getByRole('searchbox',{name:'Search',exact:true})).toHaveValue('collection');
+  await dialog.getByRole('button',{name:'Close filters',exact:true}).click();
+  expect(flow.unexpectedWrites).toEqual([]);
+});
+
+test('Switching Store views abandons product selection and delayed confirmation without writes',async({page})=>{
+  await page.setViewportSize({width:1363,height:936});
+  const fixture:UnpublishFixture={draft:false,calls:[],unexpectedWrites:[]};
+  await installOwnerMocks(page,'loaded',true,'light',true,fixture);
+  await page.goto('/studio/store');await dismissConsent(page);
+  const views=page.getByRole('navigation',{name:'Store views'});
+  const product=page.getByRole('checkbox',{name:'Select Fixture product 1',exact:true});
+  const group=page.getByRole('group',{name:'Selected product actions'});
+  const confirmation=page.getByRole('dialog',{name:'Unpublish selected products?'});
+  await product.check();await expect(group).toBeVisible();
+  await views.getByRole('link',{name:'Collections',exact:true}).click();
+  await expect(group).toHaveCount(0);
+  await expect(confirmation).toHaveCount(0);
+  await views.getByRole('link',{name:'Products',exact:true}).click();
+  await expect(product).not.toBeChecked();
+  await product.check();
+  await group.getByRole('button',{name:'Unpublish',exact:true}).click();
+  await expect(confirmation).toBeVisible();
+  await page.goBack();
+  await expect(views.getByRole('link',{name:'Collections',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(group).toHaveCount(0);await expect(confirmation).toHaveCount(0);
+  await page.goForward();
+  await expect(product).toBeVisible();await expect(product).not.toBeChecked();
+  await expect(group).toHaveCount(0);await expect(confirmation).toHaveCount(0);
+  expect(fixture.calls).toEqual([]);expect(fixture.unexpectedWrites).toEqual([]);
+});
+
+test('Compact owner collection and linked product Back restores the exact visible opener',async({page})=>{
+  await page.setViewportSize({width:1506,height:352});
+  const flow:CollectionFlowFixture={unexpectedWrites:[],requests:[]};
+  await installOwnerMocks(page,'loaded',true,'light',false,undefined,flow);
+  await page.goto('/studio/store?view=collections');await dismissConsent(page);
+  const collection=page.getByRole('button',{name:`View collection ${flowCollectionNames.many}`,exact:true});
+  await expect(collection).toBeVisible({timeout:25000});
+  await collection.scrollIntoViewIfNeeded();
+  const indexScroll=await page.evaluate(()=>window.scrollY);
+  const indexUrl=page.url();
+  await collection.click();
+  await expect(page).toHaveURL(/collectionId=collection-0/);
+  const detailUrl=page.url();
+  const product=page.getByRole('button',{name:`View product ${liveProduct.name}`,exact:true});
+  await expect(product).toBeVisible({timeout:25000});
+  await product.scrollIntoViewIfNeeded();
+  const detailScroll=await page.evaluate(()=>window.scrollY);
+  await product.click();
+  await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible({timeout:25000});
+  const linkedBack=page.getByRole('button',{name:'Back to collection',exact:true});
+  await expect(linkedBack).toHaveText('👈');await linkedBack.click();
+  await expect(page).toHaveURL(detailUrl);
+  await expect(product).toBeFocused();
+  await expect.poll(()=>product.evaluate(el=>{const rect=el.getBoundingClientRect();return rect.top<window.innerHeight&&rect.bottom>0;})).toBe(true);
+  await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-detailScroll)).toBeLessThanOrEqual(4);
+  const collectionBack=page.getByRole('button',{name:'Back to collections',exact:true});
+  await expect(collectionBack).toHaveText('👈');await collectionBack.click();
+  await expect(page).toHaveURL(indexUrl);
+  await expect(collection).toBeFocused();
+  await expect.poll(()=>collection.evaluate(el=>{const rect=el.getBoundingClientRect();return rect.top<window.innerHeight&&rect.bottom>0;})).toBe(true);
+  await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-indexScroll)).toBeLessThanOrEqual(4);
+  expect(flow.unexpectedWrites).toEqual([]);
+});
+
+test('Store view keyboard focus keeps a system outline in forced colours without animated transitions',async({page})=>{
+  await page.setViewportSize({width:390,height:800});
+  await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
+  await installOwnerMocks(page);
+  await page.goto('/studio/store');await dismissConsent(page);
+  const views=page.getByRole('navigation',{name:'Store views'});
+  const collectionsTab=views.getByRole('link',{name:'Collections',exact:true});
+  const products=views.getByRole('link',{name:'Products',exact:true});
+  await collectionsTab.focus();await page.keyboard.press('Tab');
+  await expect(products).toBeFocused();
+  await expect.poll(()=>products.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return matchMedia('(forced-colors: active)').matches&&el.matches(':focus-visible')&&
+      style.outlineStyle==='solid'&&parseFloat(style.outlineWidth)>=2&&
+      style.transitionDuration.split(',').every(duration=>{
+        const value=duration.trim();const milliseconds=parseFloat(value)*(value.endsWith('ms')?1:1000);
+        return milliseconds<=0.01+Number.EPSILON;
+      });
+  })).toBe(true);
+  await noHorizontalOverflow(page);
 });

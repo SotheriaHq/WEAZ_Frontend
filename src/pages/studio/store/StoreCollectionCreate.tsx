@@ -2342,7 +2342,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
   if (prefillCollectionId && (collectionLoadError || !existingCollectionStatus)) {
     return (
       <div className="space-y-4">
-        <StudioCollectionBack onClick={() => void navigateAway(STUDIO_COLLECTIONS_URL)} />
+        <StudioCollectionBack iconOnly onClick={() => void navigateAway(STUDIO_COLLECTIONS_URL)} />
         <div className="surface-card rounded-xl border border-theme p-5 text-sm" role={collectionLoadError ? "alert" : "status"}>
           {collectionLoadError ?? "Loading collection…"}
           {collectionLoadError && (
@@ -2362,7 +2362,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
         <div className="flex min-h-14 min-w-0 items-center gap-2">
           <button type="button" onClick={() => void navigateAway(STUDIO_COLLECTIONS_URL)}
             aria-label="Back to collections" className="grid size-11 shrink-0 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2">
-            <span aria-hidden="true">←</span>
+            <span aria-hidden="true">👈</span>
           </button>
           <div className="shrink-0" aria-hidden="true"><BrandWordmark logoSize={23} /></div>
           <h1 className="min-w-0 flex-1 text-base font-bold leading-tight text-theme sm:text-lg">
@@ -2939,7 +2939,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
         )}
         <div className={`min-w-0 flex-wrap items-center justify-end gap-1.5 ${mobileStep === "products" ? "hidden lg:flex" : "flex"}`}>
         <button type="button" onClick={() => mobileStep === "details" ? setMobileStep("products") : void navigateAway(STUDIO_COLLECTIONS_URL)}
-          className="min-h-11 rounded-lg px-2 text-xs font-semibold text-theme lg:hidden">Back</button>
+          aria-label="Back" className="min-h-11 min-w-11 rounded-lg px-2 text-xl font-semibold text-theme focus-visible:outline focus-visible:outline-2 lg:hidden"><span aria-hidden="true">👈</span></button>
         {/*
           Only a PUBLISHED collection collapses to a single "Save changes".
           A collection answering a change request keeps the full set — park it

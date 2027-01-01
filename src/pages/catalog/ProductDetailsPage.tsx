@@ -814,9 +814,12 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
               if (sourceCollectionId && location.state?.studioCollectionProduct === true && isStudioCollectionReturn(returnTarget.to, sourceCollectionId)) goToSourceCollection();
               else navigate(returnTarget.to);
             }}
-            className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-black/5 px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-black/10 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+            aria-label={isStudioStoreView && sourceCollectionId ? returnTarget.label : undefined}
+            className={isStudioStoreView && sourceCollectionId
+              ? "mb-4 grid size-11 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2"
+              : "mb-4 inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-black/5 px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-black/10 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"}
           >
-            {returnTarget.label}
+            {isStudioStoreView && sourceCollectionId ? <span aria-hidden="true">👈</span> : returnTarget.label}
           </button>
         ) : null}
 
@@ -1271,9 +1274,12 @@ export default function ProductDetailsPage({ resolvedProductId }: ProductDetails
                     <button
                       type="button"
                       onClick={goToSourceCollection}
-                      className="flex-1 h-10 rounded-full border border-black/10 dark:border-white/15 text-sm text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
+                      aria-label={isStudioStoreView ? 'Back to Collection' : undefined}
+                      className={isStudioStoreView
+                        ? "grid size-11 shrink-0 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2"
+                        : "flex-1 h-10 rounded-full border border-black/10 dark:border-white/15 text-sm text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"}
                     >
-                      Back to Collection
+                      {isStudioStoreView ? <span aria-hidden="true">👈</span> : 'Back to Collection'}
                     </button>
                   ) : null}
                 </div>
