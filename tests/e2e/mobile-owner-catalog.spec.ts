@@ -1597,3 +1597,36 @@ for(const theme of ['light','dark'] as const) for(const width of [390,1363]){
     await noHorizontalOverflow(page);
   });
 }
+
+test('Studio stock API filters before pagination and clearing restores canonical URL', async ({page})=>{
+  await page.setViewportSize({width:390,height:900});
+  await installOwnerMocks(page,false,false,true);
+  const items=Array.from({length:27},(_,i)=>({...product,id:'stock-'+i,name:'Stock fixture '+i,totalStock:i<14?3:i<26?10:0}));
+  const requests:string[]=[];
+  await page.route(new RegExp('/brands/'+brandId+'/products(?:\\?|$)'),async route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const params=new URL(route.request().url()).searchParams;
+    const stock=params.get('stock');
+    requests.push(stock??'all');
+    const selected=items.filter(p=>stock==='low_stock'?p.totalStock>0&&p.totalStock<=5:stock==='in_stock'?p.totalStock>0:stock==='out_of_stock'?p.totalStock===0:true);
+    const pageNum=Number(params.get('page')??1),limit=Number(params.get('limit')??12);
+    const rows=selected.slice((pageNum-1)*limit,pageNum*limit);
+    await route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{catalogScope:{brandId,ownerId:brandId},items:rows,total:selected.length,nextCursor:rows.at(-1)?.id??null}})});
+  });
+  await page.goto('/studio/store?productStatus=all&stock=low_stock&q=Stock');
+  await dismissConsent(page);
+  await expect(page.getByText('Showing 1-12 of 14 products',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'2',exact:true}).click();
+  await expect(page.getByText('Showing 13-14 of 14 products',{exact:true})).toBeVisible();
+  await expect(page.getByText('Stock fixture 12',{exact:true})).toBeVisible();
+  await expect(page.getByText('Stock fixture 14',{exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:/^Remove Stock filter: Low Stock$/i}).click();
+  await expect(page).not.toHaveURL(/(?:[?&])stock=/);
+  await expect(page).toHaveURL(/(?:[?&])q=Stock(?:&|$)/);
+  await expect(page).toHaveURL(/(?:[?&])productStatus=all(?:&|$)/);
+  await expect(page.getByText('Showing 1-12 of 27 products',{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Showing 1-12 of 27 products',{exact:true})).toBeVisible();
+  expect(requests).toContain('low_stock');
+  expect(requests.at(-1)).toBe('all');
+});
