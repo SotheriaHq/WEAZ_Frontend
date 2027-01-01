@@ -450,10 +450,18 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     location.search, PRODUCT_STATUS_FILTER_VALUES,
   );
   const [filterCollection, setFilterCollection] = useState<'all' | string>('all');
-  const [filterStock, setFilterStock] = useState('all');
+  const [filterStock, setFilterStock] = useState(() => {
+    const stock = new URLSearchParams(location.search).get('stock');
+    return stock && STOCK_FILTER_VALUES.has(stock) ? stock : 'all';
+  });
   const [productSortBy, setProductSortBy] = useState<ProductSortBy>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const selectProductStatus = useStoreProductStatusNavigation(setFilterStatus, filterStock, searchQuery);
+  const selectStock = useCallback((value: string) => {
+    if (!STOCK_FILTER_VALUES.has(value)) return;
+    setFilterStock(value);
+    selectProductStatus(filterStatus, { stock: value, query: searchQuery });
+  }, [filterStatus, searchQuery, selectProductStatus]);
   const debouncedSearch = useDebounce(searchQuery.trim(), 300);
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [ownerUnpublishSelection, setOwnerUnpublishSelection] = useState<{ scope: string; id: string } | null>(null);
@@ -608,10 +616,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       items = items.filter((p) => p.collectionId === filterCollection);
     }
 
-    if (filterStock === 'in_stock') items = items.filter((p) => (p.totalStock ?? 0) > 0);
-    if (filterStock === 'out_of_stock') items = items.filter((p) => (p.totalStock ?? 0) === 0);
-    if (filterStock === 'low_stock') items = items.filter((p) => (p.totalStock ?? 0) > 0 && (p.totalStock ?? 0) <= 5);
-
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       items = items.filter(
@@ -620,7 +624,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
 
     return items;
-  }, [filterCollection, filterStatus, filterStock, products, searchQuery]);
+  }, [filterCollection, filterStatus, products, searchQuery]);
 
   const storeDraftCollections = useMemo(() => {
     return (Array.isArray(draftCollections) ? draftCollections : []).filter(
@@ -771,7 +775,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 
     if (stock && STOCK_FILTER_VALUES.has(stock)) {
       setFilterStock(stock);
-    } else if (!stock) {
+    } else {
       setFilterStock('all');
     }
 
@@ -977,11 +981,13 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         debouncedSearch,
         filterCollection,
         filterStatus,
+        filterStock,
       ] as const,
     [
       currentPageCursor,
       filterCollection,
       filterStatus,
+      filterStock,
       limit,
       page,
       productSortBy,
@@ -1007,6 +1013,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     queryFn: ({ signal }) => getStudioProductsPage<BackendProduct>(activeBrandId!, {
       page, limit, sortBy: productSortBy, cursor: currentPageCursor ?? undefined,
       search: debouncedSearch || undefined,
+      stock: filterStock !== 'all' ? filterStock : undefined,
       collectionId: filterCollection !== 'all' ? filterCollection : undefined,
       isActive: filterStatus === 'active' ? true : undefined,
       publicationStatus: filterStatus === 'draft' ? 'DRAFT' : undefined,
@@ -2003,7 +2010,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       value: filterStock,
       defaultValue: 'all',
       options: STOCK_FILTER_OPTIONS,
-      onChange: setFilterStock,
+      onChange: selectStock,
     },
     {
       key: 'collection',
@@ -2643,7 +2650,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           />
           <FilterDropdown
             value={filterStock}
-            onChange={setFilterStock}
+            onChange={selectStock}
             options={STOCK_FILTER_OPTIONS}
           />
           <FilterDropdown
