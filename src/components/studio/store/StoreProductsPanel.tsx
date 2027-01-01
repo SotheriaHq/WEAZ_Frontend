@@ -102,14 +102,15 @@ const collectionOpenerId = (id: string) => `studio-collection-opener-${encodeURI
 const linkedProductOpenerId = (id: string) => `studio-linked-product-opener-${encodeURIComponent(id)}`;
 type StoreViewScroll = {
   scope: string; view: string; locationKey: string;
-  positions: Map<string, number>; pending: number | null; scrollIntentUntil: number;
+  positions: Map<string, number>; pending: number | null; scrollIntentUntil: number; scrollIntentAllowsTop: boolean;
 };
 const rememberStoreViewPosition = (current: StoreViewScroll, y: number) => {
   if (current.pending !== null) return;
   const saved = current.positions.get(current.view) ?? 0;
   // Browser focus, a short replacement layout, or scroll clamping during
   // a route change can report zero without the owner scrolling there.
-  if (y === 0 && saved > 0 && performance.now() > current.scrollIntentUntil) return;
+  if (y === 0 && saved > 0 &&
+      (!current.scrollIntentAllowsTop || performance.now() > current.scrollIntentUntil)) return;
   current.positions.set(current.view, y);
   if (current.scrollIntentUntil > performance.now()) current.scrollIntentUntil = performance.now() + 600;
 };
@@ -1961,6 +1962,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     positions: new Map(),
     pending: null,
     scrollIntentUntil: 0,
+    scrollIntentAllowsTop: false,
   });
   const rememberViewScroll = () => {
     const current = catalogScroll.current;
@@ -1987,28 +1989,61 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       if (current.pending !== null) restoredReturnKey.current = current.locationKey;
       current.pending = null;
     };
-    const deliberateScroll = () => {
+    const deliberateScroll = (allowsTop: boolean) => {
       cancelRestore();
-      catalogScroll.current.scrollIntentUntil = performance.now() + 600;
+      const current = catalogScroll.current;
+      current.scrollIntentUntil = performance.now() + 600;
+      current.scrollIntentAllowsTop = allowsTop;
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      // A downward wheel gesture cannot explain an immediate jump to top
+      // when the browser subsequently scrolls a clicked tab into view.
+      const lineHeight = parseFloat(getComputedStyle(document.documentElement).lineHeight) || 16;
+      const pixels = Math.abs(event.deltaY) * (event.deltaMode === 1 ? lineHeight : event.deltaMode === 2 ? window.innerHeight : 1);
+      deliberateScroll(event.deltaY < 0 && pixels + 4 >= window.scrollY);
+    };
+    let lastTouchY: number | null = null;
+    const onTouchStart = (event: TouchEvent) => { lastTouchY = event.touches[0]?.clientY ?? null; };
+    const onTouchMove = (event: TouchEvent) => {
+      const y = event.touches[0]?.clientY;
+      if (y === undefined) return;
+      if (lastTouchY !== null && y !== lastTouchY) deliberateScroll(y > lastTouchY);
+      lastTouchY = y;
     };
     const onKeyScroll = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLElement && event.target.closest('[aria-label="Scroll to top"]') &&
+          ['Enter', ' '].includes(event.key)) {
+        deliberateScroll(true);
+        return;
+      }
       if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key) &&
-          !(event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]'))) deliberateScroll();
+          !(event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]'))) {
+        const pageUp = event.key === 'PageUp' || (event.key === ' ' && event.shiftKey);
+        deliberateScroll(event.key === 'Home' || (pageUp && window.scrollY <= window.innerHeight) ||
+          (event.key === 'ArrowUp' && window.scrollY <= 48));
+      }
     };
     const onPointerDown = (event: PointerEvent) => {
       cancelRestore();
-      // A browser scrollbar drag is deliberate even without a wheel event.
-      if (event.clientX >= document.documentElement.clientWidth) deliberateScroll();
+      // Content clicks end an older gesture; a scrollbar drag stays deliberate.
+      const current = catalogScroll.current;
+      current.scrollIntentUntil = 0;
+      current.scrollIntentAllowsTop = false;
+      if (event.clientX >= document.documentElement.clientWidth ||
+          (event.target instanceof Element && event.target.closest('[aria-label="Scroll to top"]'))) deliberateScroll(true);
     };
     window.addEventListener('scroll', remember, { passive: true });
-    window.addEventListener('wheel', deliberateScroll, { passive: true });
-    window.addEventListener('touchmove', deliberateScroll, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('keydown', onKeyScroll);
     return () => {
       window.removeEventListener('scroll', remember);
-      window.removeEventListener('wheel', deliberateScroll);
-      window.removeEventListener('touchmove', deliberateScroll);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyScroll);
     };
@@ -2028,7 +2063,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     const current = catalogScroll.current;
     if (current.scope !== drawerScope) {
       catalogScroll.current = { scope: drawerScope, view: storeViewKey, locationKey: location.key,
-        positions: new Map(), pending: null, scrollIntentUntil: 0 };
+        positions: new Map(), pending: null, scrollIntentUntil: 0, scrollIntentAllowsTop: false };
       return;
     }
     current.locationKey = location.key;
@@ -2036,6 +2071,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       current.view = storeViewKey;
       current.pending = current.positions.get(storeViewKey) ?? 0;
       current.scrollIntentUntil = 0;
+      current.scrollIntentAllowsTop = false;
     }
     if (restoredReturnKey.current && restoredReturnKey.current !== location.key) restoredReturnKey.current = null;
     const restoreOpener = returnFocus && restoredReturnKey.current !== location.key ? returnFocus : undefined;
