@@ -100,6 +100,19 @@ type StudioStoreReturnFocus = {
 let studioStoreReturnFocus: StudioStoreReturnFocus[] = [];
 const collectionOpenerId = (id: string) => `studio-collection-opener-${encodeURIComponent(id)}`;
 const linkedProductOpenerId = (id: string) => `studio-linked-product-opener-${encodeURIComponent(id)}`;
+type StoreViewScroll = {
+  scope: string; view: string; locationKey: string;
+  positions: Map<string, number>; pending: number | null; scrollIntentUntil: number;
+};
+const rememberStoreViewPosition = (current: StoreViewScroll, y: number) => {
+  if (current.pending !== null) return;
+  const saved = current.positions.get(current.view) ?? 0;
+  // Browser focus, a short replacement layout, or scroll clamping during
+  // a route change can report zero without the owner scrolling there.
+  if (y === 0 && saved > 0 && performance.now() > current.scrollIntentUntil) return;
+  current.positions.set(current.view, y);
+  if (current.scrollIntentUntil > performance.now()) current.scrollIntentUntil = performance.now() + 600;
+};
 
 function StudioListingPrice({ price, salePrice }: Pick<BackendProduct, 'price' | 'salePrice'>) {
   const current = typeof salePrice === 'number' && salePrice > 0 && salePrice < price ? salePrice : price;
@@ -1941,16 +1954,17 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const showsCatalog = !activeCollectionId && !inlineProduct;
   const showsProductCatalog = outletView === 'products' && !inlineProduct;
   const storeViewKey = activeCollectionId ? `collection:${activeCollectionId}` : outletView;
-  const catalogScroll = useRef({
+  const catalogScroll = useRef<StoreViewScroll>({
     scope: drawerScope,
     view: storeViewKey,
-    positions: new Map<string, number>(),
-    pending: null as number | null,
+    locationKey: location.key,
+    positions: new Map(),
+    pending: null,
+    scrollIntentUntil: 0,
   });
   const rememberViewScroll = () => {
-    if (catalogScroll.current.pending === null) {
-      catalogScroll.current.positions.set(storeViewKey, window.scrollY);
-    }
+    const current = catalogScroll.current;
+    if (current.view === storeViewKey) rememberStoreViewPosition(current, window.scrollY);
   };
   const rememberStoreReturnFocus = (openerId: string) => {
     if (!user?.id || !activeBrandId || !document.getElementById(openerId)) return;
@@ -1967,20 +1981,36 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     studioStoreReturnFocus = studioStoreReturnFocus.filter(entry => entry.scope === storeReturnScope);
   }, [storeReturnScope]);
   useEffect(() => {
-    const remember = () => {
-      const current = catalogScroll.current;
-      if (current.pending === null) current.positions.set(current.view, window.scrollY);
-    };
+    const remember = () => rememberStoreViewPosition(catalogScroll.current, window.scrollY);
     const cancelRestore = () => {
-      catalogScroll.current.pending = null;
+      const current = catalogScroll.current;
+      if (current.pending !== null) restoredReturnKey.current = current.locationKey;
+      current.pending = null;
+    };
+    const deliberateScroll = () => {
+      cancelRestore();
+      catalogScroll.current.scrollIntentUntil = performance.now() + 600;
+    };
+    const onKeyScroll = (event: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key) &&
+          !(event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]'))) deliberateScroll();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      cancelRestore();
+      // A browser scrollbar drag is deliberate even without a wheel event.
+      if (event.clientX >= document.documentElement.clientWidth) deliberateScroll();
     };
     window.addEventListener('scroll', remember, { passive: true });
-    window.addEventListener('wheel', cancelRestore, { passive: true });
-    window.addEventListener('touchstart', cancelRestore, { passive: true });
+    window.addEventListener('wheel', deliberateScroll, { passive: true });
+    window.addEventListener('touchmove', deliberateScroll, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('keydown', onKeyScroll);
     return () => {
       window.removeEventListener('scroll', remember);
-      window.removeEventListener('wheel', cancelRestore);
-      window.removeEventListener('touchstart', cancelRestore);
+      window.removeEventListener('wheel', deliberateScroll);
+      window.removeEventListener('touchmove', deliberateScroll);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyScroll);
     };
   }, []);
   useEffect(() => {
@@ -1997,41 +2027,68 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   useLayoutEffect(() => {
     const current = catalogScroll.current;
     if (current.scope !== drawerScope) {
-      catalogScroll.current = { scope: drawerScope, view: storeViewKey, positions: new Map(), pending: null };
+      catalogScroll.current = { scope: drawerScope, view: storeViewKey, locationKey: location.key,
+        positions: new Map(), pending: null, scrollIntentUntil: 0 };
       return;
     }
+    current.locationKey = location.key;
     if (current.view !== storeViewKey) {
       current.view = storeViewKey;
       current.pending = current.positions.get(storeViewKey) ?? 0;
+      current.scrollIntentUntil = 0;
     }
     if (restoredReturnKey.current && restoredReturnKey.current !== location.key) restoredReturnKey.current = null;
     const restoreOpener = returnFocus && restoredReturnKey.current !== location.key ? returnFocus : undefined;
     if (restoreOpener) current.pending = restoreOpener.scrollY;
     if (current.pending === null || viewLoading) return;
-    let frame = window.requestAnimationFrame(() => {
-      // A second frame lets the settled query rows commit before focus lookup.
-      frame = window.requestAnimationFrame(() => {
-        if (catalogScroll.current !== current || current.pending === null || current.view !== storeViewKey) return;
-        window.scrollTo({ top: current.pending, behavior: 'instant' });
-        if (restoreOpener) {
-          const opener = document.getElementById(restoreOpener.openerId);
-          const focused = document.activeElement;
-          const ordinaryBackFocus = focused instanceof HTMLElement &&
-            ['Back to collections', 'Back to Store'].includes(focused.getAttribute('aria-label') ?? '');
-          const canRestoreFocus = !focused || focused === document.body || focused === document.documentElement ||
-            focused === opener || ordinaryBackFocus;
-          if (canRestoreFocus && opener instanceof HTMLButtonElement && !opener.disabled && opener.getClientRects().length > 0) {
-            const rect = opener.getBoundingClientRect();
-            if (rect.bottom <= 0 || rect.top >= window.innerHeight) opener.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-            opener.focus({ preventScroll: true });
+    // Keep the saved target immutable while the destination's list and media
+    // settle. A clamped intermediate offset must not replace that target.
+    let target = current.pending;
+    let focusRestored = false;
+    let frame = 0;
+    const restore = (finish = false) => {
+      if (catalogScroll.current !== current || current.pending === null ||
+          current.view !== storeViewKey || current.locationKey !== location.key) return;
+      window.scrollTo({ top: target, behavior: 'instant' });
+      if (restoreOpener && !focusRestored) {
+        const opener = document.getElementById(restoreOpener.openerId);
+        const focused = document.activeElement;
+        const ordinaryBackFocus = focused instanceof HTMLElement &&
+          ['Back to collections', 'Back to Store'].includes(focused.getAttribute('aria-label') ?? '');
+        const canRestoreFocus = !focused || focused === document.body || focused === document.documentElement ||
+          focused === opener || ordinaryBackFocus;
+        if (canRestoreFocus && opener instanceof HTMLButtonElement && !opener.disabled && opener.getClientRects().length > 0) {
+          const rect = opener.getBoundingClientRect();
+          // If a settled list is genuinely shorter, reveal the exact opener.
+          if (finish && (rect.bottom <= 0 || rect.top >= window.innerHeight)) {
+            opener.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+            target = window.scrollY;
+            current.pending = target;
           }
-          restoredReturnKey.current = location.key;
+          const settledRect = opener.getBoundingClientRect();
+          if (settledRect.bottom > 0 && settledRect.top < window.innerHeight) {
+            opener.focus({ preventScroll: true });
+            focusRestored = true;
+            restoredReturnKey.current = location.key;
+          }
         }
+      }
+      if (finish) {
+        if (restoreOpener) restoredReturnKey.current = location.key;
         current.positions.set(storeViewKey, window.scrollY);
         current.pending = null;
-      });
+      }
+    };
+    frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() => restore());
     });
-    return () => window.cancelAnimationFrame(frame);
+    // Same bounded late-layout window used by the existing scroll provider.
+    // Deliberate input cancels it immediately; no animation or retry loop.
+    const timers = [50, 150, 350, 750].map(delay => window.setTimeout(() => restore(delay === 750), delay));
+    return () => {
+      window.cancelAnimationFrame(frame);
+      timers.forEach(timer => window.clearTimeout(timer));
+    };
   }, [drawerScope, storeViewKey, viewLoading, products.length, managedCollectionsTotal, activeCollectionProducts.length, returnFocus, location.key]);
   const selectStoreView = (event: React.MouseEvent<HTMLAnchorElement>, view: OutletView) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -2158,7 +2215,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   ];
 
   const catalogToolbar = (
-      <div className="sticky top-0 z-30 min-w-0 overflow-visible bg-[color:var(--surface-primary)]">
+      <div className={`sticky top-0 z-30 min-w-0 overflow-visible bg-[color:var(--surface-primary)] ${!isEmbeddedMobile && outletView === 'products' ? 'lg:top-20' : ''}`}>
 
         {/* Header Row — Strictly stays on one row, smoothly scales down without rearranging */}
         <div className="relative z-40">

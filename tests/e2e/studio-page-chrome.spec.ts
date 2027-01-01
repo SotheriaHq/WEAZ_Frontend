@@ -858,3 +858,47 @@ test('Store view keyboard focus keeps a system outline in forced colours without
   })).toBe(true);
   await noHorizontalOverflow(page);
 });
+
+for(const width of [390,1363]){
+  test(`Studio tabs independently restore both view offsets and respect deliberate Home at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:480});
+    const fixture:UnpublishFixture={draft:false,calls:[],unexpectedWrites:[]};
+    await installOwnerMocks(page,'loaded',true,'light',true,fixture);
+    const collectionRows=Array.from({length:12},(_,i)=>({...collections[0],id:`collection-scroll-${i+1}`,
+      title:`Independent collection ${i+1}`,name:`Independent collection ${i+1}`}));
+    await page.route(new RegExp('/store-collections/user/'+brandId+'(?:\\?|$)'),route=>{
+      if(route.request().method()!=='GET')return route.fallback();
+      return route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data:{items:collectionRows,hasNextPage:false}})});
+    });
+    await page.goto('/studio/store');await dismissConsent(page);
+    const views=page.getByRole('navigation',{name:'Store views'});
+    const productTab=views.getByRole('link',{name:'Products',exact:true});
+    const collectionTab=views.getByRole('link',{name:'Collections',exact:true});
+    await expect(page.getByRole('heading',{name:'Fixture product 1',exact:true})).toBeVisible({timeout:25000});
+    await page.mouse.move(width/2,370);await page.mouse.wheel(0,300);
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(100);
+    const productOffset=await page.evaluate(()=>window.scrollY);
+    await collectionTab.click();
+    await expect(collectionTab).toHaveAttribute('aria-current','page');
+    await expect(page.getByRole('heading',{name:'Independent collection 1',exact:true})).toBeVisible({timeout:25000});
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThanOrEqual(2);
+    // Actual wheel input must take priority over the short restoration window.
+    await page.mouse.move(width/2,370);await page.mouse.wheel(0,150);
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(50);
+    const collectionOffset=await page.evaluate(()=>window.scrollY);
+    await productTab.click();
+    await expect(productTab).toHaveAttribute('aria-current','page');
+    await expect.poll(async()=>Math.abs(await page.evaluate(()=>window.scrollY)-productOffset)).toBeLessThanOrEqual(4);
+    await collectionTab.click();
+    await expect(collectionTab).toHaveAttribute('aria-current','page');
+    await expect.poll(async()=>Math.abs(await page.evaluate(()=>window.scrollY)-collectionOffset)).toBeLessThanOrEqual(4);
+    // Home is a deliberate keyboard scroll, not a layout-induced zero.
+    await page.keyboard.press('Home');
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThanOrEqual(2);
+    await productTab.click();
+    await expect.poll(async()=>Math.abs(await page.evaluate(()=>window.scrollY)-productOffset)).toBeLessThanOrEqual(4);
+    await collectionTab.click();
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThanOrEqual(2);
+    expect(fixture.calls).toEqual([]);expect(fixture.unexpectedWrites).toEqual([]);
+  });
+}
