@@ -139,15 +139,30 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(control).toHaveCSS('outline-width','2px');
       await expect(control).toHaveCSS('outline-color',theme==='light'?'rgb(51, 65, 85)':'rgb(226, 232, 240)');
     };
-    await from.focus();
-    await page.keyboard.press('Tab');
-    await assertVisibleFocus(to);
-    await page.keyboard.press('Tab');
-    await assertVisibleFocus(search);
-    await page.keyboard.press('Shift+Tab');
-    await assertVisibleFocus(to);
-    await page.keyboard.press('Shift+Tab');
-    await assertVisibleFocus(from);
+    const traverseTo = async (control: Locator, key: 'Tab' | 'Shift+Tab', target: string, limit: number) => {
+      const visited: string[] = [];
+      for (let i = 0; i < limit; i++) {
+        await page.keyboard.press(key);
+        visited.push(await page.evaluate(() => {
+          const el = document.activeElement;
+          return el ? [el.tagName.toLowerCase(), el.getAttribute('type'), el.getAttribute('aria-label'), el.id || null, el.getAttribute('name')].filter(Boolean).join(':') : '<none>';
+        }));
+        if (await control.evaluate(el => el === document.activeElement)) break;
+      }
+      await test.info().attach(`Monitoring ${key} to ${target}`, {
+        body: JSON.stringify(visited),
+        contentType: 'application/json',
+      });
+      expect(await control.evaluate(el => el === document.activeElement), `${key} to ${target}; visited: ${visited.join(' → ')}`).toBe(true);
+      await assertVisibleFocus(control);
+    };
+    // Native date fields have multiple keyboard-focusable segments in Chromium.
+    // Tab from the actual page rather than simulating a focused date segment.
+    await traverseTo(from, 'Tab', 'From', 100);
+    await traverseTo(to, 'Tab', 'To', 12);
+    await traverseTo(search, 'Tab', 'Search', 12);
+    await traverseTo(to, 'Shift+Tab', 'To', 12);
+    await traverseTo(from, 'Shift+Tab', 'From', 12);
     expect(writes).toEqual([]);
   });
 }
