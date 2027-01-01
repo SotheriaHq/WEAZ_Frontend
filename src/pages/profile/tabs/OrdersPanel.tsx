@@ -1478,6 +1478,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const buyerId = useSelector((state: RootState) => state.user.profile?.id);
   const listActorId = buyerId ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const { onNotification, onMessageEvent, socketConnected } = useRealtime();
 
   const invalidateOrders = useCallback(() => {
@@ -1615,13 +1616,23 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     urlOrderId && urlKind ? { kind: urlKind, id: urlOrderId } : null;
   const [localSelection, setLocalSelection] = useState<OrdersPanelSelection | null>(null);
   const selection = mode === 'full' ? urlSelection : localSelection;
-  const detailOrigin = useRef<(OrdersPanelSelection & { actorId: string | null }) | null>(null);
-  const returnFocus = useRef<(OrdersPanelSelection & { actorId: string | null }) | null>(null);
+  type OrderFocusOrigin = OrdersPanelSelection & { actorId: string | null };
+  const detailOrigin = useRef<(OrderFocusOrigin & { openingRouteKey: string | null }) | null>(null);
+  const returnFocus = useRef<OrderFocusOrigin | null>(null);
   useLayoutEffect(() => {
     const pending = returnFocus.current;
     const origin = detailOrigin.current;
-    if (origin && (origin.actorId !== listActorId || mode !== 'full' || !selection || selection.kind !== origin.kind || selection.id !== origin.id)) {
-      detailOrigin.current = null;
+    if (origin) {
+      if (origin.actorId !== listActorId || mode !== 'full') {
+        detailOrigin.current = null;
+      } else if (selection?.kind === origin.kind && selection.id === origin.id) {
+        // Promote only after the exact detail route has actually committed.
+        origin.openingRouteKey = null;
+      } else if (selection || origin.openingRouteKey !== location.key) {
+        detailOrigin.current = null;
+      }
+      // A local state render before the router commits the detail may have
+      // no selection. Keep that one opening intent only on its originating route.
     }
     if (!pending) return;
     if (pending.actorId !== listActorId || mode !== 'full' || (selection && (selection.kind !== pending.kind || selection.id !== pending.id))) {
@@ -1706,7 +1717,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
       return;
     }
 
-    detailOrigin.current = { ...nextSelection, actorId: listActorId };
+    detailOrigin.current = { ...nextSelection, actorId: listActorId, openingRouteKey: location.key };
     returnFocus.current = null;
     setSearchParams((prev) => withProfileOrder(prev, nextSelection));
     setActiveView(nextSelection.kind);
@@ -1723,7 +1734,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const clearDetailSelection = useCallback(() => {
     const origin = detailOrigin.current;
     detailOrigin.current = null;
-    returnFocus.current = origin && mode === 'full' && selection && origin.actorId === listActorId && origin.kind === selection.kind && origin.id === selection.id ? origin : null;
+    returnFocus.current = origin && origin.openingRouteKey === null && mode === 'full' && selection && origin.actorId === listActorId && origin.kind === selection.kind && origin.id === selection.id ? origin : null;
     setLocalSelection(null);
     setSelectedCustomPreview(null);
     setSearchParams((prev) => {
@@ -1739,6 +1750,8 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
       setActiveView(view);
       if (mode !== 'full') return;
 
+      detailOrigin.current = null;
+      returnFocus.current = null;
       setLocalSelection(null);
       setSelectedCustomPreview(null);
       setSearchParams((prev) => {
