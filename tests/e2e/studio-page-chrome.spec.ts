@@ -757,49 +757,47 @@ test('Mobile Studio alias collection Back restores exact filtered index and brow
   const detailUrl=page.url();
   const linked=page.getByRole('button',{name:`View product ${liveProduct.name}`,exact:true});
   await expect(linked).toBeVisible({timeout:25000});
-  // Record only synthetic geometry and event order, without changing scroll,
-  // focus, or the exact restoration assertion.
-  const linkedLabel=await linked.getAttribute('aria-label');
-  await page.evaluate((label)=>{
-    type Sample={event:string;time:number;y:number;maxY:number;openerTop:number|null;openerBottom:number|null;route:string;focused:string|null};
-    type DiagnosticWindow=Window&{__studioScrollSamples?:Sample[];__captureStudioScroll?:(event:string)=>void};
-    const state=window as DiagnosticWindow;
-    const samples:Sample[]=[];
-    const capture=(event:string)=>{
-      const opener=[...document.querySelectorAll('button[aria-label]')].find(el=>el.getAttribute('aria-label')===label);
-      const rect=opener?.getBoundingClientRect();
-      samples.push({event,time:Math.round(performance.now()),y:window.scrollY,
-        maxY:document.documentElement.scrollHeight-window.innerHeight,
-        openerTop:rect?.top??null,openerBottom:rect?.bottom??null,
-        route:location.pathname,focused:document.activeElement?.getAttribute('aria-label')??null});
-      if(samples.length>100)samples.shift();
-    };
-    state.__studioScrollSamples=samples;
-    state.__captureStudioScroll=capture;
-    for(const event of ['pointerdown','click','focusin','scroll'])window.addEventListener(event,()=>capture(event),{capture:true,passive:true});
-  },linkedLabel);
-  await linked.scrollIntoViewIfNeeded();
-  const detailPosition=await page.evaluate(()=>{
-    (window as Window&{__captureStudioScroll?:(event:string)=>void}).__captureStudioScroll?.('before-linked-click');
+  // Programmatic scrollIntoView does not represent deliberate user input.
+  // A real wheel scroll must cancel the previous route's bounded restore.
+  await page.mouse.move(180,250);
+  await page.mouse.wheel(0,1000);
+  await expect.poll(async()=>page.evaluate(()=>Math.abs(document.documentElement.scrollHeight-window.innerHeight-window.scrollY))).toBeLessThanOrEqual(1);
+  await expect.poll(async()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
+  const deliberatePosition=await page.evaluate(()=>{
+    type ScrollProbe=Window&{__studioPreactivationScroll?:number[]};
+    const probe=window as ScrollProbe;
+    const positions:number[]=[];
+    probe.__studioPreactivationScroll=positions;
+    window.addEventListener('scroll',()=>positions.push(window.scrollY),{passive:true});
     return window.scrollY;
   });
+  // Observe the entire existing 750ms restoration window, not just one frame.
+  await page.waitForTimeout(800);
+  const preactivation=await page.evaluate(()=>({
+    y:window.scrollY,
+    samples:(window as Window&{__studioPreactivationScroll?:number[]}).__studioPreactivationScroll,
+  }));
+  expect(preactivation.samples).not.toContain(0);
+  expect(Math.abs(preactivation.y-deliberatePosition)).toBeLessThanOrEqual(4);
+  await linked.scrollIntoViewIfNeeded();
+  // This card can exceed the viewport height. The browser may align it
+  // again before dispatching click; capture the actual trusted activation
+  // synchronously, before the application's own navigation handler.
+  await linked.evaluate(opener=>{
+    opener.addEventListener('click',event=>{
+      if(event.isTrusted)(window as Window&{__studioLinkedActivationY?:number}).__studioLinkedActivationY=window.scrollY;
+    },{capture:true,once:true});
+  });
   await linked.click();
+  const detailPosition=await page.evaluate(()=>(window as Window&{__studioLinkedActivationY?:number}).__studioLinkedActivationY);
+  expect(detailPosition).toBeDefined();
+  expect(detailPosition!).toBeGreaterThan(0);
   await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible({timeout:25000});
   const linkedBack=page.getByRole('button',{name:'Back to collection',exact:true});
   await expect(linkedBack).toHaveText('👈');await linkedBack.click();
   await expect(page).toHaveURL(detailUrl);
   await expect(linked).toBeFocused();
-  try {
-    await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-detailPosition)).toBeLessThanOrEqual(4);
-  } catch(error) {
-    const samples=await page.evaluate(()=>{
-      const state=window as Window&{__captureStudioScroll?:(event:string)=>void;__studioScrollSamples?:unknown[]};
-      state.__captureStudioScroll?.('restoration-failed');
-      return state.__studioScrollSamples;
-    });
-    console.log('Studio linked collection return geometry:',JSON.stringify({detailPosition,samples}));
-    throw error;
-  }
+  await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-detailPosition!)).toBeLessThanOrEqual(4);
   await page.getByRole('button',{name:'Back to collections',exact:true}).click();
   await assertIndex(indexPosition);
   await filter.click();
