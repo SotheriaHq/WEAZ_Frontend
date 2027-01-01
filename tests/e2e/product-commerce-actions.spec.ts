@@ -400,9 +400,14 @@ for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:6
     await page.evaluate(theme=>{const root=document.documentElement;root.classList.remove('light','dark');root.classList.add(theme);root.dataset.theme=theme;root.style.colorScheme=theme;},variant.theme);
     const card=page.locator('[data-market-cell]').filter({hasText:title}).first();
     const opener=card.locator('a[data-market-card]');await expect(opener).toBeVisible();
+    // The Market anchor is intentionally keyboard-only (pointer-events:none).
+    // Use the same real title click as shoppers at phone width and keyboard
+    // activation of the accessible card anchor at desktop width.
+    const titleOpener=card.getByText(title,{exact:true}).first();
+    if(variant.width<1024)await titleOpener.scrollIntoViewIfNeeded();else await opener.focus();
     const original=await page.evaluate(()=>({x:scrollX,y:scrollY,width:document.documentElement.clientWidth}));
     const originalCard=await opener.boundingBox();
-    await opener.click();
+    if(variant.width<1024)await titleOpener.click();else await opener.press('Enter');
     const layer=page.locator('[data-product-layer]'),pane=layer.locator('[data-product-layer-scroll]');
     await expect(layer.getByRole('heading',{name:title,exact:true})).toBeVisible();
     await expect(page.locator('#root')).toHaveAttribute('aria-hidden','true');

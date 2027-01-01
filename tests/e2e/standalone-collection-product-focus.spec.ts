@@ -126,14 +126,19 @@ for (const width of [390, 1280]) {
     // recommendation rail, Bag It or wishlist.
     const opener = card.getByRole('button', { name: productTitle, exact: true });
     await opener.focus();
+    const originalScroll = await page.evaluate(() => window.scrollY);
     await page.keyboard.press('Enter');
-    await expect(main.getByRole('heading', { name: productTitle, exact: true, level: 1 })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(page).toHaveURL(origin + route);
-    const back = main.getByRole('button', { name: /Back to products/i });
+    const layer = page.locator('[data-product-layer]');
+    await expect(layer.getByRole('heading', { name: productTitle, exact: true, level: 1 })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(originalScroll);
+    await expect.poll(() => layer.locator('[data-product-layer-scroll]').evaluate(el => el.scrollTop)).toBe(0);
+    await expect(page).toHaveURL(origin + route + '?productLayer=' + productId + '&productLayerCollection=' + collectionId);
+    const back = layer.getByRole('button', { name: 'Previous product or listing' });
     await expect(back).toBeVisible();
     await back.click();
+    await expect(layer).not.toBeVisible();
     await expect(main.getByRole('heading', { name: collectionTitle })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(originalScroll);
     await expect(card).toHaveCount(1);
     await expect(page).toHaveURL(origin + route);
     expect(writes).toEqual([]);
