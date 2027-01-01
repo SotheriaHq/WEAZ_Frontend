@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const origin='http://127.0.0.1:4188';
 const brandId='11111111-1111-4111-8111-111111111111';
@@ -707,6 +707,56 @@ for (const width of [390,1363]) for (const theme of ['light','dark'] as const) {
   });
 }
 
+// A card can exceed the viewport. Playwright may align it again before
+// dispatching click; sample the actual trusted activation synchronously,
+// before the application's navigation handler, not the earlier geometry.
+async function activateStoreOpener(page:Page,opener:Locator):Promise<number>{
+  await opener.scrollIntoViewIfNeeded();
+  await opener.evaluate(element=>{
+    type ActivationWindow=Window&{__studioOpenerActivationY?:number};
+    const state=window as ActivationWindow;
+    delete state.__studioOpenerActivationY;
+    element.addEventListener('click',event=>{
+      if(event.isTrusted)state.__studioOpenerActivationY=window.scrollY;
+    },{capture:true,once:true});
+  });
+  await opener.click();
+  const position=await page.evaluate(()=>(window as Window&{__studioOpenerActivationY?:number}).__studioOpenerActivationY);
+  expect(position).toBeDefined();
+  return position!;
+}
+
+// A real wheel scroll must cancel the previous route's bounded restore.
+// Observe its entire existing 750ms window, not merely one frame.
+async function verifyDeliberateStoreScroll(page:Page):Promise<void>{
+  const viewport=page.viewportSize()!;
+  await page.mouse.move(viewport.width/2,Math.min(250,viewport.height-16));
+  const maxScroll=await page.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight);
+  expect(maxScroll).toBeGreaterThan(0);
+  await page.mouse.wheel(0,maxScroll+viewport.height);
+  await expect.poll(async()=>page.evaluate(()=>Math.abs(document.documentElement.scrollHeight-window.innerHeight-window.scrollY))).toBeLessThanOrEqual(1);
+  await expect.poll(async()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
+  const deliberatePosition=await page.evaluate(()=>{
+    type ScrollProbe=Window&{__studioPreactivationScroll?:{positions:number[];controller:AbortController}};
+    const probe=window as ScrollProbe,controller=new AbortController(),positions:number[]=[];
+    probe.__studioPreactivationScroll={positions,controller};
+    window.addEventListener('scroll',()=>positions.push(window.scrollY),{passive:true,signal:controller.signal});
+    return window.scrollY;
+  });
+  await page.waitForTimeout(800);
+  const preactivation=await page.evaluate(()=>{
+    type ScrollProbe=Window&{__studioPreactivationScroll?:{positions:number[];controller:AbortController}};
+    const probe=window as ScrollProbe;
+    const samples=probe.__studioPreactivationScroll?.positions;
+    probe.__studioPreactivationScroll?.controller.abort();
+    delete probe.__studioPreactivationScroll;
+    return {y:window.scrollY,samples};
+  });
+  expect(preactivation.samples).toBeDefined();
+  expect(preactivation.samples).not.toContain(0);
+  expect(Math.abs(preactivation.y-deliberatePosition)).toBeLessThanOrEqual(4);
+}
+
 test('Mobile Studio alias collection Back restores exact filtered index and browser history',async({page})=>{
   await page.setViewportSize({width:390,height:350});
   const flow:CollectionFlowFixture={unexpectedWrites:[],requests:[]};
@@ -733,10 +783,8 @@ test('Mobile Studio alias collection Back restores exact filtered index and brow
     await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-position)).toBeLessThanOrEqual(4);
   };
   for(const browserBack of [false,true]){
-    await target.scrollIntoViewIfNeeded();
-    const position=await page.evaluate(()=>window.scrollY);
+    const position=await activateStoreOpener(page,target);
     expect(position).toBeGreaterThan(0);
-    await target.click();
     await expect(page).toHaveURL(/\/studio\?[^#]*tab=store[^#]*collectionId=collection-single/);
     await expect(page.getByRole('heading',{name:flowCollectionNames.single,exact:true})).toBeVisible();
     await expect(page.getByRole('navigation',{name:'Store views'})).toHaveCount(0);
@@ -750,54 +798,20 @@ test('Mobile Studio alias collection Back restores exact filtered index and brow
   }
   // The linked product uses its canonical separate detail route but must
   // return to the exact mounted Studio alias and its filtered index.
-  await target.scrollIntoViewIfNeeded();
-  const indexPosition=await page.evaluate(()=>window.scrollY);
-  await target.click();
+  const indexPosition=await activateStoreOpener(page,target);
   await expect(page).toHaveURL(/\/studio\?[^#]*tab=store[^#]*collectionId=collection-single#shop-fixture/);
   const detailUrl=page.url();
   const linked=page.getByRole('button',{name:`View product ${liveProduct.name}`,exact:true});
   await expect(linked).toBeVisible({timeout:25000});
-  // Programmatic scrollIntoView does not represent deliberate user input.
-  // A real wheel scroll must cancel the previous route's bounded restore.
-  await page.mouse.move(180,250);
-  await page.mouse.wheel(0,1000);
-  await expect.poll(async()=>page.evaluate(()=>Math.abs(document.documentElement.scrollHeight-window.innerHeight-window.scrollY))).toBeLessThanOrEqual(1);
-  await expect.poll(async()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
-  const deliberatePosition=await page.evaluate(()=>{
-    type ScrollProbe=Window&{__studioPreactivationScroll?:number[]};
-    const probe=window as ScrollProbe;
-    const positions:number[]=[];
-    probe.__studioPreactivationScroll=positions;
-    window.addEventListener('scroll',()=>positions.push(window.scrollY),{passive:true});
-    return window.scrollY;
-  });
-  // Observe the entire existing 750ms restoration window, not just one frame.
-  await page.waitForTimeout(800);
-  const preactivation=await page.evaluate(()=>({
-    y:window.scrollY,
-    samples:(window as Window&{__studioPreactivationScroll?:number[]}).__studioPreactivationScroll,
-  }));
-  expect(preactivation.samples).not.toContain(0);
-  expect(Math.abs(preactivation.y-deliberatePosition)).toBeLessThanOrEqual(4);
-  await linked.scrollIntoViewIfNeeded();
-  // This card can exceed the viewport height. The browser may align it
-  // again before dispatching click; capture the actual trusted activation
-  // synchronously, before the application's own navigation handler.
-  await linked.evaluate(opener=>{
-    opener.addEventListener('click',event=>{
-      if(event.isTrusted)(window as Window&{__studioLinkedActivationY?:number}).__studioLinkedActivationY=window.scrollY;
-    },{capture:true,once:true});
-  });
-  await linked.click();
-  const detailPosition=await page.evaluate(()=>(window as Window&{__studioLinkedActivationY?:number}).__studioLinkedActivationY);
-  expect(detailPosition).toBeDefined();
-  expect(detailPosition!).toBeGreaterThan(0);
+  await verifyDeliberateStoreScroll(page);
+  const detailPosition=await activateStoreOpener(page,linked);
+  expect(detailPosition).toBeGreaterThan(0);
   await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible({timeout:25000});
   const linkedBack=page.getByRole('button',{name:'Back to collection',exact:true});
   await expect(linkedBack).toHaveText('👈');await linkedBack.click();
   await expect(page).toHaveURL(detailUrl);
   await expect(linked).toBeFocused();
-  await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-detailPosition!)).toBeLessThanOrEqual(4);
+  await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-detailPosition)).toBeLessThanOrEqual(4);
   await page.getByRole('button',{name:'Back to collections',exact:true}).click();
   await assertIndex(indexPosition);
   await filter.click();
@@ -842,17 +856,15 @@ test('Compact owner collection and linked product Back restores the exact visibl
   await page.goto('/studio/store?view=collections');await dismissConsent(page);
   const collection=page.getByRole('button',{name:`View collection ${flowCollectionNames.many}`,exact:true});
   await expect(collection).toBeVisible({timeout:25000});
-  await collection.scrollIntoViewIfNeeded();
-  const indexScroll=await page.evaluate(()=>window.scrollY);
   const indexUrl=page.url();
-  await collection.click();
+  const indexScroll=await activateStoreOpener(page,collection);
   await expect(page).toHaveURL(/collectionId=collection-0/);
   const detailUrl=page.url();
   const product=page.getByRole('button',{name:`View product ${liveProduct.name}`,exact:true});
   await expect(product).toBeVisible({timeout:25000});
-  await product.scrollIntoViewIfNeeded();
-  const detailScroll=await page.evaluate(()=>window.scrollY);
-  await product.click();
+  await verifyDeliberateStoreScroll(page);
+  const detailScroll=await activateStoreOpener(page,product);
+  expect(detailScroll).toBeGreaterThan(0);
   await expect(page.getByRole('heading',{name:liveProduct.title,exact:true})).toBeVisible({timeout:25000});
   const linkedBack=page.getByRole('button',{name:'Back to collection',exact:true});
   await expect(linkedBack).toHaveText('👈');await linkedBack.click();
