@@ -1478,6 +1478,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const buyerId = useSelector((state: RootState) => state.user.profile?.id);
   const listActorId = buyerId ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const { onNotification, onMessageEvent, socketConnected } = useRealtime();
 
   const invalidateOrders = useCallback(() => {
@@ -1615,6 +1616,45 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
     urlOrderId && urlKind ? { kind: urlKind, id: urlOrderId } : null;
   const [localSelection, setLocalSelection] = useState<OrdersPanelSelection | null>(null);
   const selection = mode === 'full' ? urlSelection : localSelection;
+  type OrderFocusOrigin = OrdersPanelSelection & { actorId: string | null };
+  const detailOrigin = useRef<(OrderFocusOrigin & { openingRouteKey: string | null }) | null>(null);
+  const returnFocus = useRef<OrderFocusOrigin | null>(null);
+  useLayoutEffect(() => {
+    const pending = returnFocus.current;
+    const origin = detailOrigin.current;
+    if (origin) {
+      if (origin.actorId !== listActorId || mode !== 'full') {
+        detailOrigin.current = null;
+      } else if (selection?.kind === origin.kind && selection.id === origin.id) {
+        // Promote only after the exact detail route has actually committed.
+        origin.openingRouteKey = null;
+      } else if (selection || origin.openingRouteKey !== location.key) {
+        detailOrigin.current = null;
+      }
+      // A local state render before the router commits the detail may have
+      // no selection. Keep that one opening intent only on its originating route.
+    }
+    if (!pending) return;
+    if (pending.actorId !== listActorId || mode !== 'full' || (selection && (selection.kind !== pending.kind || selection.id !== pending.id))) {
+      returnFocus.current = null;
+      return;
+    }
+    if (selection) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) {
+      returnFocus.current = null;
+      return;
+    }
+    if (loading) {
+      const cancelOnFocus = () => { returnFocus.current = null; };
+      document.addEventListener('focusin', cancelOnFocus);
+      return () => document.removeEventListener('focusin', cancelOnFocus);
+    }
+    returnFocus.current = null;
+    const opener = Array.from(ordersListViewport.current?.querySelectorAll<HTMLButtonElement>('button[data-order-focus-id]') ?? [])
+      .find((button) => button.dataset.orderFocusId === pending.id && button.dataset.orderFocusKind === pending.kind);
+    (opener ?? ordersListViewport.current)?.focus();
+  });
 
   useEffect(() => {
     if (!initialSelection || mode !== 'full') return;
@@ -1677,6 +1717,8 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
       return;
     }
 
+    detailOrigin.current = { ...nextSelection, actorId: listActorId, openingRouteKey: location.key };
+    returnFocus.current = null;
     setSearchParams((prev) => withProfileOrder(prev, nextSelection));
     setActiveView(nextSelection.kind);
     if (nextSelection.kind === 'custom') {
@@ -1690,6 +1732,9 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   };
 
   const clearDetailSelection = useCallback(() => {
+    const origin = detailOrigin.current;
+    detailOrigin.current = null;
+    returnFocus.current = origin && origin.openingRouteKey === null && mode === 'full' && selection && origin.actorId === listActorId && origin.kind === selection.kind && origin.id === selection.id ? origin : null;
     setLocalSelection(null);
     setSelectedCustomPreview(null);
     setSearchParams((prev) => {
@@ -1698,13 +1743,15 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
       next.delete('kind');
       return next;
     }, { replace: true });
-  }, [setSearchParams]);
+  }, [setSearchParams, listActorId, mode, selection?.kind, selection?.id]);
 
   const handleViewChange = useCallback(
     (view: OrdersView) => {
       setActiveView(view);
       if (mode !== 'full') return;
 
+      detailOrigin.current = null;
+      returnFocus.current = null;
       setLocalSelection(null);
       setSelectedCustomPreview(null);
       setSearchParams((prev) => {
@@ -1863,6 +1910,8 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                   <button
                     key={order.id}
                     type="button"
+                    data-order-focus-id={order.id}
+                    data-order-focus-kind="standard"
                     onClick={() => handleSelect({ kind: 'standard', id: order.id })}
                     className="w-full rounded-2xl bg-white/65 p-2.5 text-left shadow-[0_14px_40px_rgba(15,23,42,0.05)] transition hover:bg-white dark:bg-white/[0.03] dark:hover:bg-white/10"
                   >
@@ -1948,6 +1997,8 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                 <button
                   key={order.id}
                   type="button"
+                  data-order-focus-id={order.id}
+                  data-order-focus-kind="custom"
                   onClick={() => handleSelect({ kind: 'custom', id: order.id })}
                     className="w-full rounded-2xl bg-white/65 p-2.5 text-left shadow-[0_14px_40px_rgba(15,23,42,0.05)] transition hover:bg-white dark:bg-white/[0.03] dark:hover:bg-white/10"
                 >

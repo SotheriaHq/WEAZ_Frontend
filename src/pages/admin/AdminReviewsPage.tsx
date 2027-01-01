@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import { useSearchParams } from 'react-router-dom';
 import { ADMIN_REVIEW_ID_PARAM, safeAdminReviewId } from '@/lib/adminReviewRoutes';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
@@ -95,6 +97,7 @@ const buildQuery = (filters: ReviewFilters, cursor?: string | null) => {
 };
 
 const AdminReviewsPage: React.FC = () => {
+  const actorId = useSelector((state: RootState) => state.user.profile?.id) ?? null;
   const { hasPermission } = useAdminPermissions();
   const canModerate = hasPermission('MODERATION_REVIEW');
   const [filters, setFilters] = useState<ReviewFilters>({
@@ -117,6 +120,27 @@ const AdminReviewsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawReviewId = searchParams.get(ADMIN_REVIEW_ID_PARAM);
   const requestedReviewId = safeAdminReviewId(rawReviewId);
+  type ReviewOrigin = { id: string; actorId: string | null; button: HTMLButtonElement };
+  const detailOrigin = useRef<ReviewOrigin | null>(null);
+  const returnFocus = useRef<ReviewOrigin | null>(null);
+  useLayoutEffect(() => {
+    const origin = detailOrigin.current;
+    if (origin && (origin.actorId !== actorId || origin.id !== requestedReviewId)) {
+      detailOrigin.current = null;
+    }
+    const pending = returnFocus.current;
+    if (!pending) return;
+    if (pending.actorId !== actorId || (rawReviewId !== null && pending.id !== requestedReviewId)) {
+      returnFocus.current = null;
+      return;
+    }
+    if (rawReviewId !== null) return;
+    returnFocus.current = null;
+    const opener = pending.button;
+    if (opener.isConnected && !opener.disabled && (document.activeElement === document.body || document.activeElement === document.documentElement)) {
+      opener.focus();
+    }
+  }, [rawReviewId, requestedReviewId, actorId]);
   const [detailState, setDetailState] = useState<{ id: string; loading: boolean; data: AdminLifecycleReview | null; error: string | null } | null>(null);
   const currentDetail = detailState?.id === requestedReviewId ? detailState : null;
   const detail = currentDetail?.data ?? null;
@@ -249,9 +273,11 @@ const AdminReviewsPage: React.FC = () => {
     return () => { detailRequest.current++; };
   }, [requestedReviewId, loadDetail]);
 
-  const openReviewDetail = (reviewId: string) => {
+  const openReviewDetail = (reviewId: string, button: HTMLButtonElement) => {
     const safeId = safeAdminReviewId(reviewId);
     if (!safeId) return;
+    detailOrigin.current = { id: safeId, actorId, button };
+    returnFocus.current = null;
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.set(ADMIN_REVIEW_ID_PARAM, safeId);
@@ -260,6 +286,9 @@ const AdminReviewsPage: React.FC = () => {
   };
 
   const closeReviewDetail = () => {
+    const origin = detailOrigin.current;
+    detailOrigin.current = null;
+    returnFocus.current = origin && origin.actorId === actorId && origin.id === requestedReviewId ? origin : null;
     detailRequest.current++;
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -518,7 +547,7 @@ const AdminReviewsPage: React.FC = () => {
                       <div className="flex flex-col items-end gap-2 xl:flex-row xl:flex-wrap xl:justify-end">
                         <button
                           type="button"
-                          onClick={() => openReviewDetail(review.id)}
+                          onClick={(event) => openReviewDetail(review.id, event.currentTarget)}
                           className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/[0.08]"
                         >
                           View detail

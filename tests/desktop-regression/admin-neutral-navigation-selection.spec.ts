@@ -31,6 +31,18 @@ async function installMocks(page: Page, theme: 'light' | 'dark') {
     if (path.endsWith('/admin/brands/verification-queue')) return ok({ items: [{ id: brandId, name: 'Fixture Review Brand', owner, verificationStatus: 'IN_REVIEW', verificationAttemptNumber: 1, verificationSubmittedAt: '2026-01-01T00:00:00Z' }], totalPending: 1 });
     if (path.endsWith('/admin/brands')) return ok({ items: [{ id: brandId, name: 'Fixture Brand', owner, isStoreOpen: true, verificationStatus: 'APPROVED', createdAt: '2026-01-01T00:00:00Z' }] });
     if (['/admin/products','/admin/designs','/admin/collections'].some(endpoint => path.endsWith(endpoint))) return ok({ items: [] });
+    const review={id:'review-fixture-focus',reviewerId:'synthetic-reviewer',brandId,productId:'product-fixture',targetType:'PRODUCT',rating:5,satisfaction:'HAPPY',reviewText:'Synthetic focus-only review',verifiedPurchase:true,status:'APPROVED',createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',reviewer:{id:'synthetic-reviewer',displayName:'Fixture Shopper'},brand:{id:brandId,name:'Fixture Brand'},target:{type:'PRODUCT',id:'product-fixture',name:'Fixture Garment'}};
+    const otherReview={...review,id:'review-fixture-other',reviewText:'Other synthetic focus review'};
+    if (path.endsWith('/admin/reviews/lifecycle/'+review.id)) return ok(review);
+    if (path.endsWith('/admin/reviews/lifecycle/'+otherReview.id)) return ok(otherReview);
+    if (path.endsWith('/admin/reviews/lifecycle')) return ok({items:[review],nextCursor:null});
+    if (path.endsWith('/admin/reviews/analytics')) return ok({
+      totalReviews:1, averageRating:5, activeReviewCount:1,
+      statusCounts:{APPROVED:1,PENDING_MODERATION:0,HIDDEN:0,FLAGGED:0,DELETED:0},
+      targetTypeCounts:{PRODUCT:1,COLLECTION:0,DESIGN:0,CUSTOM_ORDER:0,BRAND:0},
+      satisfactionDistribution:{HAPPY:1}, flaggedCount:0,hiddenCount:0,deletedCount:0,pendingModerationCount:0,
+      reviewsCreatedOverTime:{'2026-01-01':1},topReviewedBrands:[],topReviewedProducts:[],
+    });
     if (path.endsWith('/admin/alerts/summary')) return ok({open:0,critical:0,paymentWebhook:0,ranking:0,uploadSecurity:0});
     if (path.endsWith('/admin/alerts')) return ok({ items: [], nextCursor: null });
     if (path.endsWith('/notifications/unread-count')) return ok({ count: 0 });
@@ -191,3 +203,77 @@ for (const theme of ['light', 'dark'] as const) {
     expect(writes).toEqual([]);
   });
 }
+
+for (const theme of ['light','dark'] as const) {
+  test(`Admin review detail Close restores exact keyboard opener (${theme})`, async ({page}) => {
+    await page.setViewportSize({width:1020,height:416});
+    const writes=await installMocks(page,theme);
+    await page.goto('/admin/reviews');
+    const opener=page.getByRole('button',{name:'View detail',exact:true});
+    await expect(opener).toBeVisible({timeout:20000});
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const dialog=page.getByRole('dialog',{name:'Review detail'});
+    await expect(dialog.getByText('Synthetic focus-only review')).toBeVisible({timeout:20000});
+    const close=dialog.getByRole('button',{name:'Close',exact:true});
+    await close.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    expect(new URL(page.url()).searchParams.has('reviewId')).toBe(false);
+    expect(writes).toEqual([]);
+  });
+}
+
+test('Admin review detail Close discards stale opener on mounted route switch and deep link', async ({page}) => {
+  const writes=await installMocks(page,'light');
+  await page.goto('/admin/reviews');
+  const opener=page.getByRole('button',{name:'View detail',exact:true});
+  await expect(opener).toBeVisible({timeout:20000});
+  const dialog=page.getByRole('dialog',{name:'Review detail'});
+  const close=dialog.getByRole('button',{name:'Close',exact:true});
+  const switchReview=async(id:string)=>page.evaluate(id=>{
+    const next=new URL(location.href);
+    next.searchParams.set('reviewId',id);
+    history.replaceState(history.state,'',next);
+    dispatchEvent(new PopStateEvent('popstate',{state:history.state}));
+  },id);
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText('Synthetic focus-only review')).toBeVisible({timeout:20000});
+  await switchReview('review-fixture-other');
+  await expect(dialog.getByText('Other synthetic focus review')).toBeVisible({timeout:20000});
+  await switchReview('review-fixture-focus');
+  await expect(dialog.getByText('Synthetic focus-only review')).toBeVisible({timeout:20000});
+  await close.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).not.toBeFocused();
+  await switchReview('review-fixture-focus');
+  await expect(dialog.getByText('Synthetic focus-only review')).toBeVisible({timeout:20000});
+  await close.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).not.toBeFocused();
+  expect(writes).toEqual([]);
+});
+
+test('Admin review detail Close preserves competing deliberate focus', async ({page}) => {
+  const writes=await installMocks(page,'light');
+  await page.goto('/admin/reviews');
+  const opener=page.getByRole('button',{name:'View detail',exact:true});
+  await expect(opener).toBeVisible({timeout:20000});
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Review detail'});
+  await expect(dialog.getByText('Synthetic focus-only review')).toBeVisible({timeout:20000});
+  const competitor=page.getByRole('button',{name:'Clear filters',exact:true});
+  await competitor.focus();
+  await expect(competitor).toBeFocused();
+  // Simulate an assistive/programmatic Close activation that does not move focus itself.
+  await dialog.getByRole('button',{name:'Close',exact:true}).evaluate(el=>(el as HTMLButtonElement).click());
+  await expect(dialog).toHaveCount(0);
+  await expect(competitor).toBeFocused();
+  await expect(opener).not.toBeFocused();
+  expect(writes).toEqual([]);
+});
