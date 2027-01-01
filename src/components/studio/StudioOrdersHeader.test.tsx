@@ -19,6 +19,21 @@ describe('Studio Orders navigation and pagination', () => {
     expect(screen.getByText('/studio?tab=orders&orderTab=custom')).toBeVisible();
   });
 
+  it.each(['standard', 'custom'] as const)('uses neutral text and preserves keyboard focus styling for the selected %s order type', kind => {
+    render(<MemoryRouter><StudioOrdersHeader kind={kind} standardHref="?tab=orders" customHref="?tab=orders&orderTab=custom" /></MemoryRouter>);
+    const nav = screen.getByRole('navigation', { name: 'Order types' });
+    const selected = within(nav).getByRole('link', { name: kind === 'standard' ? 'Standard' : 'Custom' });
+    const other = within(nav).getByRole('link', { name: kind === 'standard' ? 'Custom' : 'Standard' });
+    expect(selected).toHaveAttribute('aria-current', 'page');
+    expect(selected).toHaveClass('text-theme');
+    expect(selected).not.toHaveClass('text-primary');
+    expect(other).not.toHaveAttribute('aria-current');
+    expect(other).toHaveClass('text-theme-secondary');
+    for (const link of [selected, other]) {
+      expect(link).toHaveClass('focus-visible:ring-2', 'focus-visible:ring-primary');
+    }
+  });
+
   it('places the one custom-order search in the shared Orders header and updates the actual queue filters', () => {
     render(<MemoryRouter initialEntries={['/studio?tab=orders&orderTab=custom&customPage=3&customFilter=queue%3AACTIVE']}>
       <StudioOrdersHeader kind="custom" standardHref="?tab=orders" customHref="?tab=orders&orderTab=custom" /><LocationPath />
