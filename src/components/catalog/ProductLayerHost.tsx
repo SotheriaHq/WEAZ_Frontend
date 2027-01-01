@@ -78,11 +78,14 @@ export default function ProductLayerHost({ covered = false }: { covered?: boolea
     });
     return () => cancelAnimationFrame(frame);
   }, [entryKey, location.key, navigationType, covered]);
-  // Keep the listing's viewport width unchanged when its page scrollbar is locked.
+  // Reserve an existing document scrollbar only. On internally scrolled
+  // screens the root has no scrollbar; creating a synthetic gutter would
+  // shift the retained listing as the layer opens.
   useLayoutEffect(() => {
     if (!open) return;
     const root = document.documentElement;
     const previous = root.style.scrollbarGutter;
+    if (window.innerWidth - root.clientWidth <= 0) return;
     root.style.scrollbarGutter = 'stable';
     return () => { root.style.scrollbarGutter = previous; };
   }, [open]);

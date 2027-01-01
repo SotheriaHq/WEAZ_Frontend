@@ -424,6 +424,7 @@ for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:6
     const headerColors=await header.evaluate(el=>({surface:getComputedStyle(el).backgroundColor,text:getComputedStyle(el.querySelector('button')!).color}));
     expect(headerColors.surface).toBe(variant.theme==='dark'?'rgb(22, 18, 38)':'rgb(255, 255, 255)');
     expect(headerColors.text).toBe(variant.theme==='dark'?'rgb(250, 250, 250)':'rgb(10, 10, 10)');
+    expect(await page.evaluate(()=>document.documentElement.clientWidth)).toBe(original.width);
     const retainedCard=await opener.boundingBox();expect(originalCard&&retainedCard).toBeTruthy();expect(Math.abs(originalCard!.width-retainedCard!.width)).toBeLessThanOrEqual(2);expect(Math.abs(originalCard!.x-retainedCard!.x)).toBeLessThanOrEqual(2);
     const suggested=layer.getByRole('button',{name:new RegExp(names[b])}).first();await suggested.scrollIntoViewIfNeeded();
     const aScroll=await pane.evaluate(el=>el.scrollTop);
@@ -460,6 +461,7 @@ for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:6
     await expect(collapse).toBeFocused();expect(await pane.evaluate(el=>el.scrollTop)).toBeLessThanOrEqual(3);
     await collapse.click();await expect(layer).not.toBeVisible();
     await expect(opener).toBeFocused();
+    const restoredCard=await opener.boundingBox();expect(restoredCard).toBeTruthy();expect(Math.abs(originalCard!.width-restoredCard!.width)).toBeLessThanOrEqual(2);expect(Math.abs(originalCard!.x-restoredCard!.x)).toBeLessThanOrEqual(2);
     await expect(page.locator('#root')).not.toHaveAttribute('aria-hidden','true');
     expect(await page.evaluate(()=>({x:scrollX,y:scrollY,width:document.documentElement.clientWidth}))).toEqual(original);
     for(const [id,name] of [[privateId,'Private forbidden fixture'],[draftId,'Draft forbidden fixture'],[mismatchId,'Mismatched forbidden fixture']]){

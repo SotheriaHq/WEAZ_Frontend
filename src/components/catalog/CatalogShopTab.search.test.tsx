@@ -15,7 +15,7 @@ vi.mock('@/api/BrandApi',()=>({brandApi:{getCollections:vi.fn(async()=>mock.coll
 vi.mock('@/query/queries',()=>({useSavedBatchStatusQuery:()=>({})}));
 vi.mock('@/components/designs/StoreProductCard',()=>({default:({product,onViewProduct}:{product:{name:string};onViewProduct:(p:unknown)=>void})=><button type="button" onClick={()=>onViewProduct(product)}>{product.name}</button>}));
 vi.mock('@/components/catalog/InlineProductDetail',()=>({default:({product,onBack}:{product:{name:string};onBack:()=>void})=><div><h1>{product.name}</h1><button onClick={onBack}>Back to products</button></div>}));
-vi.mock('@/pages/catalog/ProductDetailsPage',()=>({default:({resolvedProductId,onLayerReadyChange}:{resolvedProductId:string;onLayerReadyChange?:(ready:boolean)=>void})=>{
+vi.mock('@/pages/catalog/ProductDetailsPage',()=>({default:function MockProductDetails({resolvedProductId,onLayerReadyChange}:{resolvedProductId:string;onLayerReadyChange?:(ready:boolean)=>void}){
   useEffect(()=>{onLayerReadyChange?.(true)},[onLayerReadyChange]);
   return <h1>{resolvedProductId==='navy'?'Navy Public Product':resolvedProductId}</h1>;
 }}));

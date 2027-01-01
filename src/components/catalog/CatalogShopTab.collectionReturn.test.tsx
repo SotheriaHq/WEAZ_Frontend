@@ -52,7 +52,7 @@ vi.mock('./InlineProductDetail', () => ({
   default: ({ onBack }: { onBack: () => void }) => <section><h1>Synthetic detail</h1><button type="button" onClick={onBack}>Back to products</button></section>,
 }));
 
-vi.mock('@/pages/catalog/ProductDetailsPage',()=>({default:({resolvedProductId,onLayerReadyChange}:{resolvedProductId:string;onLayerReadyChange?:(ready:boolean)=>void})=>{
+vi.mock('@/pages/catalog/ProductDetailsPage',()=>({default:function MockProductDetails({resolvedProductId,onLayerReadyChange}:{resolvedProductId:string;onLayerReadyChange?:(ready:boolean)=>void}){
   useEffect(()=>{onLayerReadyChange?.(true)},[onLayerReadyChange]);
   return <h1>{resolvedProductId===fixture.product.id?'Synthetic detail':resolvedProductId}</h1>;
 }}));

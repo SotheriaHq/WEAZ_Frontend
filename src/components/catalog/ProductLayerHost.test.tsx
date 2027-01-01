@@ -12,14 +12,14 @@ vi.mock('@/api/httpClient', () => ({
 }));
 vi.mock('@/hooks/useEmbeddedSurface', () => ({ useEmbeddedSurface: () => null }));
 vi.mock('@/pages/catalog/ProductDetailsPage', () => ({
-  default: ({ resolvedProductId, onLayerReadyChange }: { resolvedProductId: string; onLayerReadyChange?: (ready:boolean)=>void }) => {
+  default: function MockProductDetails({ resolvedProductId, onLayerReadyChange }: { resolvedProductId: string; onLayerReadyChange?: (ready:boolean)=>void }) {
     useEffect(() => { onLayerReadyChange?.(true); }, [onLayerReadyChange]);
     const { open, openBrand } = useProductLayerNavigation();
     return <div><h1>Product {resolvedProductId}</h1><button data-product-layer-nav="b" onClick={() => open('b')}>Suggested B</button><button data-product-layer-nav="brand" onClick={() => openBrand('brand')}>Brand store</button></div>;
   },
 }));
 vi.mock('./ProductLayerBrand', () => ({
-  default: ({ brandId, onLayerReadyChange }: { brandId: string; onLayerReadyChange?: (ready:boolean)=>void }) => {
+  default: function MockLayerBrand({ brandId, onLayerReadyChange }: { brandId: string; onLayerReadyChange?: (ready:boolean)=>void }) {
     useEffect(() => { onLayerReadyChange?.(true); }, [onLayerReadyChange]);
     const { open } = useProductLayerNavigation();
     return <div><h1>Brand {brandId}</h1><button data-product-layer-nav="c" onClick={() => open('c')}>Brand product C</button></div>;
@@ -108,5 +108,26 @@ describe('mounted Web product layer shell', () => {
     act(()=>{Object.defineProperty(window,'innerWidth',{configurable:true,value:1363});window.dispatchEvent(new Event('resize'));});
     expect(shell.style.width).toBe('');
     unmount();Object.defineProperty(window,'innerWidth',{configurable:true,value:previous});
+  });
+  it.each([0, 10])('preserves document gutter only for an existing %ipx scrollbar and restores on collapse', async (gutter) => {
+    const root=document.documentElement;
+    const previousStyle=root.style.scrollbarGutter;
+    const previousWidth=window.innerWidth;
+    const clientWidth=vi.spyOn(root,'clientWidth','get').mockReturnValue(390-gutter);
+    Object.defineProperty(window,'innerWidth',{configurable:true,value:390});
+    root.style.scrollbarGutter='auto';
+    const {unmount}=render(<MemoryRouter initialEntries={['/market']}><Fixture /></MemoryRouter>);
+    try {
+      fireEvent.click(screen.getByRole('button',{name:'Product A card'}));
+      expect(await screen.findByRole('dialog',{name:'Product details'})).toBeTruthy();
+      expect(root.style.scrollbarGutter).toBe(gutter?'stable':'auto');
+      expect(document.querySelector<HTMLElement>('[data-product-layer-shell]')?.style.width).toBe('390px');
+      fireEvent.click(screen.getByRole('button',{name:'Collapse product details'}));
+      await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+      expect(root.style.scrollbarGutter).toBe('auto');
+    } finally {
+      unmount();clientWidth.mockRestore();root.style.scrollbarGutter=previousStyle;
+      Object.defineProperty(window,'innerWidth',{configurable:true,value:previousWidth});
+    }
   });
 });
