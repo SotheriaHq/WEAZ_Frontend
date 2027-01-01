@@ -428,7 +428,10 @@ for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:6
     const retainedCard=await opener.boundingBox();expect(originalCard&&retainedCard).toBeTruthy();expect(Math.abs(originalCard!.width-retainedCard!.width)).toBeLessThanOrEqual(2);expect(Math.abs(originalCard!.x-retainedCard!.x)).toBeLessThanOrEqual(2);
     const suggested=layer.getByRole('button',{name:new RegExp(names[b])}).first();await suggested.scrollIntoViewIfNeeded();
     const aScroll=await pane.evaluate(el=>el.scrollTop);
-    await suggested.click();await expect(layer.getByRole('heading',{name:names[b],exact:true})).toBeVisible();
+    await suggested.evaluate(el=>{el.addEventListener('click',()=>{const pane=el.closest('[data-product-layer-scroll]') as HTMLElement;pane.dataset.fixtureActivationScroll=String(pane.scrollTop);},{capture:true,once:true});});
+    await suggested.click();
+    const activationScroll=await pane.getAttribute('data-fixture-activation-scroll');expect(activationScroll).not.toBeNull();
+    expect(Math.abs(Number(activationScroll)-aScroll)).toBeLessThanOrEqual(3);await expect(layer.getByRole('heading',{name:names[b],exact:true})).toBeVisible();
     await layer.getByRole('button',{name:'Previous product or listing'}).click();
     await expect(layer.locator('[data-product-layer-content-ready="true"]')).not.toBeVisible();
     await expect(layer.getByRole('heading',{name:title,exact:true})).toBeVisible();
@@ -472,3 +475,48 @@ for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:6
     expect(commerceWrites).toEqual([]);
   });
 }
+
+for(const width of [390,1363])test(`successful synthetic recommendation add at ${width}px hands off to Bag and returns to the exact Market listing`,async({page})=>{
+  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
+  const {commerceWrites}=await install(page,'REGULAR');
+  const other='66666666-6666-4666-8666-666666666666',otherTitle='Synthetic recommendation for bag handoff';
+  const bagPosts:unknown[]=[];
+  const response=(route:import('@playwright/test').Route,data:unknown)=>route.fulfill({status:200,headers:{'access-control-allow-origin':origin,'access-control-allow-credentials':'true'},contentType:'application/json',body:JSON.stringify({statusCode:200,data})});
+  await page.route(new RegExp('/products/'+other+'(?:\\?|$)'),route=>route.request().method()==='GET'?response(route,{...product,id:other,title:otherTitle,name:otherTitle}):route.fallback());
+  await page.route(/\/market\/suggestions(?:\?|$)/,route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const targetId=new URL(route.request().url()).searchParams.get('targetId');
+    return response(route,{generatedAt:new Date().toISOString(),context:'PRODUCT_DETAIL',targetType:'PRODUCT',targetId,blocks:targetId===productId?[{blockKey:'fixture-bag-recommendation',title:'Related products',layout:'MIXED_GRID',sourceType:'PRODUCT',items:[{...marketItem,id:other,sourceId:other,title:otherTitle}]}]:[]});
+  });
+  await page.route(new RegExp('/store/products/'+other+'/bag-status(?:\\?|$)'),route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    return response(route,{canBag:true,standard:{available:true,stock:7,requiresSize:false,requiresColor:false,sizes:['M'],colors:[],alreadyBagged:bagPosts.length>0,selectedSize:'M'},custom:{available:false,fittingState:'COMPLETE',alreadyBagged:false},ui:{defaultAction:'ADD_STANDARD'}});
+  });
+  await page.route(/\/store\/cart(?:\?|$)/,route=>{
+    const method=route.request().method();
+    if(method==='POST')bagPosts.push(route.request().postDataJSON());else if(method!=='GET')return route.fallback();
+    const items=bagPosts.length?[{id:'synthetic-bag-line',productId:other,quantity:1,selectedSize:'M',itemTotal:95000,product:{id:other,name:otherTitle,thumbnail:image,price:95000,effectivePrice:95000,isOnSale:false,sizes:['M'],colors:[],totalStock:7},brand}]:[];
+    return response(route,{items,itemCount:items.length,totalQuantity:items.length,subtotal:items.length?95000:0,currency:'NGN'});
+  });
+  await page.goto('/market');await dismissFixtureConsent(page);
+  const card=page.locator('[data-market-cell]').filter({hasText:title}).first(),anchor=card.locator('a[data-market-card]');
+  await expect(anchor).toBeVisible();
+  const listingUrl=page.url(),listingIdx=await page.evaluate(()=>window.history.state.idx);
+  await card.getByText(title,{exact:true}).first().click();
+  const layer=page.locator('[data-product-layer]');
+  await expect(layer.getByRole('heading',{name:title,exact:true})).toBeVisible();
+  await layer.getByRole('button',{name:new RegExp(otherTitle)}).first().click();
+  await expect(layer.getByRole('heading',{name:otherTitle,exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>window.history.state.idx)).toBe(listingIdx+2);
+  await layer.getByRole('button',{name:'Bag It',exact:true}).click();
+  const drawer=page.getByRole('dialog',{name:'My Bag'});
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByText(otherTitle,{exact:true})).toBeVisible();
+  await expect(layer).not.toBeVisible();
+  expect(bagPosts).toHaveLength(1);expect(bagPosts[0]).toMatchObject({productId:other,quantity:1});expect(commerceWrites).toEqual([]);
+  if(width<1024)await page.goBack();else await page.keyboard.press('Escape');
+  await expect(drawer).not.toBeVisible();await expect(layer).not.toBeVisible();
+  await expect(page).toHaveURL(listingUrl);await expect(anchor).toBeFocused();
+  expect(await page.evaluate(()=>window.history.state.idx)).toBe(listingIdx);
+  expect(bagPosts).toHaveLength(1);expect(commerceWrites).toEqual([]);
+});

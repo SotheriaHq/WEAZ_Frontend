@@ -14,7 +14,7 @@ const openerByOrigin = new Map<string, ProductLayerOpener>();
 let openerSecurity: string | undefined;
 export function resetProductLayerSnapshots(security: string) {
   if (openerSecurity === security) return;
-  openerByOrigin.clear(); layerEntryOpeners.clear(); openerSecurity = security;
+  openerByOrigin.clear(); layerEntryOpeners.clear(); layerEntryScrolls.clear(); openerSecurity = security;
 }
 function useLayerSecurity() {
   const identity = useSyncExternalStore(subscribeAccessToken, getApiSecurityIdentity, () => null);
@@ -22,6 +22,19 @@ function useLayerSecurity() {
   return JSON.stringify([identity, scope]);
 }
 const layerEntryOpeners = new Map<string, { marker: string; ordinal: number }>();
+const layerEntryScrolls = new Map<string, number>();
+export function rememberLayerEntryScroll(key: string, position: number) {
+  if (!Number.isFinite(position)) return;
+  layerEntryScrolls.set(key, Math.max(0, position));
+  if (layerEntryScrolls.size > 32) layerEntryScrolls.delete(layerEntryScrolls.keys().next().value!);
+}
+export function readLayerEntryScroll(key: string) { return layerEntryScrolls.get(key) ?? 0; }
+// Navigation occurs synchronously; a preceding scroll event may still be
+// queued, so snapshot the outgoing, loaded pane before replacing its child.
+export function captureLayerEntryScroll(key: string) {
+  const pane = document.querySelector<HTMLElement>('[data-product-layer-scroll]');
+  if (pane && !pane.closest('[hidden]') && pane.querySelector('[data-product-layer-content-ready="true"]')) rememberLayerEntryScroll(key, pane.scrollTop);
+}
 function entryTargets(marker: string) { return Array.from(document.querySelectorAll<HTMLElement>('[data-product-layer] [data-product-layer-nav], [data-product-layer] [data-card-branch="product"][data-product-id]')).filter(el => (el.dataset.productLayerNav || el.dataset.productId) === marker); }
 function rememberLayerEntry(key: string, marker: string) {
   const targets = entryTargets(marker);
@@ -149,7 +162,7 @@ export function useProductLayerNavigation() {
       }
     }
     if (id === productId) return true;
-    if (active) rememberLayerEntry(location.key, id);
+    if (active) { captureLayerEntryScroll(location.key); rememberLayerEntry(location.key, id); }
     const state = { ...(location.state && typeof location.state === 'object' ? location.state : {}), [STATE_KEY]: { route, key, depth: (previous?.depth ?? 0) + 1, listing: previous?.listing ?? !active, security } };
     navigate({ pathname: location.pathname, search: productLayerSearch(location.search, id, source), hash: location.hash }, { state, preventScrollReset: true });
     return true;
@@ -157,7 +170,7 @@ export function useProductLayerNavigation() {
   const openBrand = useCallback((id: string) => {
     if (!enabled || !active || !allowedId(id)) return false;
     if (brandId === id) return true;
-    rememberLayerEntry(location.key, id);
+    captureLayerEntryScroll(location.key); rememberLayerEntry(location.key, id);
     const previous = originFor(location);
     const route = location.pathname + clearProductLayer(location.search) + location.hash;
     const params = new URLSearchParams(clearProductLayer(location.search));
@@ -168,6 +181,7 @@ export function useProductLayerNavigation() {
   }, [enabled, active, brandId, location, navigate, security]);
   const close = useCallback((all = true) => {
     if (!active) return;
+    captureLayerEntryScroll(location.key);
     const origin = originFor(location);
     if (origin && origin.depth > 0 && (!all || origin.listing)) {
       navigate(all ? -origin.depth : -1);

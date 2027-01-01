@@ -15,14 +15,14 @@ vi.mock('@/pages/catalog/ProductDetailsPage', () => ({
   default: function MockProductDetails({ resolvedProductId, onLayerReadyChange }: { resolvedProductId: string; onLayerReadyChange?: (ready:boolean)=>void }) {
     useEffect(() => { onLayerReadyChange?.(true); }, [onLayerReadyChange]);
     const { open, openBrand } = useProductLayerNavigation();
-    return <div><h1>Product {resolvedProductId}</h1><button data-product-layer-nav="b" onClick={() => open('b')}>Suggested B</button><button data-product-layer-nav="brand" onClick={() => openBrand('brand')}>Brand store</button></div>;
+    return <div data-product-layer-content-ready="true"><h1>Product {resolvedProductId}</h1><button data-product-layer-nav="b" onClick={() => open('b')}>Suggested B</button><button data-product-layer-nav="brand" onClick={() => openBrand('brand')}>Brand store</button></div>;
   },
 }));
 vi.mock('./ProductLayerBrand', () => ({
   default: function MockLayerBrand({ brandId, onLayerReadyChange }: { brandId: string; onLayerReadyChange?: (ready:boolean)=>void }) {
     useEffect(() => { onLayerReadyChange?.(true); }, [onLayerReadyChange]);
     const { open } = useProductLayerNavigation();
-    return <div><h1>Brand {brandId}</h1><button data-product-layer-nav="c" onClick={() => open('c')}>Brand product C</button></div>;
+    return <div data-product-layer-content-ready="true"><h1>Brand {brandId}</h1><button data-product-layer-nav="c" onClick={() => open('c')}>Brand product C</button></div>;
   },
 }));
 vi.mock('framer-motion', async () => {
@@ -61,11 +61,15 @@ describe('mounted Web product layer shell', () => {
     expect(screen.getByTestId('persistent-sidebar').closest('[aria-hidden="true"]')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Header action' })).toBeNull();
     expect(await screen.findByRole('heading', { name: 'Product a' })).toBeTruthy();
+    const pane=document.querySelector<HTMLElement>('[data-product-layer-scroll]')!;
+    Object.defineProperties(pane,{scrollHeight:{configurable:true,value:2000},clientHeight:{configurable:true,value:500}});
+    pane.scrollTop=347; // No scroll event: trusted activation must capture synchronously.
     fireEvent.click(screen.getByRole('button', { name: 'Suggested B' }));
     expect(await screen.findByRole('heading', { name: 'Product b' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Previous product or listing' }));
     expect(await screen.findByRole('heading', { name: 'Product a' })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Suggested B' })));
+    await waitFor(() => expect(pane.scrollTop).toBe(347));
     fireEvent.click(screen.getByRole('button', { name: 'Brand store' }));
     expect(await screen.findByRole('dialog', { name: 'Brand store' })).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'Brand brand' })).toBeTruthy();

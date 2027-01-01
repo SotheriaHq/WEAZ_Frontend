@@ -53,7 +53,7 @@ import { isNewBuildAvailable } from '@/utils/buildVersionGuard';
 import { hasInFlightPublishTask } from '@/utils/publishTracker';
 import { GenderPrompt } from '@/components/profile/GenderPrompt';
 import { DeferredOverlay } from '@/components/ui/DeferredOverlay';
-import { selectCartIsDrawerOpen } from '@/features/cartSlice';
+import { closeCartDrawer, selectCartIsDrawerOpen } from '@/features/cartSlice';
 import { selectWishlistIsDrawerOpen } from '@/features/wishlistSlice';
 
 const SettingsHome = lazy(() => import('./pages/settings/SettingsHome'));
@@ -311,6 +311,8 @@ const ViewportSync: React.FC<{ watchKey?: string }> = ({ watchKey }) => {
 };
 
 const RootLayout: React.FC = () => {
+  const dispatch = useDispatch<AppDispatch>();
+  const closeBagFromLayer = React.useCallback(() => dispatch(closeCartDrawer()), [dispatch]);
   const bagOpen = useSelector(selectCartIsDrawerOpen);
   const wishlistOpen = useSelector(selectWishlistIsDrawerOpen);
   const location = useLocation();
@@ -406,7 +408,7 @@ const RootLayout: React.FC = () => {
         <Suspense fallback={<AppRouteFallback />}>
           <div style={{ display: 'contents' }} inert={layerActive} aria-hidden={layerActive ? true : undefined}><Outlet /></div>
         </Suspense>
-        {!isEmbeddedMobile && <Suspense fallback={null}><ProductLayerHost covered={bagOpen || wishlistOpen} /></Suspense>}
+        {!isEmbeddedMobile && <Suspense fallback={null}><ProductLayerHost covered={bagOpen || wishlistOpen} bagOpen={bagOpen} onBagBack={closeBagFromLayer} /></Suspense>}
         <GenderPrompt deferred={layerActive} />
         <SubscriptionNotice />
         <MfaVerificationDialog />

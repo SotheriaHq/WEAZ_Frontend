@@ -3,6 +3,8 @@
 export function restoreLayerScrollAfterContent(container: HTMLElement, position: number, isContentReady: () => boolean = () => true) {
   const target = Math.max(0, Number.isFinite(position) ? position : 0);
   let active = true, frame = 0, timer = 0;
+  let settledAt: number | null = null, lastHeight = -1, lastViewport = -1;
+  const settleMs = 450;
   const stop = () => {
     if (!active) return;
     active = false;
@@ -18,13 +20,23 @@ export function restoreLayerScrollAfterContent(container: HTMLElement, position:
   };
   const tick = () => {
     if (!active || !container.isConnected) { stop(); return; }
-    if (!isContentReady()) { frame = requestAnimationFrame(tick); return; }
-    const maximum = Math.max(0, container.scrollHeight - container.clientHeight);
-    if (maximum >= target) {
-      if (Math.abs(container.scrollTop - target) > 1) container.scrollTop = target;
-      stop();
-      return;
+    if (!isContentReady()) { settledAt = null; frame = requestAnimationFrame(tick); return; }
+    const height = container.scrollHeight, viewport = container.clientHeight;
+    const maximum = Math.max(0, height - viewport);
+    const now = performance.now();
+    if (height !== lastHeight || viewport !== lastViewport) {
+      settledAt = null; lastHeight = height; lastViewport = viewport;
     }
+    if (maximum >= target) {
+      if (Math.abs(container.scrollTop - target) > 1) {
+        container.scrollTop = target;
+        settledAt = null;
+      }
+      // First show the right position promptly; keep it while asynchronous
+      // media/recommendations settle. User input cancels immediately.
+      settledAt ??= now;
+      if (now - settledAt >= settleMs) { stop(); return; }
+    } else { settledAt = null; }
     frame = requestAnimationFrame(tick);
   };
   container.addEventListener('wheel', stop, { passive: true });

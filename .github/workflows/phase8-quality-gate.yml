@@ -138,6 +138,9 @@ jobs:
       - name: Baseline theme, order confirmation, focus and Market interaction regressions
         run: npx vitest run --maxWorkers=2 --testTimeout=15000 src/__tests__/featurePageThemeMigration.test.tsx src/__tests__/AdminSettlementPoliciesPage.test.tsx src/__tests__/CustomOrderOpsConsole.test.tsx src/__tests__/FileUploader.test.tsx src/__tests__/dialogFocusContract.test.tsx src/__tests__/marketTrendingHero.test.tsx src/components/ui/compositeComponents.test.tsx
 
+      - name: Product layer history, geometry, isolation and deferred prompt regressions
+        run: npx vitest run src/components/catalog/ProductLayerHost.test.tsx src/components/catalog/productLayerNavigation.test.tsx src/components/catalog/productLayerScroll.test.ts src/components/catalog/productLayerIsolation.test.ts src/components/catalog/brandLayerProducts.test.ts src/components/profile/GenderPrompt.layer.test.tsx
+
       - name: Lint
         run: npm run lint
 
