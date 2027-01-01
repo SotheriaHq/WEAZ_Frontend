@@ -1,13 +1,13 @@
 import { getActiveBrandMembership } from '@/lib/brandAccess';
 import BrandWordmark from '@/components/brand/BrandWordmark';
-import { isStudioStoreReturn, studioCollectionCardUrl, studioCollectionEditorUrl, studioCollectionIndexUrl, studioCollectionProductUrl, studioStoreUrlFromCollections } from '@/utils/studioCollectionLifecycle';
+import { isStudioStoreReturn, isStudioCollectionIndexReturn, studioCollectionCardUrl, studioCollectionEditorUrl, studioCollectionIndexUrl, studioCollectionProductUrl, studioStoreUrlFromCollections } from '@/utils/studioCollectionLifecycle';
 import useDebounce from '@/hooks/useDebounce';
 import ProductCardSkeleton from '@/components/designs/ProductCardSkeleton';
 import { getStudioProductsPage } from '@/api/StudioStoreApi';
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { apiClient, getApiSecurityIdentity, getApiSessionScope, subscribeAccessToken } from '@/api/httpClient';
@@ -89,6 +89,31 @@ type OutletView = 'products' | 'collections';
 type ProductSortBy = 'newest' | 'price_asc' | 'price_desc' | 'popular';
 type CollectionStatusFilter = 'all' | 'published' | 'draft' | 'in_review' | 'archived';
 type CollectionSortBy = 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'items_desc';
+
+// In-memory, history-entry-scoped UI return context. Never persist product/
+// collection data, credentials, or another actor's selection.
+type StudioStoreReturnFocus = {
+  scope: string; locationKey: string; url: string; openerId: string; scrollY: number;
+  collectionSearch: string; collectionSortBy: CollectionSortBy; collectionPage: number; collectionLimit: number;
+  linkedPage: number; linkedLimit: number; productSortBy: ProductSortBy; productCollection: string;
+};
+let studioStoreReturnFocus: StudioStoreReturnFocus[] = [];
+const collectionOpenerId = (id: string) => `studio-collection-opener-${encodeURIComponent(id)}`;
+const linkedProductOpenerId = (id: string) => `studio-linked-product-opener-${encodeURIComponent(id)}`;
+type StoreViewScroll = {
+  scope: string; view: string; locationKey: string;
+  positions: Map<string, number>; pending: number | null; scrollIntentUntil: number; scrollIntentAllowsTop: boolean;
+};
+const rememberStoreViewPosition = (current: StoreViewScroll, y: number) => {
+  if (current.pending !== null) return;
+  const saved = current.positions.get(current.view) ?? 0;
+  // Browser focus, a short replacement layout, or scroll clamping during
+  // a route change can report zero without the owner scrolling there.
+  if (y === 0 && saved > 0 &&
+      (!current.scrollIntentAllowsTop || performance.now() > current.scrollIntentUntil)) return;
+  current.positions.set(current.view, y);
+  if (current.scrollIntentUntil > performance.now()) current.scrollIntentUntil = performance.now() + 600;
+};
 
 function StudioListingPrice({ price, salePrice }: Pick<BackendProduct, 'price' | 'salePrice'>) {
   const current = typeof salePrice === 'number' && salePrice > 0 && salePrice < price ? salePrice : price;
@@ -400,12 +425,18 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const queryClient = useQueryClient();
   const user = useSelector((state: RootState) => state.user.profile);
   const membership=getActiveBrandMembership(user);
   const activeBrandId = membership?.brandId ?? null;
   const searchIdentity=useSyncExternalStore(subscribeAccessToken,getApiSecurityIdentity,()=>null);
   const searchSession=useSyncExternalStore(subscribeAccessToken,getApiSessionScope,()=>-1);
+  const storeReturnScope = `${user?.id??'none'}:${activeBrandId??'none'}:${searchSession}`;
+  const returnFocus = navigationType === 'POP' && user?.id && activeBrandId
+    ? studioStoreReturnFocus.find(entry => entry.scope === storeReturnScope &&
+      entry.locationKey === location.key && entry.url === location.pathname + location.search + location.hash)
+    : undefined;
   const searchScope=useMemo(()=>user?.id&&activeBrandId&&membership?.isOwner&&searchIdentity&&searchIdentity.split(':')[0]===user.id?{actor:user.id,brand:activeBrandId,session:searchSession,identity:searchIdentity}:null,[user?.id,activeBrandId,membership?.isOwner,searchIdentity,searchSession]);
   const dropdownManager = useDropdownManager();
   const isEmbeddedMobile = useEmbeddedSurface() === 'mobile-app';
@@ -449,12 +480,12 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const [filterStatus, setFilterStatus] = useStoreProductStatusFilter(
     location.search, PRODUCT_STATUS_FILTER_VALUES,
   );
-  const [filterCollection, setFilterCollection] = useState<'all' | string>('all');
+  const [filterCollection, setFilterCollection] = useState<'all' | string>(() => returnFocus?.productCollection ?? 'all');
   const [filterStock, setFilterStock] = useState(() => {
     const stock = new URLSearchParams(location.search).get('stock');
     return stock && STOCK_FILTER_VALUES.has(stock) ? stock : 'all';
   });
-  const [productSortBy, setProductSortBy] = useState<ProductSortBy>('newest');
+  const [productSortBy, setProductSortBy] = useState<ProductSortBy>(() => returnFocus?.productSortBy ?? 'newest');
   const [searchQuery, setSearchQuery] = useState('');
   const selectProductStatus = useStoreProductStatusNavigation(setFilterStatus, filterStock, searchQuery);
   const selectStock = useCallback((value: string) => {
@@ -527,26 +558,29 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const quickActionsTrigger = useRef<HTMLButtonElement>(null);
   const [showDrafts, setShowDrafts] = useState(false);
   const isCompactLayout = useMediaQuery('(max-width: 1023px)');
-  const [outletView, setOutletView] = useState<OutletView>(
-    new URLSearchParams(location.search).get('view') === 'collections' ? 'collections' : 'products',
-  );
-  const quickCollectionsRef = useRef<HTMLDivElement | null>(null);
+  const viewParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const activeCollectionId = viewParams.get('collectionId') || null;
+  const outletView: OutletView = viewParams.get('view') === 'collections' || activeCollectionId ? 'collections' : 'products';
 
-  const [collectionSearch, setCollectionSearch] = useState('');
-  const [collectionStatusFilter, setCollectionStatusFilter] = useState<CollectionStatusFilter>('all');
-  const [collectionSortBy, setCollectionSortBy] = useState<CollectionSortBy>('newest');
-  const [collectionPage, setCollectionPage] = useState(1);
-  const [collectionLimit, setCollectionLimit] = useState(Number(DEFAULT_COLLECTION_LIMIT));
+  const [collectionSearch, setCollectionSearch] = useState(() => returnFocus?.collectionSearch ?? '');
+  const [collectionStatusFilter, setCollectionStatusFilter] = useState<CollectionStatusFilter>(() => {
+    const status = viewParams.get('collectionStatus') as CollectionStatusFilter;
+    return COLLECTION_STATUS_FILTER_VALUES.has(status) ? status : 'all';
+  });
+  const [collectionSortBy, setCollectionSortBy] = useState<CollectionSortBy>(() => returnFocus?.collectionSortBy ?? 'newest');
+  const [collectionPage, setCollectionPage] = useState(() => returnFocus?.collectionPage ?? 1);
+  const [collectionLimit, setCollectionLimit] = useState(() => returnFocus?.collectionLimit ?? Number(DEFAULT_COLLECTION_LIMIT));
+  const preserveInitialCollectionPage = useRef(Boolean(returnFocus));
   const [collectionBusyId, setCollectionBusyId] = useState<string | null>(null);
   const [collectionConfirm, setCollectionConfirm] = useState<{
     mode: 'archive' | 'unarchive' | 'delete';
     collection: CollectionOption;
   } | null>(null);
   const [deletedCollectionIds, setDeletedCollectionIds] = useState<string[]>([]);
-  const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
   const [activeCollectionProducts, setActiveCollectionProducts] = useState<BackendProduct[]>([]);
-  const [activeCollectionProductsPage, setActiveCollectionProductsPage] = useState(1);
-  const [activeCollectionProductsLimit, setActiveCollectionProductsLimit] = useState(8);
+  const [activeCollectionProductsPage, setActiveCollectionProductsPage] = useState(() => returnFocus?.linkedPage ?? 1);
+  const [activeCollectionProductsLimit, setActiveCollectionProductsLimit] = useState(() => returnFocus?.linkedLimit ?? 8);
+  const previousActiveCollectionId = useRef(activeCollectionId);
   const [activeCollectionProductsTotal, setActiveCollectionProductsTotal] = useState(0);
   const [deleteAllCollectionsConfirmOpen, setDeleteAllCollectionsConfirmOpen] = useState(false);
   const [deletingAllCollections, setDeletingAllCollections] = useState(false);
@@ -555,8 +589,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   const [collectionGalleryImages, setCollectionGalleryImages] = useState<CollectionGalleryImage[]>([]);
   const [collectionGalleryIndex, setCollectionGalleryIndex] = useState(0);
   const [collectionGallerySourceName, setCollectionGallerySourceName] = useState('');
-  const [hoveredCollectionId, setHoveredCollectionId] = useState<string | null>(null);
-  const [hoverPreviewFrame, setHoverPreviewFrame] = useState<Record<string, number>>({});
   const [inlineProduct, setInlineProduct] = useState<StoreProduct | null>(null);
   const recentCreatedProductId = useMemo(() => {
     const raw = new URLSearchParams(location.search).get('createdProductId');
@@ -646,33 +678,6 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     [collections, deletedCollectionIds],
   );
 
-  const previewCollections = useMemo(
-    () =>
-      visibleCollections.filter((collection) => {
-        const status = String(collection.status || '').toUpperCase();
-        return (
-          collection.isAvailableInStore !== false &&
-          status === 'PUBLISHED' &&
-          !collection.deletedAt
-        );
-      }),
-    [visibleCollections],
-  );
-
-  const quickAccessCollections = useMemo(
-    () => previewCollections,
-    [previewCollections],
-  );
-
-  const CAROUSEL_OVERFLOW_THRESHOLD = 4;
-  const quickAccessCarouselItems = useMemo(
-    () =>
-      quickAccessCollections.length > CAROUSEL_OVERFLOW_THRESHOLD
-        ? [...quickAccessCollections, ...quickAccessCollections]
-        : quickAccessCollections,
-    [quickAccessCollections],
-  );
-
   const previewSourcesByCollectionId = useMemo(() => {
     const map = new Map<string, Array<{ src: string | null; fileId: string | null; alt: string; productName?: string }>>();
     visibleCollections.forEach((collection) => {
@@ -744,28 +749,18 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }, [filterCollection, filterStatus, filterStock, limit, productSortBy, searchQuery, user?.id]);
 
   useEffect(() => {
+    if (preserveInitialCollectionPage.current) {
+      preserveInitialCollectionPage.current = false;
+      return;
+    }
     setCollectionPage(1);
   }, [collectionLimit, collectionSearch, collectionSortBy, collectionStatusFilter]);
 
   useEffect(() => {
-    if (collectionPage > managedCollectionsPages) {
+    if (collections.length > 0 && collectionPage > managedCollectionsPages) {
       setCollectionPage(managedCollectionsPages);
     }
-  }, [collectionPage, managedCollectionsPages]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const isCollectionsRoute =
-      params.get('view') === 'collections' || Boolean(params.get('collectionId'));
-    setOutletView(isCollectionsRoute ? 'collections' : 'products');
-
-    if (!isCollectionsRoute) {
-      setActiveCollectionId(null);
-      return;
-    }
-
-    setActiveCollectionId(params.get('collectionId') || null);
-  }, [location.search]);
+  }, [collectionPage, managedCollectionsPages, collections.length]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -795,57 +790,16 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   }, [location.search]);
 
   useEffect(() => {
-    if (outletView !== 'products') return;
-    if (!quickCollectionsRef.current) return;
-    if (quickAccessCollections.length <= CAROUSEL_OVERFLOW_THRESHOLD) return;
-
-    const scroller = quickCollectionsRef.current;
-    let raf = 0;
-    let lastTick = performance.now();
-    const speed = 0.03;
-
-    const tick = (now: number) => {
-      const elapsed = now - lastTick;
-      lastTick = now;
-      scroller.scrollLeft += elapsed * speed;
-
-      if (scroller.scrollLeft >= scroller.scrollWidth / 2) {
-        scroller.scrollLeft = 0;
-      }
-
-      raf = window.requestAnimationFrame(tick);
-    };
-
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
-  }, [outletView, quickAccessCollections.length]);
-
-  useEffect(() => {
-    setActiveCollectionProductsPage(1);
+    if (previousActiveCollectionId.current !== activeCollectionId) {
+      previousActiveCollectionId.current = activeCollectionId;
+      setActiveCollectionProductsPage(1);
+    }
   }, [activeCollectionId]);
 
   useEffect(() => {
     if (activeCollectionId) return;
     setCollectionGalleryOpen(false);
   }, [activeCollectionId]);
-
-  useEffect(() => {
-    if (!hoveredCollectionId) return;
-    const previewSources = previewSourcesByCollectionId.get(hoveredCollectionId) ?? [];
-    if (previewSources.length <= 1) return;
-
-    const timer = window.setInterval(() => {
-      setHoverPreviewFrame((prev) => {
-        const current = prev[hoveredCollectionId] ?? 0;
-        return {
-          ...prev,
-          [hoveredCollectionId]: (current + 1) % previewSources.length,
-        };
-      });
-    }, 1200);
-
-    return () => window.clearInterval(timer);
-  }, [hoveredCollectionId, previewSourcesByCollectionId]);
 
   const storeCollectionsQueryKey = useMemo(
     () => ['store', 'panel', 'collections', user?.id ?? 'anon', activeBrandId, 'publication'] as const,
@@ -1682,20 +1636,28 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     }
   }, [activeCollection, navigate, outletView]);
 
-  const openCollectionWorkspace = () => {
-    navigate(studioCollectionIndexUrl(location.search), {
-      state: { studioCollectionOrigin: location.pathname + location.search },
-    });
+  // View and collection-detail navigation stay in the current Store alias.
+  // Editor and linked-product URLs still use their separate canonical routes.
+  const mountedStoreDestination = (destination: string) => {
+    const search = destination.includes('?') ? destination.slice(destination.indexOf('?')) : '';
+    return { pathname: location.pathname, search, hash: location.hash };
   };
+  const storeViewUrl = (view: OutletView) => mountedStoreDestination(view === 'collections'
+    ? studioCollectionIndexUrl(location.search)
+    : studioStoreUrlFromCollections(location.search));
 
   const handleOpenCollectionView = (collection: CollectionOption) => {
+    rememberViewScroll();
+    rememberStoreReturnFocus(collectionOpenerId(collection.id));
     const navigationStatus = collection.storedStatus ?? collection.status;
     const destination = studioCollectionCardUrl(collection.id, navigationStatus, location.search);
     if (navigationStatus === 'DRAFT') {
       navigate(destination);
       return;
     }
-    navigate(destination, { state: { studioCollectionIndex: location.pathname + location.search } });
+    navigate(mountedStoreDestination(destination), {
+      state: { studioCollectionIndex: location.pathname + location.search + location.hash },
+    });
   };
 
   const navigateToStudioProductDetails = (productId: string) => {
@@ -1703,24 +1665,29 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
   };
 
   const openLinkedProduct = (product: BackendProduct) => {
+    rememberViewScroll();
+    rememberStoreReturnFocus(linkedProductOpenerId(product.id));
     if (!activeCollection || resolveProductStatus(product) !== 'ACTIVE') {
       navigateToStudioProductDetails(product.id);
       return;
     }
     navigate(studioCollectionProductUrl(product.id, activeCollection.id, activeCollection.name), {
-      state: { returnTo: location.pathname + location.search, returnLabel: 'Back to collection', studioCollectionProduct: true },
+      state: { returnTo: location.pathname + location.search + location.hash, returnLabel: 'Back to collection', studioCollectionProduct: true },
     });
   };
 
   const handleCloseActiveCollectionView = () => {
-    const index = studioCollectionIndexUrl(location.search);
-    if (location.state?.studioCollectionIndex === index) navigate(-1);
+    rememberViewScroll();
+    const index = storeViewUrl('collections');
+    if (isStudioCollectionIndexReturn(location.state?.studioCollectionIndex, index.pathname + index.search + index.hash)) navigate(-1);
     else navigate(index, { replace: true });
   };
 
   const handleCloseCollectionIndex = () => {
-    if (isStudioStoreReturn(location.state?.studioCollectionOrigin)) navigate(-1);
-    else navigate(studioStoreUrlFromCollections(location.search), { replace: true });
+    rememberViewScroll();
+    const origin = location.state?.studioCollectionOrigin;
+    if (isStudioStoreReturn(origin)) navigate(-1);
+    else navigate(storeViewUrl('products'), { replace: true });
   };
 
 
@@ -1985,7 +1952,198 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     );
   };
 
-  const showsCatalog = outletView === 'products' && !inlineProduct;
+  const showsCatalog = !activeCollectionId && !inlineProduct;
+  const showsProductCatalog = outletView === 'products' && !inlineProduct;
+  const storeViewKey = activeCollectionId ? `collection:${activeCollectionId}` : outletView;
+  const catalogScroll = useRef<StoreViewScroll>({
+    scope: drawerScope,
+    view: storeViewKey,
+    locationKey: location.key,
+    positions: new Map(),
+    pending: null,
+    scrollIntentUntil: 0,
+    scrollIntentAllowsTop: false,
+  });
+  const rememberViewScroll = () => {
+    const current = catalogScroll.current;
+    if (current.view === storeViewKey) rememberStoreViewPosition(current, window.scrollY);
+  };
+  const rememberStoreReturnFocus = (openerId: string) => {
+    if (!user?.id || !activeBrandId || !document.getElementById(openerId)) return;
+    studioStoreReturnFocus = [...studioStoreReturnFocus.filter(entry =>
+      entry.scope === storeReturnScope && entry.locationKey !== location.key), {
+      scope: storeReturnScope, locationKey: location.key, url: location.pathname + location.search + location.hash,
+      openerId, scrollY: window.scrollY, collectionSearch, collectionSortBy, collectionPage, collectionLimit,
+      linkedPage: activeCollectionProductsPage, linkedLimit: activeCollectionProductsLimit,
+      productSortBy, productCollection: filterCollection,
+    }].slice(-2);
+  };
+  const restoredReturnKey = useRef<string | null>(null);
+  useEffect(() => {
+    studioStoreReturnFocus = studioStoreReturnFocus.filter(entry => entry.scope === storeReturnScope);
+  }, [storeReturnScope]);
+  useEffect(() => {
+    const remember = () => rememberStoreViewPosition(catalogScroll.current, window.scrollY);
+    const cancelRestore = () => {
+      const current = catalogScroll.current;
+      if (current.pending !== null) restoredReturnKey.current = current.locationKey;
+      current.pending = null;
+    };
+    const deliberateScroll = (allowsTop: boolean) => {
+      cancelRestore();
+      const current = catalogScroll.current;
+      current.scrollIntentUntil = performance.now() + 600;
+      current.scrollIntentAllowsTop = allowsTop;
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      // A downward wheel gesture cannot explain an immediate jump to top
+      // when the browser subsequently scrolls a clicked tab into view.
+      const lineHeight = parseFloat(getComputedStyle(document.documentElement).lineHeight) || 16;
+      const pixels = Math.abs(event.deltaY) * (event.deltaMode === 1 ? lineHeight : event.deltaMode === 2 ? window.innerHeight : 1);
+      deliberateScroll(event.deltaY < 0 && pixels + 4 >= window.scrollY);
+    };
+    let lastTouchY: number | null = null;
+    const onTouchStart = (event: TouchEvent) => { lastTouchY = event.touches[0]?.clientY ?? null; };
+    const onTouchMove = (event: TouchEvent) => {
+      const y = event.touches[0]?.clientY;
+      if (y === undefined) return;
+      if (lastTouchY !== null && y !== lastTouchY) deliberateScroll(y > lastTouchY);
+      lastTouchY = y;
+    };
+    const onKeyScroll = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLElement && event.target.closest('[aria-label="Scroll to top"]') &&
+          ['Enter', ' '].includes(event.key)) {
+        deliberateScroll(true);
+        return;
+      }
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key) &&
+          !(event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]'))) {
+        const pageUp = event.key === 'PageUp' || (event.key === ' ' && event.shiftKey);
+        deliberateScroll(event.key === 'Home' || (pageUp && window.scrollY <= window.innerHeight) ||
+          (event.key === 'ArrowUp' && window.scrollY <= 48));
+      }
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      cancelRestore();
+      // Content clicks end an older gesture; a scrollbar drag stays deliberate.
+      const current = catalogScroll.current;
+      current.scrollIntentUntil = 0;
+      current.scrollIntentAllowsTop = false;
+      if (event.clientX >= document.documentElement.clientWidth ||
+          (event.target instanceof Element && event.target.closest('[aria-label="Scroll to top"]'))) deliberateScroll(true);
+    };
+    window.addEventListener('scroll', remember, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('keydown', onKeyScroll);
+    return () => {
+      window.removeEventListener('scroll', remember);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyScroll);
+    };
+  }, []);
+  useEffect(() => {
+    if (outletView !== 'collections') return;
+    // Browser history can switch views without using either navigation link.
+    // Clear only local selection/confirmation state; no product API call.
+    setOwnerUnpublishSelection(null);
+    setOwnerUnpublishIntent(null);
+    setSelectedProducts([]);
+    setBulkConfirmAction(null);
+  }, [outletView]);
+  const viewLoading = outletView === 'products' ? loading
+    : activeCollectionId ? activeCollectionProductsLoading : collectionsLoading;
+  useLayoutEffect(() => {
+    const current = catalogScroll.current;
+    if (current.scope !== drawerScope) {
+      catalogScroll.current = { scope: drawerScope, view: storeViewKey, locationKey: location.key,
+        positions: new Map(), pending: null, scrollIntentUntil: 0, scrollIntentAllowsTop: false };
+      return;
+    }
+    current.locationKey = location.key;
+    if (current.view !== storeViewKey) {
+      current.view = storeViewKey;
+      current.pending = current.positions.get(storeViewKey) ?? 0;
+      current.scrollIntentUntil = 0;
+      current.scrollIntentAllowsTop = false;
+    }
+    if (restoredReturnKey.current && restoredReturnKey.current !== location.key) restoredReturnKey.current = null;
+    const restoreOpener = returnFocus && restoredReturnKey.current !== location.key ? returnFocus : undefined;
+    if (restoreOpener) current.pending = restoreOpener.scrollY;
+    if (current.pending === null || viewLoading) return;
+    // Keep the saved target immutable while the destination's list and media
+    // settle. A clamped intermediate offset must not replace that target.
+    let target = current.pending;
+    let focusRestored = false;
+    let frame = 0;
+    const restore = (finish = false) => {
+      if (catalogScroll.current !== current || current.pending === null ||
+          current.view !== storeViewKey || current.locationKey !== location.key) return;
+      window.scrollTo({ top: target, behavior: 'instant' });
+      if (restoreOpener && !focusRestored) {
+        const opener = document.getElementById(restoreOpener.openerId);
+        const focused = document.activeElement;
+        const ordinaryBackFocus = focused instanceof HTMLElement &&
+          ['Back to collections', 'Back to Store'].includes(focused.getAttribute('aria-label') ?? '');
+        const canRestoreFocus = !focused || focused === document.body || focused === document.documentElement ||
+          focused === opener || ordinaryBackFocus;
+        if (canRestoreFocus && opener instanceof HTMLButtonElement && !opener.disabled && opener.getClientRects().length > 0) {
+          const rect = opener.getBoundingClientRect();
+          // If a settled list is genuinely shorter, reveal the exact opener.
+          if (finish && (rect.bottom <= 0 || rect.top >= window.innerHeight)) {
+            opener.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+            target = window.scrollY;
+            current.pending = target;
+          }
+          const settledRect = opener.getBoundingClientRect();
+          if (settledRect.bottom > 0 && settledRect.top < window.innerHeight) {
+            opener.focus({ preventScroll: true });
+            focusRestored = true;
+            restoredReturnKey.current = location.key;
+          }
+        }
+      }
+      if (finish) {
+        if (restoreOpener) restoredReturnKey.current = location.key;
+        current.positions.set(storeViewKey, window.scrollY);
+        current.pending = null;
+      }
+    };
+    frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() => restore());
+    });
+    // Same bounded late-layout window used by the existing scroll provider.
+    // Deliberate input cancels it immediately; no animation or retry loop.
+    const timers = [50, 150, 350, 750].map(delay => window.setTimeout(() => restore(delay === 750), delay));
+    return () => {
+      window.cancelAnimationFrame(frame);
+      timers.forEach(timer => window.clearTimeout(timer));
+    };
+  }, [drawerScope, storeViewKey, viewLoading, products.length, managedCollectionsTotal, activeCollectionProducts.length, returnFocus, location.key]);
+  const selectStoreView = (event: React.MouseEvent<HTMLAnchorElement>, view: OutletView) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (outletView === view) {
+      event.preventDefault();
+      return;
+    }
+    rememberViewScroll();
+    setShowFiltersMenu(false);
+    setShowQuickActions(false);
+    dropdownManager.setOpenId(null);
+    if (view === 'collections') {
+      setOwnerUnpublishSelection(null);
+      setOwnerUnpublishIntent(null);
+      setSelectedProducts([]);
+      setBulkConfirmAction(null);
+    }
+  };
+
 
   const productFilterGroups: StoreFilterGroup[] = [
     {
@@ -2063,7 +2221,16 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       value: collectionStatusFilter,
       defaultValue: 'all',
       options: COLLECTION_STATUS_OPTIONS,
-      onChange: (value) => setCollectionStatusFilter(value as CollectionStatusFilter),
+      onChange: (value) => {
+        if (!COLLECTION_STATUS_FILTER_VALUES.has(value as CollectionStatusFilter)) return;
+        setCollectionStatusFilter(value as CollectionStatusFilter);
+        const params = new URLSearchParams(location.search);
+        if (value === 'all') params.delete('collectionStatus');
+        else params.set('collectionStatus', value);
+        const search = params.toString();
+        navigate({ pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash },
+          { replace: true, state: location.state });
+      },
     },
     {
       key: 'sort',
@@ -2083,118 +2250,27 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     },
   ];
 
-  const quickCollections = (
-      <div className="rounded-2xl">
-        <div className="px-0.5 sm:px-2">
-
-          {collectionsLoading ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">
-              {Array.from({ length: 4 }).map((_, idx) => (
-                <div key={idx} className="h-28 animate-pulse rounded-xl bg-gray-200/70 dark:bg-white/10 sm:h-36 lg:h-44" />
-              ))}
-            </div>
-          ) : quickAccessCollections.length > 0 ? (
-            <div
-              ref={quickCollectionsRef}
-              className="overflow-x-hidden rounded-xl border border-gray-200/80 bg-gray-50/60 dark:border-white/10 dark:bg-white/5"
-            >
-              <div className="flex min-w-max items-start gap-2 p-2 sm:gap-3 sm:p-3">
-                {quickAccessCarouselItems.map((collection, idx) => (
-                    (() => {
-                      const previewSources = previewSourcesByCollectionId.get(collection.id) ?? getCollectionPreviewSources(collection);
-                      const previewFrame = hoverPreviewFrame[collection.id] ?? 0;
-                      const activePreview =
-                        previewSources.length > 0
-                          ? previewSources[previewFrame % previewSources.length]
-                          : {
-                              src: collection.coverImage ?? null,
-                              fileId: collection.coverFileId ?? null,
-                              alt: collection.name,
-                              productName: undefined as string | undefined,
-                            };
-
-                      return (
-                    <button
-                      key={`${collection.id}-${idx}`}
-                      type="button"
-                      onClick={openCollectionWorkspace}
-                      onMouseEnter={() => setHoveredCollectionId(collection.id)}
-                      onMouseLeave={() => {
-                        setHoveredCollectionId((prev) => (prev === collection.id ? null : prev));
-                        setHoverPreviewFrame((prev) => ({ ...prev, [collection.id]: 0 }));
-                      }}
-                      className="group relative w-36 shrink-0 snap-start overflow-hidden rounded-xl border border-gray-200 bg-gray-100 text-left shadow-sm transition-shadow hover:shadow-md focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-white/10 dark:bg-zinc-900/80 sm:w-52 lg:w-64"
-                    >
-                      <IntrinsicMediaFrame sourceKey={JSON.stringify([collection.id, activePreview.src, activePreview.fileId])} imageAlt={activePreview.alt}
-                        className="relative w-full overflow-hidden">
-                        <ImageWithFallback
-                          src={activePreview.src}
-                          fileId={activePreview.fileId}
-                          alt={activePreview.alt}
-                          fit="contain"
-                          rounded="none"
-                          containerClassName="h-full w-full"
-                          className={INTRINSIC_MEDIA_IMAGE_CLASS}
-                          maxHeightClassName="max-h-none"
-                          fallbackName={collection.name}
-                        />
-                        {!activePreview.src && !activePreview.fileId && (
-                          <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex -translate-y-1/2 items-center justify-center gap-1 px-2">
-                            <span className="text-sm" aria-hidden="true">📷</span>
-                            <span className="text-[10px] font-semibold text-white/90 drop-shadow-sm">No cover yet</span>
-                          </div>
-                        )}
-                        {previewSources.length > 1 && activePreview.productName && (
-                          <div className="absolute left-2 top-2 z-30 max-w-[calc(100%-3rem)] sm:left-2.5 sm:top-2.5">
-                            <span className="inline-block max-w-full break-words rounded-full border border-white/20 bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm backdrop-blur-md sm:px-2.5">
-                              {activePreview.productName}
-                            </span>
-                          </div>
-                        )}
-                        {previewSources.length > 1 && (
-                          <div className="absolute top-3.5 right-2.5 z-30 flex items-center gap-1">
-                            {previewSources.map((_, dotIdx) => (
-                              <div key={dotIdx} className={`h-1 w-1 rounded-full transition-all duration-200 shadow-sm ${dotIdx === previewFrame ? 'bg-white scale-125' : 'bg-white/40'}`} />
-                            ))}
-                          </div>
-                        )}
-                      </IntrinsicMediaFrame>
-
-                      <div className="min-w-0 border-t border-gray-200/70 bg-white/60 p-1.5 dark:border-white/10 dark:bg-black/20 sm:p-3">
-                        <p className="break-words text-xs font-bold text-gray-900 drop-shadow-sm dark:text-white sm:text-sm">
-                          {collection.name}
-                        </p>
-                        <p className="mt-0.5 hidden text-[10px] font-medium text-gray-700 dark:text-gray-300 sm:block sm:text-xs">
-                          {collection.linkedProductCount === undefined
-                                    ? `${collection.itemCount ?? 0} items`
-                                    : `${collection.linkedProductCount} linked${collection.catalogEligibleProductCount === undefined ? '' : ` · ${collection.catalogEligibleProductCount} catalog-ready`}`}
-                                  {collection.visibility === 'PRIVATE' ? ' · Private' : ''}
-                        </p>
-                      </div>
-                    </button>
-                      );
-                    })()
-                  ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-  );
-
   const catalogToolbar = (
-      <div className="relative z-30 min-w-0 overflow-visible">
+      <div className={`sticky top-0 z-30 min-w-0 overflow-visible bg-[color:var(--surface-primary)] ${!isEmbeddedMobile && outletView === 'products' ? 'lg:top-20' : ''}`}>
 
         {/* Header Row — Strictly stays on one row, smoothly scales down without rearranging */}
         <div className="relative z-40">
           <div data-testid="studio-store-first-row" className="flex min-w-0 items-center justify-between gap-1">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
-              <h3 className="min-w-0 break-words text-sm font-bold text-theme">Collections</h3>
-              <button type="button" onClick={() => openCollectionWorkspace()} className="min-h-11 min-w-0 break-words text-left text-xs font-semibold text-theme focus-visible:ring-2 focus-visible:ring-primary">
-                Manage collections
-              </button>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
+            <nav aria-label="Store views" className="flex min-w-0 items-center gap-1 sm:gap-3">
+              {(['collections', 'products'] as const).map(view => (
+                <Link key={view}
+                  to={storeViewUrl(view)}
+                  state={view === 'collections' ? { studioCollectionOrigin: location.pathname + location.search } : undefined}
+                  aria-current={outletView === view ? 'page' : undefined}
+                  onClick={event => selectStoreView(event, view)}
+                  className={`inline-flex min-h-11 min-w-0 items-center justify-center border-b-2 px-2 text-sm font-semibold transition-colors motion-reduce:!transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${outletView === view
+                    ? 'border-current text-theme'
+                    : 'border-transparent text-theme-secondary hover:text-theme'}`}>
+                  {view === 'collections' ? 'Collections' : 'Products'}
+                </Link>
+              ))}
+            </nav>
+            {showsProductCatalog && <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 ref={quickActionsTrigger}
@@ -2220,10 +2296,10 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                 open={showFiltersMenu}
                 onOpen={() => setShowFiltersMenu(true)}
               />
-            </div>
+            </div>}
           </div>
 
-          {showQuickActions && (
+          {showsProductCatalog && showQuickActions && (
             <>
               <button type="button" tabIndex={-1} aria-label="Close quick actions" className="fixed inset-0 z-40 cursor-default" onClick={() => setShowQuickActions(false)} />
               <div
@@ -2293,12 +2369,12 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
           )}
         </div>
 
-        <StoreActiveFilters groups={productFilterGroups} />
+        {showsProductCatalog && <StoreActiveFilters groups={productFilterGroups} />}
 
         {/* Desktop status filter buttons */}
-        <div className="hidden border-t border-gray-200/80 bg-white/[0.92] px-5 py-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#111118]/95 xl:sticky xl:top-24 xl:z-20 xl:block">
+        {showsProductCatalog && <div className="hidden border-t border-gray-200/80 bg-white/[0.92] px-5 py-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#111118]/95 xl:block">
           <StoreProductStatusButtons options={PRODUCT_FILTER_OPTIONS} selected={filterStatus} onSelect={selectProductStatus} />
-        </div>
+        </div>}
       </div>
   );
 
@@ -2306,23 +2382,23 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
     <div className={isEmbeddedMobile ? 'space-y-3' : 'space-y-4 sm:space-y-6'}>
       <div
         className={
-          showsCatalog && isCompactLayout
+          showsProductCatalog && isCompactLayout
             ? 'min-w-0 pb-1'
             : isEmbeddedMobile
               ? 'space-y-3'
               : 'space-y-4 sm:space-y-6'
         }
       >
-      {showsCatalog ? <>{catalogToolbar}{quickCollections}</> : null}
+      {showsCatalog ? catalogToolbar : null}
 
       {outletView === 'collections' && !inlineProduct && (
         <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-          <header aria-label="Collections management" className="sticky top-0 z-30 border-b border-theme bg-[color:var(--surface-primary)]">
+          <header aria-label="Collections management" className={`${activeCollectionId ? 'sticky top-0 z-30 ' : ''}border-b border-theme bg-[color:var(--surface-primary)]`}>
             <div className="flex min-h-14 min-w-0 items-center gap-1.5">
               <button type="button" onClick={activeCollection ? handleCloseActiveCollectionView : handleCloseCollectionIndex}
                 aria-label={activeCollection ? 'Back to collections' : 'Back to Store'}
                 className="grid size-11 shrink-0 place-items-center bg-transparent text-xl text-theme focus-visible:outline focus-visible:outline-2">
-                <span aria-hidden="true">←</span>
+                <span aria-hidden="true">👈</span>
               </button>
               <div aria-hidden="true" className="shrink-0"><BrandWordmark logoSize={23} /></div>
               <h1 className="min-w-0 flex-1 text-base font-bold leading-tight text-theme sm:text-lg">
@@ -2465,6 +2541,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                         </div>
                         <div className="mt-auto pt-2">
                           <button type="button"
+                            id={collectionOpenerId(collection.id)}
                             aria-label={`${isDraft ? 'Open draft' : 'View collection'} ${collection.name}`}
                             className="block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2"
                             onClick={() => handleOpenCollectionView(collection)}>
@@ -2495,6 +2572,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
                   <article key={product.id} className="min-w-0 max-w-[18rem] overflow-hidden neu-recessed-card lg:rounded-xl">
                   <button
                     type="button"
+                    id={linkedProductOpenerId(product.id)}
                     onClick={() => openLinkedProduct(product)}
                     aria-label={`${resolveProductStatus(product) === 'ACTIVE' ? 'View product' : 'Edit product'} ${product.name}`}
                     className="block w-full overflow-hidden text-left transition focus-visible:outline focus-visible:outline-2"
@@ -3103,14 +3181,14 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         onClose={() => setShowFiltersMenu(false)}
       />
 
-      {selectedOwnerUnpublishId && ownerUnpublishScope && !showBulkActions && (
+      {showsProductCatalog && selectedOwnerUnpublishId && ownerUnpublishScope && !showBulkActions && (
         <div className="fixed bottom-8 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-full bg-purple-600 px-4 py-3 text-sm font-semibold text-white shadow-2xl" role="group" aria-label="Selected product actions">
           <span>1 selected</span>
           <button type="button" disabled={ownerUnpublishBusy} onClick={() => setOwnerUnpublishIntent({ scope: ownerUnpublishScope, id: selectedOwnerUnpublishId })}>Unpublish</button>
           <button type="button" disabled={ownerUnpublishBusy} onClick={() => setOwnerUnpublishSelection(null)}>Clear</button>
         </div>
       )}
-      <ConfirmDialog
+      {showsProductCatalog && <ConfirmDialog
         open={Boolean(currentOwnerUnpublishIntent)}
         title="Unpublish selected products?"
         message="You selected 1 product. This will move them to draft and remove them from public store listings."
@@ -3118,7 +3196,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
         isLoading={ownerUnpublishBusy}
         onConfirm={confirmOwnerUnpublish}
         onCancel={() => { if (!ownerUnpublishLock.current) setOwnerUnpublishIntent(null); }}
-      />
+      />}
 
       {outletView === 'products' && showBulkActions && (
         <div className="fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-purple-600 px-6 py-3 text-sm font-semibold text-white shadow-2xl">
@@ -3178,7 +3256,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       {/* ═══════════════════════════════════════════════════════════════════════════ */}
       
       <BulkDeleteProductsModal
-        isOpen={bulkConfirmAction === 'delete' || bulkConfirmAction === 'permanent-delete'}
+        isOpen={showsProductCatalog && (bulkConfirmAction === 'delete' || bulkConfirmAction === 'permanent-delete')}
         mode={bulkConfirmAction === 'permanent-delete' ? 'permanent-delete' : 'delete'}
         products={selectedBulkDeleteProducts}
         isProcessing={bulkActionBusy}
@@ -3187,7 +3265,7 @@ const StoreProductsPanel: React.FC<StoreProductsPanelProps> = ({
       />
 
       <ConfirmDialog
-        open={bulkConfirmAction === 'archive' || bulkConfirmAction === 'unpublish'}
+        open={showsProductCatalog && (bulkConfirmAction === 'archive' || bulkConfirmAction === 'unpublish')}
         title={
           bulkConfirmAction === 'archive'
             ? 'Archive selected products?'

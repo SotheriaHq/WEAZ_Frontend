@@ -106,6 +106,7 @@ for(const width of [320,360,390]){
     await save.click({trial:true});
     const box=(await save.boundingBox())!;
     expect(box.y+box.height).toBeLessThanOrEqual(800-75);
+    await expect(actions.getByRole('button',{name:'Back',exact:true})).toHaveText('👈');
     await actions.getByRole('button',{name:'Back',exact:true}).click({trial:true});
     await expect(actions.getByRole('button',{name:/go live|submit/i})).toBeVisible();
     await noHorizontalOverflow(page);
@@ -113,6 +114,7 @@ for(const width of [320,360,390]){
     await actions.getByRole('button',{name:'Back',exact:true}).click();
     await expect(existing).toBeVisible();
     await expect(page.getByRole('button',{name:'Back to collections',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Back to collections',exact:true})).toHaveText('👈');
   });
 }
 
