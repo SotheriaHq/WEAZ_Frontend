@@ -97,4 +97,16 @@ describe('mounted Web product layer shell', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Header action' })).toBeTruthy();
   });
+  it('uses the physical phone viewport width and releases the explicit width on desktop resize', async () => {
+    const previous=window.innerWidth;
+    Object.defineProperty(window,'innerWidth',{configurable:true,value:390});
+    const {unmount}=render(<MemoryRouter initialEntries={['/market']}><Fixture /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button',{name:'Product A card'}));
+    expect(await screen.findByRole('dialog',{name:'Product details'})).toBeTruthy();
+    const shell=document.querySelector<HTMLElement>('[data-product-layer-shell]')!;
+    expect(shell.style.width).toBe('390px');
+    act(()=>{Object.defineProperty(window,'innerWidth',{configurable:true,value:1363});window.dispatchEvent(new Event('resize'));});
+    expect(shell.style.width).toBe('');
+    unmount();Object.defineProperty(window,'innerWidth',{configurable:true,value:previous});
+  });
 });

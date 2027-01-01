@@ -415,6 +415,8 @@ for (const variant of [{width:390,height:700,theme:'light'},{width:1363,height:6
     const box=await layer.boundingBox();expect(box).toBeTruthy();
     expect(box!.width / variant.width).toBeGreaterThanOrEqual(variant.width<1024?.98:.84);
     expect(box!.width / variant.width).toBeLessThanOrEqual(variant.width<1024?1.01:.88);
+    if(variant.width<1024){expect(Math.abs(box!.x)).toBeLessThanOrEqual(1);expect(Math.abs(box!.x+box!.width-variant.width)).toBeLessThanOrEqual(1);}
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
     expect(await pane.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
     const colors=await layer.evaluate(el=>({primary:getComputedStyle(el).backgroundColor, token:getComputedStyle(document.documentElement).getPropertyValue('--surface-primary').trim()}));
     expect(colors.primary).toBe(variant.theme==='dark'?'rgb(0, 0, 0)':'rgb(248, 250, 252)');expect(colors.token).not.toBe('');

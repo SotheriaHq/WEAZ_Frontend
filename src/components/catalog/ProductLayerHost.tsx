@@ -20,6 +20,16 @@ export default function ProductLayerHost({ covered = false }: { covered?: boolea
   const openerRef = useRef<ProductLayerOpener | null>(null);
   const lastProduct = useRef<string | null>(null);
   const reduced = useReducedMotion();
+  const [mobileCanvasWidth, setMobileCanvasWidth] = useState<number | undefined>(() => typeof window !== 'undefined' && window.innerWidth < 1024 ? window.innerWidth : undefined);
+  // A stable background scrollbar gutter can narrow the fixed containing box
+  // at phone widths. Size only the mobile canvas to the actual viewport,
+  // keeping the desktop 86vw rail and its background geometry untouched.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const sync = () => setMobileCanvasWidth(window.innerWidth < 1024 ? window.innerWidth : undefined);
+    sync(); window.addEventListener('resize', sync);
+    return () => window.removeEventListener('resize', sync);
+  }, [open]);
   const [titleEntry, setTitleEntry] = useState<{id: string; title: string} | null>(null);
   const onLayerTitleChange = useCallback((title: string) => { if (productId) setTitleEntry({id: productId,title}); }, [productId]);
   const entryKey = productId ? 'product:' + productId : brandId ? 'brand:' + brandId : null;
@@ -106,7 +116,7 @@ export default function ProductLayerHost({ covered = false }: { covered?: boolea
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: reduced ? 0 : 0.16 }}
             hidden={covered} aria-hidden={covered || undefined} inert={covered}
-            style={covered ? { display: 'none' } : undefined}
+            style={{ width: mobileCanvasWidth, ...(covered ? { display: 'none' } : {}) }}
           >
             <div className="absolute inset-0 bg-[color:var(--wiez-text-primary)] opacity-25" aria-hidden />
             <motion.aside

@@ -38,7 +38,7 @@ describe('Catalog Store interactive search',()=>{
   fireEvent.change(input,{target:{value:'NaVy'}});expect(await screen.findByRole('option',{name:'Navy Public Product'})).toBeVisible();
   expect(screen.queryByRole('option',{name:'Navy Private Draft'})).not.toBeInTheDocument();expect(screen.queryByRole('option',{name:'Navy Foreign'})).not.toBeInTheDocument();
   fireEvent.keyDown(input,{key:'ArrowDown'});await waitFor(()=>expect(screen.getByRole('option',{name:'Navy Public Product'})).toHaveAttribute('aria-selected','true'));fireEvent.keyDown(input,{key:'Enter'});
-  expect(await screen.findByRole('heading',{name:'Navy Public Product'})).toBeVisible();
+  await waitFor(()=>expect(screen.getByRole('heading',{name:'Navy Public Product'})).toBeVisible());
   expect(screen.getByTestId('fixture-route').textContent).toContain(owner?'productId=navy':'productLayer=navy');
   if(!owner)expect(screen.getByRole('dialog',{name:'Product details'})).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:owner?'Back to products':'Previous product or listing'}));
@@ -77,7 +77,7 @@ describe('Catalog Store interactive search',()=>{
   expect(screen.queryByRole('option',{name:'Navy Foreign'})).not.toBeInTheDocument();
   expect(screen.queryByRole('option',{name:'Navy Private Draft'})).not.toBeInTheDocument();
   fireEvent.click(option);
-  expect(await screen.findByRole('heading',{name:'Navy Public Product'})).toBeVisible();
+  await waitFor(()=>expect(screen.getByRole('heading',{name:'Navy Public Product'})).toBeVisible());
   expect(screen.getByTestId('fixture-route').textContent).toBe('/?productLayer=navy');
   expect(screen.getByRole('dialog',{name:'Product details'})).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'Collapse product details'}));
