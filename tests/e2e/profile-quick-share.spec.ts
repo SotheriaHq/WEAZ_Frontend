@@ -374,7 +374,7 @@ for (const width of [390,1363]) {
     await card.focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/orderId=11111111-1111-4111-8111-111111111111/);
-    const back=page.getByRole('button',{name:'Orders',exact:true});
+    const back=page.getByRole('button',{name:'Orders',exact:true}).filter({hasText:/^\s*←\s*Orders\s*$/});
     await expect(back).toBeVisible({timeout:20000});
     await back.focus();
     await page.keyboard.press('Enter');
@@ -422,7 +422,7 @@ test('shopper detail Back discards stale opener on mounted route switch and deep
   await expect(page.getByText('Synthetic custom focus garment',{exact:true}).first()).toBeVisible({timeout:20000});
   await switchMountedOrderRoute(page,'standard','11111111-1111-4111-8111-111111111111');
   await expect(page.getByText('#11111111',{exact:true})).toBeVisible({timeout:20000});
-  const back = page.getByRole('button',{name:'Orders',exact:true});
+  const back = page.getByRole('button',{name:'Orders',exact:true}).filter({hasText:/^\s*←\s*Orders\s*$/});
   await back.focus();
   await page.keyboard.press('Enter');
   await expect(card).toBeVisible();
@@ -453,7 +453,7 @@ test('shopper detail Back uses list fallback when originating card becomes filte
   // Existing route filter changes while the same order detail remains mounted.
   await switchMountedOrderRoute(page,'standard','11111111-1111-4111-8111-111111111111','completed');
   await expect(page).toHaveURL(/status=completed/);
-  const back = page.getByRole('button',{name:'Orders',exact:true});
+  const back = page.getByRole('button',{name:'Orders',exact:true}).filter({hasText:/^\s*←\s*Orders\s*$/});
   await back.focus();
   await page.keyboard.press('Enter');
   await expect(region).toBeVisible();
