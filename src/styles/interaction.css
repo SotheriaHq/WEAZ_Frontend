@@ -139,24 +139,27 @@
   scale: var(--aru-scale-field);
 }
 
-/* Native date segments can focus their host without :focus-visible during
- * reverse keyboard traversal. Date hosts keep a neutral cue for all focus;
+/* Native date segments can retarget activeElement to their host without
+ * matching :focus or :focus-visible during reverse keyboard traversal. Date hosts keep a neutral cue for all focus;
  * Search remains keyboard-only. Preserve the shared field scale. */
 @media (forced-colors: none) {
-  input[type='date'].aru-monitoring-filter:not(.bg-transparent):focus,
+  input[type='date'].aru-monitoring-filter:not(.bg-transparent):focus-within,
+  label:focus-within > input[type='date'].aru-monitoring-filter:not(.bg-transparent),
   input[type='search'].aru-monitoring-filter:not(.bg-transparent):focus:focus-visible {
     outline: 2px solid rgb(var(--palette-slate-700)) !important;
     outline-offset: 2px;
   }
 
-  :where(.dark) input[type='date'].aru-monitoring-filter:not(.bg-transparent):focus,
+  :where(.dark) input[type='date'].aru-monitoring-filter:not(.bg-transparent):focus-within,
+  :where(.dark) label:focus-within > input[type='date'].aru-monitoring-filter:not(.bg-transparent),
   :where(.dark) input[type='search'].aru-monitoring-filter:not(.bg-transparent):focus:focus-visible {
     outline-color: rgb(var(--palette-slate-200)) !important;
   }
 }
 
 @media (forced-colors: active) {
-  input[type='date'].aru-monitoring-filter:not(.bg-transparent):focus {
+  input[type='date'].aru-monitoring-filter:not(.bg-transparent):focus-within,
+  label:focus-within > input[type='date'].aru-monitoring-filter:not(.bg-transparent) {
     outline: 2px solid Highlight !important;
     outline-offset: 2px;
   }

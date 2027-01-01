@@ -132,20 +132,22 @@ for (const theme of ['light', 'dark'] as const) {
     const to = page.getByLabel('To', {exact:true});
     const search = page.getByRole('searchbox', {name:'Search',exact:true});
     await expect(search).toBeVisible();
+    let outlineColor = theme==='light'?'rgb(51, 65, 85)':'rgb(226, 232, 240)';
     const assertVisibleFocus = async (control: Locator) => {
       await expect(control).toBeFocused();
-      // Chromium's native date segments may focus the host without
-      // :focus-visible in reverse order; the visible outline is required anyway.
+      // Native segments can retarget activeElement to the date host even
+      // when :focus and :focus-visible are false. Require the actual host
+      // and exact computed visual cue, not Chromium's host pseudo state.
       if (await control.getAttribute('type') === 'search') {
         await expect.poll(() => control.evaluate(el => el.matches(':focus-visible'))).toBe(true);
       } else {
         await expect(control).toHaveAttribute('type', 'date');
-        await expect.poll(() => control.evaluate(el => el.matches(':focus'))).toBe(true);
+        await expect.poll(() => control.evaluate(el => el === document.activeElement)).toBe(true);
       }
       await expect(control).toHaveCSS('outline-style','solid');
       await expect(control).toHaveCSS('outline-width','2px');
       await expect(control).toHaveCSS('outline-offset','2px');
-      await expect(control).toHaveCSS('outline-color',theme==='light'?'rgb(51, 65, 85)':'rgb(226, 232, 240)');
+      await expect(control).toHaveCSS('outline-color',outlineColor);
     };
     const traverseTo = async (control: Locator, key: 'Tab' | 'Shift+Tab', target: string, limit: number) => {
       const visited: string[] = [];
@@ -153,7 +155,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.keyboard.press(key);
         visited.push(await page.evaluate(() => {
           const el = document.activeElement;
-          return el ? [el.tagName.toLowerCase(), el.getAttribute('type'), el.getAttribute('aria-label'), el.id || null, el.getAttribute('name'), el.matches(':focus-visible') ? 'focus-visible' : 'not-focus-visible'].filter(Boolean).join(':') : '<none>';
+          return el ? [el.tagName.toLowerCase(), el.getAttribute('type'), el.getAttribute('aria-label'), el.id || null, el.getAttribute('name'), el.matches(':focus-visible') ? 'focus-visible' : 'not-focus-visible', el.matches(':focus') ? 'focus' : 'not-focus', el.matches(':focus-within') ? 'focus-within' : 'not-focus-within', el.parentElement?.matches(':focus-within') ? 'parent-focus-within' : 'no-parent-focus-within'].filter(Boolean).join(':') : '<none>';
         }));
         if (await control.evaluate(el => el === document.activeElement)) break;
       }
@@ -171,6 +173,21 @@ for (const theme of ['light', 'dark'] as const) {
     await traverseTo(search, 'Tab', 'Search', 12);
     await traverseTo(to, 'Shift+Tab', 'To', 12);
     await traverseTo(from, 'Shift+Tab', 'From', 12);
+
+    // Keep genuine keyboard navigation and the same solid/width/offset
+    // assertions in forced colours, resolving the browser system Highlight.
+    await page.emulateMedia({ forcedColors: 'active' });
+    outlineColor = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:fixed;visibility:hidden;outline:2px solid Highlight;forced-color-adjust:none';
+      document.body.appendChild(probe);
+      try { return getComputedStyle(probe).outlineColor; }
+      finally { probe.remove(); }
+    });
+    await traverseTo(to, 'Tab', 'To (forced colours)', 12);
+    await traverseTo(search, 'Tab', 'Search (forced colours)', 12);
+    await traverseTo(to, 'Shift+Tab', 'To (forced colours)', 12);
+    await traverseTo(from, 'Shift+Tab', 'From (forced colours)', 12);
     expect(writes).toEqual([]);
   });
 }
