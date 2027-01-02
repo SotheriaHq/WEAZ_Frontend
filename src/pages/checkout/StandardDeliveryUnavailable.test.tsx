@@ -24,3 +24,9 @@ it.each([
   expect(message).toHaveTextContent('You can still continue to payment.');
   expect(screen.getByRole('button', { name: 'Continue without confirmed delivery dates' })).toBeEnabled();
 });
+
+it('explains incompatible seller terms for the test and does not offer payment without confirmed dates', () => {
+  show('UNSUPPORTED_SELLER_TERMS');
+  expect(screen.getByRole('status')).toHaveTextContent('This seller’s current cancellation or return policy does not support this delivery-date test.');
+  expect(screen.queryByRole('button', { name: 'Continue without confirmed delivery dates' })).not.toBeInTheDocument();
+});

@@ -18,7 +18,7 @@ const setup=(capability:unknown={standardDeliveryPilotAvailable:true,activePermi
   if(path==='/admin/brands')return response({items:[{id:seller,name:'Synthetic Atelier',isStoreOpen:true,verificationStatus:'APPROVED'}]});
   if(path==='/admin/products')return response({items:[{id:product,brandId:seller,name:'Synthetic Product',isActive:true,publicationStatus:'PUBLISHED'}]});
   if(path==='/products/'+product)return response({id:product,brandId:seller,publicationStatus:'PUBLISHED',trackInventory:true,variants:[{id:variant,size:'M',color:'Teal',stock:3}]});
-  if(path===root)return response(preview);
+  if(path===root){if(preview instanceof Error)throw preview;return response(preview);}
   throw Error('Unexpected route');
  });
 };
@@ -63,6 +63,13 @@ describe('SIT standard-delivery pilot',()=>{
   setup(undefined,{...valid,sellerOwnerId:shopper});render(<StandardDeliveryPilot/>);
   fireEvent.click(await screen.findByText(/Standard delivery recovery pilot/));await selectScope();
   expect(await screen.findByText(/scope is not available/)).toBeVisible();
+  expect(screen.queryByRole('button',{name:/Issue exact/})).not.toBeInTheDocument();expect(mock.post).not.toHaveBeenCalled();
+ });
+ it('explains known unsupported seller terms without allowing issuance',async()=>{
+  const error=Object.assign(new Error('Conflict'),{response:{status:409,data:{message:'Selected seller cancellation or return policy is unsupported by this exact standard delivery test pilot'}}});
+  setup(undefined,error);render(<StandardDeliveryPilot/>);
+  fireEvent.click(await screen.findByText(/Standard delivery recovery pilot/));await selectScope();
+  expect(await screen.findByText(/seller’s current cancellation or return policy does not support/)).toBeVisible();
   expect(screen.queryByRole('button',{name:/Issue exact/})).not.toBeInTheDocument();expect(mock.post).not.toHaveBeenCalled();
  });
  it('can revoke the sole active pilot after refresh, but not without separate confirmation',async()=>{

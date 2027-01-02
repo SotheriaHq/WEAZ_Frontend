@@ -125,7 +125,9 @@ export function StandardDeliveryCheckoutPanel({ controls, quote, names, addressI
           ? 'Return to Shipping to review this saved address. No verified destination was found.'
           : unavailable?.reason === 'MISSING_SELLER_RULE'
             ? 'This brand hasn’t set delivery dates for your area. You can still continue to payment.'
-            : 'Delivery dates aren’t available for this order. You can still continue to payment.'}</p>
+            : unavailable?.reason === 'UNSUPPORTED_SELLER_TERMS'
+              ? 'This seller’s current cancellation or return policy does not support this delivery-date test. Choose another eligible test item before paying.'
+              : 'Delivery dates aren’t available for this order. You can still continue to payment.'}</p>
         : controls.validOptions.sellers.map(seller => <label key={seller.sellerId} className="block space-y-1 text-sm">
           <span>{names[seller.sellerId] || 'Seller'} delivery method</span>
           <select value={controls.selected[seller.sellerId] || ''} disabled={submitting} onChange={event => controls.choose(seller.sellerId,event.target.value)}
@@ -167,7 +169,7 @@ export function StandardDeliveryCheckoutPanel({ controls, quote, names, addressI
         </label>
       </>}
       {controls.deliveryError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{controls.deliveryError}</p>}
-      <Button type="button" variant="secondary" disabled={submitting} onClick={controls.stop}>Continue without confirmed delivery dates</Button>
+      {unavailable?.reason !== 'UNSUPPORTED_SELLER_TERMS' && <Button type="button" variant="secondary" disabled={submitting} onClick={controls.stop}>Continue without confirmed delivery dates</Button>}
     </>}
   </section>;
 }
