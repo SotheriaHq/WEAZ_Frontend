@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 import { useSearchParams } from 'react-router-dom';
@@ -148,6 +149,8 @@ const AdminReviewsPage: React.FC = () => {
   const detailError = rawReviewId !== null && !requestedReviewId ? 'Invalid review identifier.' : currentDetail?.error ?? null;
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [reason, setReason] = useState('');
+  const reviewDialogRef = useRef<HTMLDivElement>(null);
+  const pendingDialogRef = useRef<HTMLDivElement>(null);
 
   const [brandNames, setBrandNames] = useState<Record<string, string>>({});
   const canReadBrands = hasPermission('BRANDS_READ');
@@ -296,6 +299,27 @@ const AdminReviewsPage: React.FC = () => {
       return next;
     }, { replace: true });
   };
+
+  const cancelPendingAction = () => {
+    setPendingAction(null);
+    setReason('');
+  };
+
+  useFocusTrap({
+    active: rawReviewId !== null,
+    containerRef: reviewDialogRef,
+    onEscape: closeReviewDetail,
+    initialFocusSelector: '[data-review-detail-close]',
+    preventFocusScroll: true,
+    restoreFocusOnClose: false,
+  });
+  useFocusTrap({
+    active: pendingAction !== null,
+    containerRef: pendingDialogRef,
+    onEscape: cancelPendingAction,
+    initialFocusSelector: '[data-review-action-cancel]',
+    preventFocusScroll: true,
+  });
 
   const runModeration = async (review: AdminLifecycleReview, action: 'APPROVE' | 'HIDE' | 'FLAG', actionReason?: string) => {
     if (!canModerate) {
@@ -601,7 +625,7 @@ const AdminReviewsPage: React.FC = () => {
       )}
 
       {rawReviewId !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="dialog" aria-label="Review detail">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" ref={reviewDialogRef} role="dialog" aria-label="Review detail" aria-modal={!pendingAction}>
           <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-950">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -611,6 +635,7 @@ const AdminReviewsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={closeReviewDetail}
+                data-review-detail-close
                 className="rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-white/[0.08]"
               >
                 Close
@@ -707,7 +732,7 @@ const AdminReviewsPage: React.FC = () => {
       )}
 
       {pendingAction && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-4" role="dialog" aria-label={`${pendingAction.action} review`}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-4" ref={pendingDialogRef} role="dialog" aria-label={`${pendingAction.action} review`} aria-modal="true">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-950">
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">
               {pendingAction.action === 'HIDE' ? 'Hide review' : 'Flag review'}
@@ -726,10 +751,8 @@ const AdminReviewsPage: React.FC = () => {
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setPendingAction(null);
-                  setReason('');
-                }}
+                onClick={cancelPendingAction}
+                data-review-action-cancel
                 className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/[0.08]"
               >
                 Cancel
