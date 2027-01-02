@@ -9,6 +9,15 @@ const ROOT = '/admin/finance/standard-delivery-pilot';
 const uuid = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 const label = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
 const date = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
+const pilotPreviewError = (failure: unknown): string => {
+  const fallback = 'The exact selected test scope is not available. No pilot was issued.';
+  if (!failure || typeof failure !== 'object') return fallback;
+  const response = (failure as { response?: {status?: unknown; data?: {message?: unknown}} }).response;
+  return response?.status === 409 &&
+    response.data?.message === 'Selected seller cancellation or return policy is unsupported by this exact standard delivery test pilot'
+    ? 'The seller’s current cancellation or return policy does not support this exact test pilot. No pilot was issued.'
+    : fallback;
+};
 type Scope = { shopperId: string; sellerId: string; variantId: string; destinationId: 'ng-la' };
 type PermitCapability = { id: string; expiresAt: string; reference: string | null };
 type ActivePermit = PermitCapability & { quoteId: string | null; checkoutSessionId: string | null };
@@ -94,13 +103,13 @@ function PilotWorkspace({initialPermit}:{initialPermit:PermitCapability|null}) {
   const active = exact && preview.activePermit && Date.parse(preview.activePermit.expiresAt) > now ? preview.activePermit : null;
   const fallbackActive=!active&&currentPermit&&Date.parse(currentPermit.expiresAt)>now?currentPermit:null;
   const clearPreview = () => { setPreview(null); setApproved(false); setRevokeApproved(false); setReason(''); setFeedback(''); };
-  const run = async (action: (signal: AbortSignal, current: () => boolean) => Promise<void>, error = 'Could not complete this read. Try again.', onFailure?:()=>void) => {
+  const run = async (action: (signal: AbortSignal, current: () => boolean) => Promise<void>, error: string | ((failure: unknown) => string) = 'Could not complete this read. Try again.', onFailure?:()=>void) => {
     if (request.current || !isCurrent()) return;
     const ctl = new AbortController(); request.current = ctl;
     const current = () => !ctl.signal.aborted && isCurrent();
     setBusy(true); setFeedback('');
     try { await action(ctl.signal,current); }
-    catch { if (current()) { setApproved(false); setRevokeApproved(false); setFeedback(error); onFailure?.(); } }
+    catch (failure) { if (current()) { setApproved(false); setRevokeApproved(false); setFeedback(typeof error === 'function' ? error(failure) : error); onFailure?.(); } }
     finally { if (request.current === ctl) request.current = null; if(current())setBusy(false); }
   };
   const lookupShopper = () => { clearPreview(); setShopperId(''); setShopperOptions([]); void run(async (signal,current) => {
@@ -128,7 +137,7 @@ function PilotWorkspace({initialPermit}:{initialPermit:PermitCapability|null}) {
     const r=await apiClient.get(ROOT,{params:scope,signal});
     const p=unwrapApiResponse<Preview>(r.data); if(!exactPreview(p,scope))throw Error('Scope mismatch');
     if(current()){setPreview(p);if(p.activePermit)setCurrentPermit(p.activePermit);setNow(Date.now());}
-  },'The exact selected test scope is not available. No pilot was issued.'); };
+  },pilotPreviewError); };
   const issue = () => { if(!exact||active||fallbackActive||preview.anotherPilotActive||!approved||reason.trim().length<8||reason.length>500)return;
     setApproved(false);void run(async(signal,current)=>{
       const r=await apiClient.post(ROOT,{...scope,approved:true,reason:reason.trim()},{signal});
