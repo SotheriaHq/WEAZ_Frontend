@@ -300,9 +300,10 @@ const AdminMessagingPage: React.FC = () => {
                   key={f}
                   type="button"
                   onClick={() => setContextFilter(f)}
+                  aria-pressed={contextFilter === f}
                   className={`rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${
                     contextFilter === f
-                      ? 'bg-purple-600 text-white'
+                      ? 'bg-[color:var(--text-primary)] text-[color:var(--surface-primary)]'
                       : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
                   }`}
                 >

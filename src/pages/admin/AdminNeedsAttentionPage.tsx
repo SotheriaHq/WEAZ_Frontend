@@ -14,8 +14,12 @@ import { adminVerificationRequirement, retryAdminVerification } from '@/auth/adm
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 
 type Owner = 'mine' | 'unclaimed' | 'other' | 'unknown';
-type Row = { id: string; title: string; status: string; reason: string; date: string | null; due: string | null; owner: Owner; urgent: boolean; link: string; action: string };
-type QueuePage = { rows: Row[]; more: boolean };
+type Row = { deadlineLabel?: string; id: string; title: string; status: string; reason: string; date: string | null; due: string | null; owner: Owner; urgent: boolean; link: string; action: string };
+type QueuePage = { rows: Row[]; more: boolean; nextCursor?: string };
+type Position = { page: number; cursors: string[] };
+const firstPosition: Position = { page: 1, cursors: [] };
+const serverFiltered = (source: Source) => source.key === 'disputes' || source.key === 'alerts';
+const alertOwnershipUnsupported = (source: Source, filter: Filter) => source.key === 'alerts' && ['mine','unclaimed','assigned'].includes(filter);
 type Source = { key: string; label: string; permission: string; queue: string; path: string; params: Record<string, string | number>; map: (raw: unknown, actorId: string) => Row | null };
 const LIMIT = 20;
 const idOf = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
@@ -33,8 +37,9 @@ const sources: Source[] = [
       if (!idOf(row?.id)) throw Error('Malformed dispute response');
       if (['RESOLVED','CLOSED'].includes(row.status)) return null;
       if (!['OPEN','BRAND_RESPONDED','ADMIN_REVIEW','AWAITING_PARTY_CONSENT','REOPENED','IN_PROGRESS','ASSIGNED'].includes(row.status)) throw Error('Malformed dispute status');
-      return {id:row.id,title:brandName(row.order?.brandName),status:statusText(row.status),reason:statusText(row.reasonType),date:asDate(row.openedAt),due:asDate(row.claimDueAt),
-        owner:ownerOf(row.claimedByAdminId,actorId),urgent:row.claimOverdue===true,link:'/admin/disputes?orderCase='+encodeURIComponent(row.id),action:'Open dispute'};
+      const claimed=idOf(row.claimedByAdminId);
+      return {id:row.id,title:brandName(row.order?.brandName),status:statusText(row.status),reason:statusText(row.reasonType),date:asDate(row.openedAt),due:asDate(claimed?row.decisionDueAt:row.claimDueAt),deadlineLabel:claimed?'Decision deadline':'Claim deadline',
+        owner:ownerOf(row.claimedByAdminId,actorId),urgent:row.claimOverdue===true||(claimed&&row.decisionOverdue===true),link:'/admin/disputes?orderCase='+encodeURIComponent(row.id),action:'Open dispute'};
     }
   },
   {
@@ -99,18 +104,27 @@ async function readAlertTotal(actor:string,scope:number,signal:AbortSignal):Prom
   return data.open;
 }
 
-async function readSource(source:Source,actor:string,scope:number,signal:AbortSignal):Promise<QueuePage>{
+async function readSource(source:Source,actor:string,scope:number,signal:AbortSignal,filter:Filter,position:Position):Promise<QueuePage>{
   assertCurrentSession(actor,scope,signal);
-  const response=source.key==='alerts'?await adminAlertsApi.list({limit:String(LIMIT),status:'OPEN'},{signal}):await apiClient.get(source.path,{params:source.params,signal});
+  const ownership=filter==='urgent'?'overdue':filter==='all'?undefined:filter;
+  const params=source.key==='disputes'?{...source.params,...(ownership?{ownership}:{}),...(position.page>1?{page:position.page}:{})}:source.params;
+  const cursor=position.cursors.at(-1);
+  const response=source.key==='alerts'?await adminAlertsApi.list({limit:String(LIMIT),status:'OPEN',...(filter==='urgent'?{severity:'CRITICAL'}:{}),...(cursor?{cursor}:{})},{signal}):await apiClient.get(source.path,{params,signal});
   assertCurrentSession(actor,scope,signal);
   const data=unwrapApiResponse<{items?:unknown[];nextCursor?:string|null;total?:number}|unknown[]>(response.data);
   const items=Array.isArray(data)?data:data?.items;
   if(!Array.isArray(items))throw Error('Queue response unavailable');
   const rows=items.slice(0,LIMIT).map(item=>source.map(item,actor)).filter((item):item is Row=>!!item);
   if(new Set(rows.map(row=>row.id)).size!==rows.length)throw Error('Duplicate queue records');
-  const more=source.key==='alerts'&&!Array.isArray(data)
-    ? Boolean(data.nextCursor)
-    : (!Array.isArray(data)&&Boolean(data.nextCursor || (typeof data.total==='number'&&data.total>LIMIT)))||items.length>=LIMIT;
+  if(source.key==='disputes'){
+    if(Array.isArray(data)||typeof data.total!=='number'||!Number.isSafeInteger(data.total)||data.total<0||items.length>LIMIT)throw Error('Dispute pagination unavailable');
+    return {rows,more:position.page*LIMIT<data.total};
+  }
+  if(source.key==='alerts'){
+    if(Array.isArray(data)||items.length>LIMIT||(data.nextCursor!=null&&(!idOf(data.nextCursor)||position.cursors.includes(data.nextCursor)||!items.length||data.nextCursor!==rows.at(-1)?.id)))throw Error('Alert pagination unavailable');
+    return {rows,more:Boolean(data.nextCursor),nextCursor:data.nextCursor??undefined};
+  }
+  const more=(!Array.isArray(data)&&Boolean(data.nextCursor || (typeof data.total==='number'&&data.total>LIMIT)))||items.length>=LIMIT;
   return {rows,more};
 }
 
@@ -136,6 +150,12 @@ export default function AdminNeedsAttentionPage(){
   const permitted=sources.filter(source=>allowed(source.permission));
   const shortcuts=additionalQueues.filter(item=>allowed(item.permission));
   const [filter,setFilter]=useState<Filter>('all');
+  const positionScope=JSON.stringify([actor,sessionScope,identity,filter]);
+  const [paging,setPaging]=useState<{scope:string; positions:Record<string,Position>}>({scope:'',positions:{}});
+  const positions=paging.scope===positionScope?paging.positions:{};
+  const positionFor=(key:string)=>positions[key]??firstPosition;
+  const setPosition=(key:string,position:Position)=>setPaging({scope:positionScope,positions:{...positions,[key]:position}});
+  const changeFilter=(value:Filter)=>{if(value!==filter){setPaging({scope:'',positions:{}});setFilter(value);}};
   const alertTotal=useQuery({
     queryKey:['admin','needs-attention',actor,sessionScope,'alerts-total'],
     queryFn:({signal})=>readAlertTotal(actor!,sessionScope,signal),
@@ -143,9 +163,9 @@ export default function AdminNeedsAttentionPage(){
     retry:false,staleTime:30_000,refetchOnWindowFocus:false,
   });
   const results=useQueries({queries:permitted.map(source=>({
-    queryKey:['admin','needs-attention',actor,sessionScope,source.key],
-    queryFn:({signal}:{signal:AbortSignal})=>readSource(source,actor!,sessionScope,signal),
-    enabled:currentSession&&allowed('DASHBOARD_READ'),
+    queryKey:['admin','needs-attention',actor,sessionScope,source.key,...(serverFiltered(source)?[filter,positionFor(source.key)]:[])],
+    queryFn:({signal}:{signal:AbortSignal})=>readSource(source,actor!,sessionScope,signal,filter,positionFor(source.key)),
+    enabled:currentSession&&allowed('DASHBOARD_READ')&&!alertOwnershipUnsupported(source,filter),
     retry:false,staleTime:30_000,refetchOnWindowFocus:false,
   }))});
   const pages=useMemo(()=>permitted.map((source,index)=>({source,query:results[index]})),[permitted,results]);
@@ -155,22 +175,26 @@ export default function AdminNeedsAttentionPage(){
     <AdminBreadcrumb segments={[{label:'Needs Attention'}]}/>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-xl font-bold">Needs Attention</h1><p className="text-sm text-theme-secondary">Review the items below, then open each one's own page to act on it.</p></div>
-      <button type="button" className="min-h-11 px-3 text-sm font-semibold text-primary" disabled={!pages.length||pages.some(({query})=>query.isFetching)||alertTotal.isFetching} onClick={()=>void Promise.all([...pages.map(({query})=>query.refetch()),...(allowed('ALERTS_READ')?[alertTotal.refetch()]:[])])}>Refresh worklist</button>
+      <button type="button" className="min-h-11 px-3 text-sm font-semibold text-primary" disabled={!pages.length||pages.some(({query})=>query.isFetching)||alertTotal.isFetching} onClick={()=>void Promise.all([...pages.filter(({source})=>!alertOwnershipUnsupported(source,filter)).map(({query})=>query.refetch()),...(allowed('ALERTS_READ')?[alertTotal.refetch()]:[])])}>Refresh worklist</button>
     </div>
-    <div role="group" aria-label="Filter the items shown" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Filter worklist" className="flex flex-wrap gap-2">
       {([['all','All loaded'],['urgent','Urgent or overdue'],['unclaimed','Unclaimed'],['mine','Assigned to me'],['assigned','Assigned (all)']] as const).map(([value,label])=>
-        <button key={value} type="button" aria-pressed={filter===value} onClick={()=>setFilter(value)} className={`min-h-11 px-3 rounded-xl text-sm font-semibold ${filter===value?'aru-selected':'bg-surface-secondary text-theme'}`}>{label}</button>)}
+        <button key={value} type="button" aria-pressed={filter===value} onClick={()=>changeFilter(value)} className={`min-h-11 px-3 rounded-xl text-sm font-semibold ${filter===value?'aru-selected':'bg-surface-secondary text-theme'}`}>{label}</button>)}
     </div>
-    <p className="text-xs text-theme-secondary">Up to {LIMIT} results per source. Filters apply to the items shown only. An unknown deadline or owner is not treated as overdue or unclaimed.</p>
+    <p className="text-xs text-theme-secondary">Up to {LIMIT} results per page. Dispute filters and alert urgency search their full respective queues. Verification and payout filters apply to loaded items only. Unknown deadlines or owners are not treated as overdue or unclaimed.</p>
     {pages.map(({source,query})=>{
       const isAlerts=source.key==='alerts';
-      const verification=adminVerificationRequirement(query.error)||(isAlerts?adminVerificationRequirement(alertTotal.error):null);
+      const position=positionFor(source.key);
+      const ownershipUnsupported=alertOwnershipUnsupported(source,filter);
+      const verification=(!ownershipUnsupported&&adminVerificationRequirement(query.error))||(isAlerts?adminVerificationRequirement(alertTotal.error):null);
       const totalConfirmed=isAlerts&&!alertTotal.error&&!alertTotal.isFetching&&alertTotal.data!==undefined;
       const rows=query.data?.rows.filter(isMatching).sort((a,b)=>Number(b.urgent)-Number(a.urgent)||(Date.parse(a.date??'')||Infinity)-(Date.parse(b.date??'')||Infinity))??[];
       return <section key={source.key} aria-label={source.label} className="rounded-xl border border-[var(--border-default)] p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-bold">{source.label}</h2><Link className="min-h-11 inline-flex items-center text-sm font-semibold text-primary" to={source.queue}>Open full queue</Link></div>
         {isAlerts&&!verification&&<p className="text-xs text-theme-secondary">{totalConfirmed?`${alertTotal.data} confirmed open ${alertTotal.data===1?'alert':'alerts'} in the full queue` : alertTotal.isFetching?'Checking total open alerts…':'Full queue total unavailable.'}</p>}
-        {verification?<div><p role="alert">{verification}</p><button type="button" onClick={()=>retryAdminVerification(async()=>{await query.refetch();if(isAlerts)await alertTotal.refetch()})}>Continue security verification</button></div>:
+        {!serverFiltered(source)&&<p className="text-xs text-theme-secondary">Loaded items only. Open the full queue for additional records.</p>}
+        {verification?<div><p role="alert">{verification}</p><button type="button" onClick={()=>retryAdminVerification(async()=>{if(!ownershipUnsupported)await query.refetch();if(isAlerts)await alertTotal.refetch()})}>Continue security verification</button></div>:
+        ownershipUnsupported?<p role="status" className="text-sm text-theme-secondary">Alert ownership is not reported; this filter cannot be applied.</p>:
         query.error?<div role="alert" className="text-sm text-theme-secondary">Queue unavailable. {totalConfirmed?'Loaded records cannot be confirmed.':'No current count can be confirmed.'} <button type="button" className="text-primary font-semibold" onClick={()=>void Promise.all([query.refetch(),...(isAlerts?[alertTotal.refetch()]:[])])}>Retry {source.label}</button></div>:
         query.isLoading?<p role="status" className="text-sm text-theme-secondary">Loading {source.label}…</p>:
         query.isPending?<p role="status" className="text-sm text-theme-secondary">Queue unavailable. No current loaded records can be confirmed.</p>:
@@ -178,10 +202,16 @@ export default function AdminNeedsAttentionPage(){
           <p className="text-xs text-theme-secondary">{rows.length} matching {rows.length===1?'item':'items'} shown{query.data?.more?' · more may be available':''}</p>
           <ul className="divide-y divide-[var(--border-default)] max-h-[30rem] overflow-y-auto">{rows.map(row=><li key={row.id} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 py-2">
             <div className="min-w-0"><p className="font-semibold break-words">{row.title}</p><p className="text-xs">{row.status}{row.urgent?' · Urgent/overdue':''}</p><p className="text-xs text-theme-secondary break-words">{row.reason}</p></div>
-            <div className="text-xs text-theme-secondary"><p>{rowOwnerLabel[row.owner]}</p><p>Opened: {when(row.date)}</p><p>Age: {age(row.date)}</p><p>{source.key==='disputes'?'Claim deadline':'Deadline'}: {when(row.due)}</p></div>
+            <div className="text-xs text-theme-secondary"><p>{rowOwnerLabel[row.owner]}</p><p>Opened: {when(row.date)}</p><p>Age: {age(row.date)}</p><p>{row.deadlineLabel??'Deadline'}: {when(row.due)}</p></div>
             <Link className="min-h-11 inline-flex items-center font-semibold text-sm text-primary" to={row.link}>{row.action}</Link>
           </li>)}</ul>
-        </>:<p className="text-sm text-theme-secondary">{filter==='all'&&!query.data?.more?'Nothing matches.':'Nothing matches in the items shown. Open the full queue to see the rest.'}</p>}
+        </>:<p className="text-sm text-theme-secondary">{serverFiltered(source)&&position.page>1?'Nothing matches on this page.':(serverFiltered(source)||filter==='all')&&!query.data?.more?'Nothing matches.':'Nothing matches in the items shown. Open the full queue to see the rest.'}</p>}
+        {serverFiltered(source)&&!ownershipUnsupported&&!verification&&(position.page>1||(!query.error&&!query.isPending&&query.data))&&
+          <nav aria-label={source.label+' pages'} className="flex flex-wrap items-center gap-2">
+            <button type="button" className="min-h-11 px-3 font-semibold text-primary" disabled={position.page===1||query.isFetching} onClick={()=>setPosition(source.key,{page:position.page-1,cursors:position.cursors.slice(0,-1)})}>Previous page</button>
+            <span className="text-xs text-theme-secondary">Page {position.page}</span>
+            <button type="button" className="min-h-11 px-3 font-semibold text-primary" disabled={!!query.error||!query.data?.more||query.isFetching} onClick={()=>setPosition(source.key,{page:position.page+1,cursors:isAlerts&&query.data?.nextCursor?[...position.cursors,query.data.nextCursor]:[]})}>Next page</button>
+          </nav>}
       </section>;
     })}
     <section aria-label="Other operational workspaces" className="rounded-xl border border-[var(--border-default)] p-3 space-y-2">
