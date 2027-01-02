@@ -261,4 +261,74 @@ describe('AdminReviewsPage', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The requested review could not be confirmed.');
     expect(within(dialog).queryByText('other-review')).toBeNull();
   });
+
+  it('focuses safe Close while detail loads and Escape preserves query + exact opener', async () => {
+    let resolveDetail!: (value: unknown) => void;
+    getLifecycleReview.mockImplementationOnce(() => new Promise(resolve => { resolveDetail = resolve; }));
+    renderPage('/admin/reviews?keep=origin');
+    const opener = await screen.findByRole('button', {name:'View detail'});
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole('dialog', {name:'Review detail'});
+    const close = within(dialog).getByRole('button', {name:'Close'});
+    await waitFor(() => expect(close).toHaveFocus());
+    expect(screen.getByLabelText('Current route')).toHaveTextContent('/admin/reviews?keep=origin&reviewId=review-1');
+    fireEvent.keyDown(close, {key:'Tab'});
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, {key:'Tab',shiftKey:true});
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, {key:'Escape'});
+    await waitFor(() => expect(screen.queryByRole('dialog',{name:'Review detail'})).toBeNull());
+    expect(opener).toHaveFocus();
+    expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/admin\/reviews\?keep=origin$/);
+    await act(async () => resolveDetail({data:{data:lifecycleReview}}));
+    expect(screen.queryByRole('dialog',{name:'Review detail'})).toBeNull();
+    expect(approveLifecycleReview).not.toHaveBeenCalled();
+    expect(hideLifecycleReview).not.toHaveBeenCalled();
+    expect(flagLifecycleReview).not.toHaveBeenCalled();
+  });
+
+  it.each(['Hide','Flag'])('dismisses only the top %s confirmation and returns to exact parent action', async (action) => {
+    renderPage();
+    const opener = await screen.findByRole('button',{name:'View detail'});
+    opener.focus(); fireEvent.click(opener);
+    const parent = await screen.findByRole('dialog',{name:'Review detail'});
+    await within(parent).findByText('Excellent fit and delivery.');
+    const actionButton = within(parent).getByRole('button',{name:action});
+    actionButton.focus(); fireEvent.click(actionButton);
+    let child = await screen.findByRole('dialog',{name:action.toUpperCase()+' review'});
+    let cancel = within(child).getByRole('button',{name:'Cancel'});
+    await waitFor(() => expect(cancel).toHaveFocus());
+    fireEvent.change(within(child).getByRole('textbox'),{target:{value:'Synthetic reason'}});
+    fireEvent.keyDown(cancel,{key:'Escape'});
+    await waitFor(() => expect(screen.queryByRole('dialog',{name:action.toUpperCase()+' review'})).toBeNull());
+    expect(parent).toBeInTheDocument();
+    expect(actionButton).toHaveFocus();
+    expect(screen.getByLabelText('Current route')).toHaveTextContent('reviewId=review-1');
+    fireEvent.click(actionButton);
+    child = await screen.findByRole('dialog',{name:action.toUpperCase()+' review'});
+    cancel = within(child).getByRole('button',{name:'Cancel'});
+    await waitFor(() => expect(cancel).toHaveFocus());
+    expect(within(child).getByRole('textbox')).toHaveValue('');
+    fireEvent.click(cancel);
+    await waitFor(() => expect(actionButton).toHaveFocus());
+    fireEvent.keyDown(actionButton,{key:'Escape'});
+    await waitFor(() => expect(screen.queryByRole('dialog',{name:'Review detail'})).toBeNull());
+    expect(opener).toHaveFocus();
+    expect(approveLifecycleReview).not.toHaveBeenCalled();
+    expect(hideLifecycleReview).not.toHaveBeenCalled();
+    expect(flagLifecycleReview).not.toHaveBeenCalled();
+  });
+
+  it('focuses Close for an invalid direct-link review and does not invent a row opener', async () => {
+    renderPage('/admin/reviews?reviewId=..%2Fother&keep=direct');
+    const dialog = await screen.findByRole('dialog',{name:'Review detail'});
+    const close=within(dialog).getByRole('button',{name:'Close'});
+    await waitFor(() => expect(close).toHaveFocus());
+    fireEvent.keyDown(close,{key:'Escape'});
+    await waitFor(() => expect(screen.queryByRole('dialog',{name:'Review detail'})).toBeNull());
+    expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/admin\/reviews\?keep=direct$/);
+    expect(await screen.findByRole('button',{name:'View detail'})).not.toHaveFocus();
+    expect(getLifecycleReview).not.toHaveBeenCalled();
+  });
 });
