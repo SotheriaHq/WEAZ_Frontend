@@ -267,7 +267,7 @@ describe('feature page theme token migration', () => {
     await waitFor(()=>expect(aspect.querySelector('[class*="var(--surface-secondary)"]')).toBeTruthy());
     expect(aspect).not.toHaveClass('bg-purple-600');
     expect(aspect.querySelector('span')).toHaveClass('text-theme');
-    const inspector=screen.getByRole('button',{name:'✦ 2. Commercial & Sizing',exact:true});
+    const inspector=screen.getByRole('button',{name:/^✦ 2\. Commercial & Sizing$/});
     fireEvent.click(inspector);
     await waitFor(()=>expect(inspector).toHaveAttribute('aria-pressed','true'));
     expect(inspector.querySelector('[class*="var(--surface-secondary)"]')).toBeTruthy();
