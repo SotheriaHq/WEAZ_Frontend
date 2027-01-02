@@ -186,7 +186,7 @@ export const MediaSlotGrid: React.FC<MediaSlotGridProps> = ({
                 : isDragOver
                   ? 'border-purple-500 bg-purple-500/5 scale-[1.02] shadow-md shadow-purple-500/5'
                   : isSelected
-                    ? 'border-purple-600 ring-2 ring-purple-600/30'
+                    ? 'border-[color:var(--text-primary)] ring-2 ring-[color:var(--border-default)]'
                     : isMissing
                       ? 'border-dashed border-purple-500/40 bg-purple-500/5'
                       : 'border-gray-200 dark:border-white/10 surface-subtle'

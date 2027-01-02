@@ -64,3 +64,22 @@ describe('central colour palette', () => {
     }
   });
 });
+
+describe('neutral non-price selected controls',()=>{
+  it('uses neutral selected Admin queue tab border and ink without changing keyboard focus',()=>{
+    const selected=indexCss.match(/\.queue-tab\[aria-selected="true"\]\s*\{([^}]+)\}/)?.[1];
+    expect(selected).toContain('border-color: var(--text-primary)');
+    expect(selected).toContain('color: var(--text-primary)');
+    expect(selected).not.toMatch(/purple|violet/);
+    const base=indexCss.match(/\.queue-tab\s*\{([^}]+)\}/)?.[1];
+    expect(base).toContain('focus-visible:outline-2');
+  });
+  it('makes active messaging conversation neutral without altering unread semantics',()=>{
+    const source=readFileSync(resolve(process.cwd(),'src/pages/messages/MessagingManagementPage.tsx'),'utf8');
+    expect(source).toContain("'bg-[color:var(--surface-secondary)] font-semibold text-theme'");
+    expect(source).toContain("isActive ? 'font-semibold text-theme' : item.hasUnread");
+    expect(source).toContain("item.hasUnread && !isActive");
+    expect(source).toContain("'font-bold text-purple-600 dark:text-purple-300'");
+    expect(source).not.toContain('from-purple-500/18 via-purple-500/10');
+  });
+});

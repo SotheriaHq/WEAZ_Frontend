@@ -59,6 +59,7 @@ export type StandardDeliveryQuote = {
   status: 'AVAILABLE'; quoteId: string; expiresAt: string; currency: string; shippingMinor: number; windows: StandardDeliveryWindow[];
   netMinor: number; feeMinor: number; grossMinor: number; feeEstimated: true;
   feePolicyVersion: string; checkoutTermsVersion: string; fittingTerms: 'STANDARD_NO_FITTING_V1';
+  pilotPolicy?: { scope: 'SIT_EXACT_STANDARD_DELIVERY_PILOT_V1'; sellerId: string; cancellation: '24h'; cancellationPolicyVersion: string; returnsPolicyVersion: string };
   sellerTerms: { sellerId: string; returns: { accepted: boolean; window?: string | null; conditions: string[]; method?: string | null }; cancellation: string; returnsPolicyVersion: string; cancellationPolicyVersion: string }[];
 } | { status: 'UNAVAILABLE'; reason?: string };
 export type StandardDeliveryOptions = {

@@ -12,14 +12,15 @@ const products=Array.from({length:7},(_,i)=>({
   id:`product-${i}`,name:i===0?lead:`Award ceremony product ${i}`,status:'ACTIVE',publicationStatus:'PUBLISHED',
   thumbnail:cover,price:12500+i,totalStock:10,isActive:true,brandId,images:[{url:cover}],
 }));
-async function installOwnerMocks(page:Page){
+async function installOwnerMocks(page:Page, theme: "light" | "dark" = "light"){
+  const themedUser={...user,themePreference:theme};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
-  await page.addInitScript(({profile,tokenValue})=>{
+  await page.addInitScript(({profile,tokenValue,themePreference})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
-  },{profile:user,tokenValue:token});
+    localStorage.setItem('theme',themePreference);
+    localStorage.setItem('wiez.theme',themePreference);
+  },{profile:themedUser,tokenValue:token,themePreference:theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -30,7 +31,7 @@ async function installOwnerMocks(page:Page){
     const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'authorization,content-type'};
     const ok=(data:unknown)=>route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({statusCode:200,message:'OK',data})});
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:themedUser,...themedUser});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags}});
     if(path.endsWith('/brands/'+brandId+'/products'))return ok({items:products,total:products.length});
     if(path.endsWith('/categories'))return ok([{id:'category-1',slug:'outerwear',name:'Outerwear',types:[]}]);
@@ -380,4 +381,45 @@ test('draft edit retains explicit empty classifiers during a deliberate membersh
   expect(state.removeRequests).toEqual([{productIds:['product-0'],preserveClassification:true}]);
   expect(state.members).toEqual(['product-1']);expect(state.filterIds).toEqual([]);expect(state.finalizes).toHaveLength(1);
   expect(state.finalizes[0].body.collectionMetadata.filterValueIds).toEqual([]);
+});
+
+for(const theme of ['light','dark'] as const) test(`Brand collection selected badge, product and active step are neutral (${theme})`,async({page})=>{
+  await page.setViewportSize({width:390,height:850});
+  await installOwnerMocks(page,theme);
+  const unexpectedWrites:string[]=[];
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(['POST','PATCH','PUT','DELETE'].includes(request.method())&&/(collections|products|presign|finalize)/i.test(path)) unexpectedWrites.push(path);
+  });
+  await page.goto('/studio/store/collections/new?mode=existing&fresh=1');await dismissConsent(page);
+  const card=page.getByRole('article').filter({hasText:lead});
+  const select=card.getByRole('button',{name:`Select ${lead}`});
+  await expect(select).toBeVisible();await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+  await expect(page.locator('html')).toHaveAttribute('data-theme-preference',theme);
+  const assertNeutral=async (locator:import('@playwright/test').Locator)=>{
+    await expect(locator).toBeVisible();
+    await expect.poll(()=>locator.evaluate(el=>{
+      const probe=document.createElement('span');
+      probe.style.backgroundColor='var(--text-primary)';probe.style.color='var(--surface-primary)';
+      el.append(probe);
+      const css=getComputedStyle(el),expected=getComputedStyle(probe);
+      const neutral=css.backgroundColor===expected.backgroundColor&&css.color===expected.color&&css.color!==css.backgroundColor;
+      probe.remove();return neutral;
+    })).toBe(true);
+  };
+  const step=page.locator('button[aria-current="step"]');
+  await assertNeutral(step.locator('span').first());
+  // The badge contains an SVG and a leading JSX text space. Playwright
+  // regex filters match raw text; allow only surrounding whitespace.
+  const badge=card.locator('span').filter({hasText:/^\s*Selected\s*$/});
+  await expect(badge).toHaveCount(0);
+  await select.press('Space');await expect(select).toHaveAttribute('aria-pressed','true');
+  await assertNeutral(select);
+  await expect(badge).toHaveCount(1);await assertNeutral(badge);
+  await expect(select).toBeFocused();
+  await select.press('Space');await expect(select).toHaveAttribute('aria-pressed','false');
+  await expect(badge).toHaveCount(0);
+  expect(unexpectedWrites).toEqual([]);
+  await noHorizontalOverflow(page);
 });

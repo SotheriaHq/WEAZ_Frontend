@@ -14,6 +14,37 @@ const money = (minor: number, currency: string) => {
   return formatter.format(minor / (10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 2)));
 };
 
+// The server marks only the exact SIT pilot's reviewed 24h policy. This is
+// display validation, not payment authorization; the server still independently
+// binds the accepted quote to its one-use permit.
+export function hasPilotCancellationEvidence(quote: UnifiedCheckoutQuote | null): boolean {
+  const offer = quote?.standardDelivery;
+  return offer?.status === 'AVAILABLE' && (offer.pilotPolicy !== undefined ||
+    (Array.isArray(offer.sellerTerms) && offer.sellerTerms.some(t => t?.cancellation === '24h')));
+}
+
+function validCancellationPolicy(quote: UnifiedCheckoutQuote, offered: Available, selection: StandardDeliverySelection) {
+  const marker = offered.pilotPolicy;
+  if (marker === undefined) return offered.sellerTerms.every(t => t.cancellation === 'none');
+  if (!marker || typeof marker !== 'object' || Array.isArray(marker) || offered.currency !== 'NGN' ||
+      marker.scope !== 'SIT_EXACT_STANDARD_DELIVERY_PILOT_V1' ||
+      marker.cancellation !== '24h' || marker.cancellationPolicyVersion !== '{"cancellation":"24h"}' ||
+      selection.destinationId !== 'ng-la' || selection.sellers.length !== 1 ||
+      offered.sellerTerms.length !== 1 || !Array.isArray(quote.items) || quote.items.length !== 1) return false;
+  const terms = offered.sellerTerms[0];
+  const line = quote.items[0];
+  const returns = terms.returns;
+  if ((returns.method !== null && typeof returns.method !== 'string') ||
+      (returns.window !== null && typeof returns.window !== 'string')) return false;
+  const exactReturnsVersion = JSON.stringify({accepted:returns.accepted,conditions:returns.conditions,method:returns.method,window:returns.window});
+  if (new TextEncoder().encode(exactReturnsVersion).length > 8192) return false;
+  return nonEmpty(marker.sellerId) && marker.sellerId === selection.sellers[0].sellerId &&
+    marker.sellerId === terms.sellerId && terms.cancellation === marker.cancellation &&
+    terms.cancellationPolicyVersion === marker.cancellationPolicyVersion &&
+    marker.returnsPolicyVersion === exactReturnsVersion && terms.returnsPolicyVersion === exactReturnsVersion &&
+    line?.lineType === 'STANDARD_ITEM' && line.quantity === 1 && line.brandId === marker.sellerId;
+}
+
 export function exactStandardDelivery(quote: UnifiedCheckoutQuote | null, selection?: StandardDeliverySelection, now = Date.now()): Available | null {
   const offered = quote?.standardDelivery;
   if (!quote || !selection || offered?.status !== 'AVAILABLE' || !offered.quoteId ||
@@ -21,7 +52,7 @@ export function exactStandardDelivery(quote: UnifiedCheckoutQuote | null, select
       offered.currency !== quote.currency || !/^[A-Z]{3}$/.test(offered.currency) || !Array.isArray(offered.windows) ||
       !Number.isSafeInteger(offered.shippingMinor) || offered.shippingMinor < 0 ||
       Math.round(quote.shippingCost * 100) !== offered.shippingMinor ||
-      offered.windows.length !== selection.sellers.length ||
+      offered.windows.length !== selection.sellers.length || !offered.windows.every(w => w && typeof w === 'object' && !Array.isArray(w)) ||
       new Set(offered.windows.map(w => w.sellerId)).size !== offered.windows.length) return null;
   if (!offered.feeEstimated || offered.fittingTerms !== 'STANDARD_NO_FITTING_V1' ||
       !nonEmpty(offered.checkoutTermsVersion) || !nonEmpty(offered.feePolicyVersion) ||
@@ -29,11 +60,13 @@ export function exactStandardDelivery(quote: UnifiedCheckoutQuote | null, select
       offered.netMinor !== quote.grandTotalMinor || offered.netMinor + offered.feeMinor !== offered.grossMinor ||
       quote.paystackLocalFeeEstimate?.feeMinor !== offered.feeMinor || quote.paystackLocalFeeEstimate?.grossMinor !== offered.grossMinor ||
       !Array.isArray(offered.sellerTerms) || offered.sellerTerms.length !== selection.sellers.length ||
+      !offered.sellerTerms.every(t => t && typeof t === 'object' && !Array.isArray(t)) ||
       new Set(offered.sellerTerms.map(t => t.sellerId)).size !== selection.sellers.length ||
       !selection.sellers.every(s => offered.sellerTerms.some(t => t.sellerId === s.sellerId &&
-        t.cancellation === 'none' && nonEmpty(t.returnsPolicyVersion) && nonEmpty(t.cancellationPolicyVersion) &&
-        typeof t.returns?.accepted === 'boolean' && Array.isArray(t.returns.conditions) &&
+        nonEmpty(t.returnsPolicyVersion) && nonEmpty(t.cancellationPolicyVersion) &&
+        t.returns && typeof t.returns === 'object' && !Array.isArray(t.returns) && typeof t.returns.accepted === 'boolean' && Array.isArray(t.returns.conditions) &&
         t.returns.conditions.every(nonEmpty) && (!t.returns.accepted || (nonEmpty(t.returns.window) && nonEmpty(t.returns.method)))))) return null;
+  if (!validCancellationPolicy(quote, offered, selection)) return null;
   if (!selection.sellers.every(s => offered.windows.some(w => w.sellerId === s.sellerId && w.methodId === s.methodId))) return null;
   if (!offered.windows.every(w => w.calendar === 'CALENDAR_DAYS' && typeof w.timeZone === 'string' && w.timeZone.length > 0 &&
       [w.dispatchEarliestDate, w.dispatchLatestDate, w.deliveryEarliestDate, w.deliveryLatestDate].every(dateOnly) &&
@@ -93,7 +126,7 @@ export function useStandardDeliveryCheckout(context: string, addressId: string |
   };
 }
 
-export function StandardDeliveryCheckoutPanel({ controls, quote, names, addressId, pending, submitting, retryQuote }: {
+export function StandardDeliveryCheckoutPanel({ controls, quote, names, addressId, pending, submitting, retryQuote, pilotCancellationEvidence = false }: {
   controls: ReturnType<typeof useStandardDeliveryCheckout>;
   quote: Available | null;
   names: Record<string,string>;
@@ -101,6 +134,7 @@ export function StandardDeliveryCheckoutPanel({ controls, quote, names, addressI
   pending: boolean;
   submitting: boolean;
   retryQuote: () => void;
+  pilotCancellationEvidence?: boolean;
 }) {
   if (!controls.active && !addressId) return null;
   const unavailable = controls.options?.value?.status === 'UNAVAILABLE' ? controls.options.value : null;
@@ -124,10 +158,10 @@ export function StandardDeliveryCheckoutPanel({ controls, quote, names, addressI
         : !controls.validOptions ? <p role="status">{unavailable?.reason === 'DESTINATION_RECONFIRMATION_REQUIRED'
           ? 'Return to Shipping to review this saved address. No verified destination was found.'
           : unavailable?.reason === 'MISSING_SELLER_RULE'
-            ? 'This brand hasn’t set delivery dates for your area. You can still continue to payment.'
+            ? (pilotCancellationEvidence ? 'This brand hasn’t set delivery dates for your area. Check the delivery method again before paying.' : 'This brand hasn’t set delivery dates for your area. You can still continue to payment.')
             : unavailable?.reason === 'UNSUPPORTED_SELLER_TERMS'
               ? 'This seller’s current cancellation or return policy does not support this delivery-date test. Choose another eligible test item before paying.'
-              : 'Delivery dates aren’t available for this order. You can still continue to payment.'}</p>
+              : (pilotCancellationEvidence ? 'Delivery dates aren’t available for this order. Check the delivery method again before paying.' : 'Delivery dates aren’t available for this order. You can still continue to payment.')}</p>
         : controls.validOptions.sellers.map(seller => <label key={seller.sellerId} className="block space-y-1 text-sm">
           <span>{names[seller.sellerId] || 'Seller'} delivery method</span>
           <select value={controls.selected[seller.sellerId] || ''} disabled={submitting} onChange={event => controls.choose(seller.sellerId,event.target.value)}
@@ -160,7 +194,9 @@ export function StandardDeliveryCheckoutPanel({ controls, quote, names, addressI
             <strong>{names[terms.sellerId] || 'Seller'} policies:</strong>
             <div>{terms.returns.accepted ? `Returns: ${terms.returns.window}. ${policyLabel(terms.returns.method ?? '')}.` : 'Returns aren’t offered by this store.'}</div>
             {terms.returns.conditions.length > 0 && <div>Conditions: {terms.returns.conditions.join(', ')}</div>}
-            <div>No self-service cancellation.</div>
+            <div>{terms.cancellation === '24h'
+              ? 'Self-service cancellation is available within 24 hours of placing a paid order, before dispatch.'
+              : 'No self-service cancellation.'}</div>
           </li>)}
         </ul>
         <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -169,7 +205,7 @@ export function StandardDeliveryCheckoutPanel({ controls, quote, names, addressI
         </label>
       </>}
       {controls.deliveryError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{controls.deliveryError}</p>}
-      {unavailable?.reason !== 'UNSUPPORTED_SELLER_TERMS' && <Button type="button" variant="secondary" disabled={submitting} onClick={controls.stop}>Continue without confirmed delivery dates</Button>}
+      {!pilotCancellationEvidence && unavailable?.reason !== 'UNSUPPORTED_SELLER_TERMS' && <Button type="button" variant="secondary" disabled={submitting} onClick={controls.stop}>Continue without confirmed delivery dates</Button>}
     </>}
   </section>;
 }

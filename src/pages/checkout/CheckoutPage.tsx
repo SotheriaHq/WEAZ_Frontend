@@ -2,7 +2,7 @@ import { describeCancellationWindow } from '@/features/orders/cancellationWindow
 import { cartLineQuantityBlocked } from '@/features/cartQuantity';
 import { QueuePriceDisclosure } from '@/components/custom-orders/QueueCheckoutDisclosure';
 import { CustomQueueCheckoutDisclosure, exactQueueMinor, useCustomQueueDisclosure } from './CustomQueueCheckoutDisclosure';
-import { exactStandardDelivery, StandardDeliveryCheckoutPanel, useStandardDeliveryCheckout } from './StandardDeliveryCheckout';
+import { exactStandardDelivery, hasPilotCancellationEvidence, StandardDeliveryCheckoutPanel, useStandardDeliveryCheckout } from './StandardDeliveryCheckout';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { getApiSessionScope } from '@/api/httpClient';
@@ -821,6 +821,14 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
   const queueAcceptanceRef = useRef(queueDisclosure);
   queueAcceptanceRef.current = queueDisclosure;
   const confirmedDelivery = exactStandardDelivery(serverQuote, standardDelivery.selection);
+  // A failed refresh cannot turn a previously observed scoped pilot offer into
+  // permission to use legacy checkout. Clear this fence only with a different
+  // actor/session or bag; server authorization still governs every payment.
+  const pilotCancellationKey=JSON.stringify([actorScope.generation,actorId,bagSignature]);
+  const pilotCancellationFence=useRef({key:pilotCancellationKey,seen:false});
+  if(pilotCancellationFence.current.key!==pilotCancellationKey) pilotCancellationFence.current={key:pilotCancellationKey,seen:false};
+  if(hasPilotCancellationEvidence(serverQuote)) pilotCancellationFence.current.seen=true;
+  const pilotCancellationEvidence=pilotCancellationFence.current.seen;
   const acceptedDelivery = standardDelivery.acceptedFor(confirmedDelivery);
   const estimatedShippingCost = address.state
     ? estimateUnifiedShipping(
@@ -1453,8 +1461,10 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
         setCheckoutProgressMessage('Custom-order queue terms need confirmation before payment.');
         return;
       }
-      if (standardDelivery.active && (!acceptedDelivery || !exactStandardDelivery(serverQuote, standardDelivery.selection))) {
-        standardDelivery.setDeliveryError('Confirm the current delivery dates and charges before paying, or choose to continue without a promise.');
+      if ((standardDelivery.active || pilotCancellationEvidence) && (!acceptedDelivery || !exactStandardDelivery(serverQuote, standardDelivery.selection))) {
+        standardDelivery.setDeliveryError(pilotCancellationEvidence
+          ? 'Confirm the current delivery dates, charges, and seller terms before paying.'
+          : 'Confirm the current delivery dates and charges before paying, or choose to continue without a promise.');
         return;
       }
       if (!serverQuote.payable) {
@@ -1522,7 +1532,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
       setCheckoutProgressMessage('Preparing your secure payment session...');
 
       const currentDelivery = exactStandardDelivery(serverQuote, standardDelivery.selection);
-      if (standardDelivery.active && (!acceptedDelivery || !currentDelivery)) {
+      if ((standardDelivery.active || pilotCancellationEvidence) && (!acceptedDelivery || !currentDelivery)) {
         standardDelivery.setDeliveryError('Delivery terms changed. Check the new quote and confirm again.');
         refreshQuote();
         setCheckoutProgressStage('FAILED');
@@ -1641,6 +1651,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
     standardCartBlocked,
     acceptedProviderFee,
     acceptedDelivery,
+    pilotCancellationEvidence,
     actorId,
     queueDisclosure,
     standardDelivery,
@@ -2063,7 +2074,7 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
               {checkoutProgressPanel}
               <CustomQueueCheckoutDisclosure controls={queueDisclosure} refresh={refreshQueueTerms} submitting={submitting}
                 paidPriority={payableCustomBagItems.some(line => (line.buyerPriceSummary.queueJumpFee ?? 0) > 0)} changed={queueDisclosureChanged} />
-              <StandardDeliveryCheckoutPanel controls={standardDelivery} quote={confirmedDelivery}
+              <StandardDeliveryCheckoutPanel controls={standardDelivery} quote={confirmedDelivery} pilotCancellationEvidence={pilotCancellationEvidence}
                 names={deliverySellerNames} addressId={deliveryAddressId} submitting={submitting}
                 pending={quoteStatus === 'loading' || quoteStatus === 'idle'} retryQuote={refreshQuote} />
               <div className="space-y-3">
@@ -2300,13 +2311,13 @@ const CheckoutActorPage: React.FC<CheckoutPageProps & {actorScope:WebCheckoutAct
                 )}
               </div>
 
-              <StandardDeliveryCheckoutPanel controls={standardDelivery} quote={confirmedDelivery}
+              <StandardDeliveryCheckoutPanel controls={standardDelivery} quote={confirmedDelivery} pilotCancellationEvidence={pilotCancellationEvidence}
                 names={deliverySellerNames} addressId={deliveryAddressId} submitting={submitting}
                 pending={quoteStatus === 'loading' || quoteStatus === 'idle'} retryQuote={refreshQuote} />
               {feeAcknowledgement}
               <div className="flex flex-col gap-4 border-t border-slate-200/70 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                 <CheckoutBackLink label="Back to payment" onClick={goBack} />
-                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting || Boolean(pendingInlineSession) || standardCartBlocked || queueDisclosure.blocked || (standardDelivery.active && !acceptedDelivery)} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
+                <Button onClick={handlePlaceOrder} size="lg" loading={submitting} disabled={submitting || Boolean(pendingInlineSession) || standardCartBlocked || queueDisclosure.blocked || ((standardDelivery.active || pilotCancellationEvidence) && !acceptedDelivery)} className="rounded-2xl px-8 shadow-[0_16px_36px_rgba(217,70,239,0.28)]">
                   {submitting ? 'Processing...' : getReviewCtaLabel(paymentMethod === 'PENDING_SELECTION' ? 'PAYSTACK' : paymentMethod, activePaymentData ?? paymentState.PAYSTACK)}
                 </Button>
               </div>
