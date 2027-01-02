@@ -3411,7 +3411,7 @@ const EditProduct: React.FC = () => {
                   >
                     <span
                       className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
-                        isActive ? "bg-purple-600 text-white" : s.done ? "bg-purple-600/15 text-purple-600 dark:text-purple-300 font-bold" : "surface-control text-theme-secondary"
+                        isActive ? "bg-[color:var(--text-primary)] text-[color:var(--surface-primary)]" : s.done ? "bg-purple-600/15 text-purple-600 dark:text-purple-300 font-bold" : "surface-control text-theme-secondary"
                       }`}
                     >
                       {s.done && !isActive ? (

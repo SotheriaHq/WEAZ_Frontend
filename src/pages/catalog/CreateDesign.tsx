@@ -1727,11 +1727,11 @@ const CreateDesignInner: React.FC = () => {
                         {isActive && (
                           <motion.div
                             layoutId="previewAspectRatioActivePill"
-                            className="absolute inset-0 rounded-xl bg-purple-600 shadow-[0_2px_8px_rgba(168,85,247,0.35)]"
+                            className="absolute inset-0 rounded-xl bg-[color:var(--surface-secondary)]"
                             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                           />
                         )}
-                        <span className={`relative z-10 ${isActive ? 'text-white' : ''}`}>
+                        <span className={`relative z-10 ${isActive ? 'text-theme' : ''}`}>
                           {label}
                         </span>
                       </button>
@@ -1877,7 +1877,7 @@ const CreateDesignInner: React.FC = () => {
                           onClick={() => setSelectedIndex(idx)}
                           className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden shrink-0 cursor-pointer border-2 transition-all ${
                             isSelected
-                              ? 'border-purple-600 shadow-[0_2px_12px_rgba(168,85,247,0.4)] scale-105'
+                              ? 'border-[color:var(--text-primary)] scale-105'
                               : 'border-transparent opacity-80 hover:opacity-100 hover:scale-102'
                           }`}
                         >
@@ -2008,11 +2008,11 @@ const CreateDesignInner: React.FC = () => {
                         {isActive && (
                           <motion.div
                             layoutId="inspectorSectionActivePill"
-                            className="absolute inset-0 rounded-xl bg-purple-600 shadow-[0_2px_10px_rgba(168,85,247,0.35)]"
+                            className="absolute inset-0 rounded-xl bg-[color:var(--surface-secondary)]"
                             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                           />
                         )}
-                        <span className={`relative z-10 ${isActive ? 'text-white' : ''}`}>
+                        <span className={`relative z-10 ${isActive ? 'text-theme' : ''}`}>
                           {tab.label}
                         </span>
                       </button>
@@ -2280,7 +2280,7 @@ const CreateDesignInner: React.FC = () => {
                               aria-pressed={isSelected}
                               className={`px-2.5 py-1 text-xs font-medium rounded-xl border-0 appearance-none transition-colors ${
                                 isSelected
-                                  ? 'bg-purple-600 text-white'
+                                  ? 'bg-[color:var(--text-primary)] text-[color:var(--surface-primary)]'
                                   : 'bg-black/[0.05] text-theme-secondary hover:text-theme dark:bg-white/[0.08]'
                               }`}
                             >

@@ -13,13 +13,13 @@ const policies = {
   shippingRules:{shippingMethod:'standard',shippingRates:[],orderSettings:{orderProcessingMode:'auto-confirm',orderCancellationWindow:'24h',allowOrderNotes:true},customOrderSettings:{customOrdersEnabled:true,leadTime:'4-7',rushSupported:false}},
 };
 const impactedTitle='An exceptionally long synthetic atelier design title for checking complete production warning text';
-async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any}>, wizard=false){
+async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any}>, wizard=false, theme: "light" | "dark" = "light"){
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
-  await page.addInitScript(({profile,tokenValue,setupWizard})=>{
+  await page.addInitScript(({profile,tokenValue,setupWizard,themePreference})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
     localStorage.setItem('ARU_USER',JSON.stringify(profile));
-    localStorage.setItem('theme','light');
-    localStorage.setItem('wiez.theme','light');
+    localStorage.setItem('theme',themePreference);
+    localStorage.setItem('wiez.theme',themePreference);
     if(setupWizard) localStorage.setItem('store-progress:'+profile.id,JSON.stringify({
       ownerUserId:profile.id,setupWizardVersion:2,step:2,savedAt:Date.now(),
       name:profile.brandFullName,slug:profile.username,description:profile.brandDescription,
@@ -28,7 +28,7 @@ async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any
       returnsAccepted:true,returnWindow:'14',returnConditions:['unworn'],refundMethod:'original',
       responseTimeSla:'24h',customOrdersEnabled:true,customOrderLeadTime:'4-7',
     }));
-  },{profile:user,tokenValue:token,setupWizard:wizard});
+  },{profile:{...user,themePreference:theme},tokenValue:token,setupWizard:wizard,themePreference:theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -211,4 +211,30 @@ for(const {width,embedded} of [
   await expect(page.getByLabel('Contact Email')).toHaveAttribute('readonly','');
   await noHorizontalOverflow(page);
   expect(writes).toHaveLength(0);
+});
+
+for(const theme of ['light','dark'] as const) test(`Shipping regions use neutral keyboard selection without saving (${theme})`,async({page})=>{
+  const writes:Array<{path:string,data:any}>=[];
+  await page.setViewportSize({width:390,height:850});await installOwnerMocks(page,writes,false,theme);
+  await page.goto('/settings?tab=store-policies');
+  const reject=page.getByRole('button',{name:'Reject optional'});if(await reject.isVisible())await reject.click();
+  const nigeria=page.getByRole('button',{name:/Nigeria/}),ghana=page.getByRole('button',{name:/Ghana/});
+  await expect(nigeria).toBeVisible();
+  await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+  const assertNeutral=async (control:import('@playwright/test').Locator)=>{
+    await expect(control).toHaveAttribute('aria-pressed','true');
+    await expect.poll(()=>control.evaluate(el=>{
+      const probe=document.createElement('span');probe.style.color='var(--text-primary)';probe.style.backgroundColor='var(--surface-primary)';el.append(probe);
+      const css=getComputedStyle(el),expected=getComputedStyle(probe),badge=getComputedStyle(el.querySelector('.store-policy-country-indicator')!);
+      const result=css.borderTopColor===expected.color&&badge.backgroundColor===expected.color&&badge.borderTopColor===expected.color&&badge.color===expected.backgroundColor;
+      probe.remove();return result;
+    })).toBe(true);
+  };
+  await assertNeutral(nigeria);await assertNeutral(ghana);
+  await ghana.press('Space');await expect(ghana).toHaveAttribute('aria-pressed','false');await expect(ghana).toBeFocused();
+  await expect(nigeria).toHaveAttribute('aria-pressed','true');
+  await ghana.press('Space');await assertNeutral(ghana);
+  await expect(page.getByRole('checkbox',{name:'Standard Shipping'})).toBeChecked();
+  await expect(page.getByRole('checkbox',{name:'Express Shipping'})).not.toBeChecked();
+  expect(writes).toEqual([]);await noHorizontalOverflow(page);
 });
