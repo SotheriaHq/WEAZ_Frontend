@@ -83,12 +83,12 @@ describe('Needs Attention permission and worklist contract',()=>{
   expect(screen.getByRole('link',{name:'Independent sign-in security recovery reviews'})).toHaveAttribute('href','/admin/security/mfa-recovery');
   expect(screen.queryByText(/private-fixture|private-owner|private alert metadata|Closed/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Assigned to me'}));
-  expect(within(region).getByText('My synthetic dispute')).toBeVisible();
+  expect(await within(region).findByText('My synthetic dispute')).toBeVisible();
   expect(within(region).queryByText('Synthetic dispute brand')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Assigned (all)'}));
-  expect(within(region).getByText('Other owned dispute')).toBeVisible();
+  expect(await within(region).findByText('Other owned dispute')).toBeVisible();
   expect(within(region).getByText(/Age: 2h/)).toBeVisible();
-  expect(within(region).getByText('My synthetic dispute')).toBeVisible();
+  expect(await within(region).findByText('My synthetic dispute')).toBeVisible();
   expect(within(region).queryByText('Synthetic dispute brand')).not.toBeInTheDocument();
   expect(get).toHaveBeenCalledWith('/admin/dispute-queue',expect.objectContaining({params:{limit:20,activeOnly:'true'}}));
  });
@@ -115,9 +115,118 @@ describe('Needs Attention permission and worklist contract',()=>{
   expect(urgentFilter).not.toHaveClass('bg-primary');
   expect(urgentFilter).not.toHaveClass('text-white');
   expect(screen.getByRole('button',{name:'All loaded'})).not.toHaveClass('aru-selected');
-  expect(within(region).getByText('Critical · Open · Urgent/overdue')).toBeVisible();
+  expect(await within(region).findByText('Critical · Open · Urgent/overdue')).toBeVisible();
   expect(within(region).queryByText('High (nonstandard) · Open')).not.toBeInTheDocument();
   expect(within(region).queryByText('Severity not reported · Open')).not.toBeInTheDocument();
+ });
+ it('filters disputes on the server before paging, labels decision urgency, and resets each filter to page one',async()=>{
+  permission.values.add('DISPUTES_READ');
+  const row=(n:number,claimed:string|null=null)=>({id:id(n),status:claimed?'ADMIN_REVIEW':'OPEN',reasonType:'QUALITY',openedAt:now,claimDueAt:now,claimOverdue:!claimed,claimedByAdminId:claimed,decisionDueAt:now,decisionOverdue:!!claimed,order:{brandName:'Dispute '+n}});
+  const unclaimed=Array.from({length:25},(_,i)=>row(i+1));
+  const assigned=Array.from({length:22},(_,i)=>row(i+26,i%2?actor:id(90)));
+  get.mockImplementation(async (_path,opts)=>{
+   const {ownership,page=1}=opts?.params as {ownership?:string;page?:number};
+   const matching=ownership==='assigned'?assigned:ownership==='mine'?assigned.filter(r=>r.claimedByAdminId===actor):ownership==='unclaimed'?unclaimed:ownership==='overdue'?assigned:[...unclaimed,...assigned];
+   return {data:{items:matching.slice((page-1)*20,page*20),total:matching.length}};
+  });
+  mount();const region=screen.getByRole('region',{name:'Custom-order disputes'});
+  expect(await within(region).findByText('Dispute 1')).toBeVisible();
+  expect(within(region).queryByText('Dispute 26')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Assigned (all)'}));
+  expect(await within(region).findByText('Dispute 26')).toBeVisible();
+  expect(within(region).getAllByText(/Decision deadline:/)).toHaveLength(20);
+  expect(within(region).getAllByText('Admin review · Urgent/overdue')).toHaveLength(20);
+  expect(get).toHaveBeenLastCalledWith('/admin/dispute-queue',expect.objectContaining({params:{limit:20,activeOnly:'true',ownership:'assigned'}}));
+  fireEvent.click(within(region).getByRole('button',{name:'Next page'}));
+  expect(await within(region).findByText('Dispute 47')).toBeVisible();
+  expect(within(region).getByText('Page 2')).toBeVisible();
+  expect(within(region).getByRole('button',{name:'Next page'})).toBeDisabled();
+  expect(get).toHaveBeenLastCalledWith('/admin/dispute-queue',expect.objectContaining({params:{limit:20,activeOnly:'true',ownership:'assigned',page:2}}));
+  fireEvent.click(screen.getByRole('button',{name:'Urgent or overdue'}));
+  expect(await within(region).findByText('Dispute 26')).toBeVisible();
+  expect(within(region).getByText('Page 1')).toBeVisible();
+  expect(get).toHaveBeenLastCalledWith('/admin/dispute-queue',expect.objectContaining({params:{limit:20,activeOnly:'true',ownership:'overdue'}}));
+  fireEvent.click(screen.getByRole('button',{name:'Unclaimed'}));
+  expect(await within(region).findByText('Dispute 1')).toBeVisible();
+  expect(get).toHaveBeenLastCalledWith('/admin/dispute-queue',expect.objectContaining({params:{limit:20,activeOnly:'true',ownership:'unclaimed'}}));
+  fireEvent.click(screen.getByRole('button',{name:'Assigned to me'}));
+  expect(await within(region).findByText('Dispute 27')).toBeVisible();
+  expect(get).toHaveBeenLastCalledWith('/admin/dispute-queue',expect.objectContaining({params:{limit:20,activeOnly:'true',ownership:'mine'}}));
+ });
+ it('uses actual filtered alert cursors, resets to first page, and does not guess ownership',async()=>{
+  permission.values.add('ALERTS_READ');
+  const row=(n:number,severity:string)=>({id:id(n),status:'OPEN',category:'SYSTEM',severity,firstSeenAt:now});
+  get.mockImplementation(async(path,opts)=>{
+   if(path==='/admin/alerts/summary')return {data:{open:50}};
+   const params=opts?.params as {severity?:string;cursor?:string};
+   if(params.severity==='CRITICAL')return params.cursor?{data:{items:[row(46,'CRITICAL')],nextCursor:null}}:{data:{items:Array.from({length:20},(_,i)=>row(i+26,'CRITICAL')),nextCursor:id(45)}};
+   return {data:{items:Array.from({length:20},(_,i)=>row(i+1,'INFO')),nextCursor:id(20)}};
+  });
+  mount();const region=screen.getByRole('region',{name:'Open operational alerts'});
+  expect(await within(region).findAllByText('Info · Open')).toHaveLength(20);
+  fireEvent.click(screen.getByRole('button',{name:'Urgent or overdue'}));
+  expect(await within(region).findAllByText('Critical · Open · Urgent/overdue')).toHaveLength(20);
+  expect(within(region).getByText('50 confirmed open alerts in the full queue')).toBeVisible();
+  fireEvent.click(within(region).getByRole('button',{name:'Next page'}));
+  expect(await within(region).findByRole('link',{name:'Open alert'})).toHaveAttribute('href','/admin/monitoring?alertId='+id(46));
+  expect(get).toHaveBeenLastCalledWith('/admin/alerts',expect.objectContaining({params:{limit:'20',status:'OPEN',severity:'CRITICAL',cursor:id(45)}}));
+  fireEvent.click(within(region).getByRole('button',{name:'Previous page'}));
+  expect(await within(region).findAllByRole('link',{name:'Open alert'})).toHaveLength(20);
+  const calls=get.mock.calls.length;
+  fireEvent.click(screen.getByRole('button',{name:'Assigned to me'}));
+  expect(within(region).getByText('Alert ownership is not reported; this filter cannot be applied.')).toBeVisible();
+  expect(within(region).queryByRole('link',{name:'Open alert'})).not.toBeInTheDocument();
+  expect(get.mock.calls).toHaveLength(calls);
+  expect(within(region).getByText('50 confirmed open alerts in the full queue')).toBeVisible();
+ });
+ it('reports an empty later dispute page as page-specific and allows returning after concurrent shrink',async()=>{
+  permission.values.add('DISPUTES_READ');
+  const row={id:id(1),status:'OPEN',reasonType:'QUALITY',claimedByAdminId:null,order:{brandName:'Earlier page record'}};
+  get.mockImplementation(async(_path,opts)=>(opts?.params as {page?:number}).page===2
+   ?{data:{items:[],total:1}}:{data:{items:[row],total:21}});
+  mount();const region=screen.getByRole('region',{name:'Custom-order disputes'});
+  expect(await within(region).findByText('Earlier page record')).toBeVisible();
+  fireEvent.click(within(region).getByRole('button',{name:'Next page'}));
+  expect(await within(region).findByText('Nothing matches on this page.')).toBeVisible();
+  expect(within(region).queryByText('Nothing matches.')).not.toBeInTheDocument();
+  expect(within(region).getByRole('button',{name:'Next page'})).toBeDisabled();
+  fireEvent.click(within(region).getByRole('button',{name:'Previous page'}));
+  expect(await within(region).findByText('Earlier page record')).toBeVisible();
+ });
+ it('rejects a malformed or cyclic alert cursor without claiming an empty result',async()=>{
+  permission.values.add('ALERTS_READ');
+  const row={id:id(20),status:'OPEN',category:'SYSTEM',severity:'INFO',firstSeenAt:now};
+  get.mockImplementation(async(path,opts)=>path==='/admin/alerts/summary'?{data:{open:40}}:
+   (opts?.params as {cursor?:string}).cursor?{data:{items:[row],nextCursor:id(20)}}:{data:{items:[row],nextCursor:id(20)}});
+  mount();const region=screen.getByRole('region',{name:'Open operational alerts'});
+  expect(await within(region).findByRole('link',{name:'Open alert'})).toBeVisible();
+  fireEvent.click(within(region).getByRole('button',{name:'Next page'}));
+  expect(await within(region).findByRole('alert')).toHaveTextContent('Loaded records cannot be confirmed');
+  expect(within(region).queryByText('Nothing matches.')).not.toBeInTheDocument();
+  expect(within(region).getByRole('button',{name:'Next page'})).toBeDisabled();
+  fireEvent.click(within(region).getByRole('button',{name:'Previous page'}));
+  expect(await within(region).findByRole('link',{name:'Open alert'})).toBeVisible();
+  expect(within(region).getByText('40 confirmed open alerts in the full queue')).toBeVisible();
+ });
+ it('discards a pending dispute page when switching filters and preserves independently loaded-only disclaimers',async()=>{
+  permission.values=new Set(['DASHBOARD_READ','DISPUTES_READ','PAYOUTS_READ']);
+  let resolveOld:(value:unknown)=>void=()=>{};
+  let oldSignal:AbortSignal|undefined;
+  const row={id:id(21),status:'ADMIN_REVIEW',reasonType:'QUALITY',claimedByAdminId:actor,order:{brandName:'Current filtered record'}};
+  get.mockImplementation(async(path,opts)=>{
+   if(path==='/admin/payouts')return {data:{items:[]}};
+   if((opts?.params as {ownership?:string}).ownership==='mine')return {data:{items:[row],total:1}};
+   oldSignal=opts?.signal as AbortSignal;
+   return new Promise(resolve=>{resolveOld=resolve;});
+  });
+  mount();await waitFor(()=>expect(oldSignal).toBeDefined());
+  fireEvent.click(screen.getByRole('button',{name:'Assigned to me'}));
+  const region=screen.getByRole('region',{name:'Custom-order disputes'});
+  expect(await within(region).findByText('Current filtered record')).toBeVisible();
+  expect(oldSignal?.aborted).toBe(true);
+  await act(async()=>resolveOld({data:{items:[{...row,id:id(22),order:{brandName:'Stale different filter'}}],total:1}}));
+  expect(within(region).queryByText('Stale different filter')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('region',{name:'Payout approval'})).getByText('Loaded items only. Open the full queue for additional records.')).toBeVisible();
  });
  it('keeps authoritative total separate from an unavailable list and retries both',async()=>{
   permission.values.add('ALERTS_READ');
