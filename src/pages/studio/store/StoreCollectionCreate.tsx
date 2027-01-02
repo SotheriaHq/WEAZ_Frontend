@@ -2246,7 +2246,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
       >
         <div className="relative min-h-16 w-full overflow-hidden bg-theme-muted md:aspect-[7/4]">
           {selected && (
-            <span className="absolute left-1 top-1 z-10 inline-flex items-center gap-1 rounded-full bg-purple-700 px-2 py-0.5 text-[10px] font-semibold text-white">
+            <span className="absolute left-1 top-1 z-10 inline-flex items-center gap-1 rounded-full bg-[color:var(--text-primary)] text-[color:var(--surface-primary)] px-2 py-0.5 text-[10px] font-semibold">
               <Check size={11} aria-hidden="true" /> Selected
             </span>
           )}
@@ -2292,7 +2292,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
               aria-label={`Select ${product.name}`}
               aria-pressed={selected}
               className={`${actionButtonBase} ${
-                selected ? "bg-purple-700 text-white hover:bg-purple-600" : "surface-control surface-interactive-hover"
+                selected ? "bg-[color:var(--text-primary)] text-[color:var(--surface-primary)] hover:opacity-80" : "surface-control surface-interactive-hover"
               }`}
             >
               {selected && <Check size={13} aria-hidden="true" />}
@@ -2404,7 +2404,7 @@ const StoreCollectionCreate: React.FC<{ workspaceKey: string | null; authorizeSe
             >
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                  active ? 'bg-purple-600 text-white' : 'bg-gray-200 text-gray-600 dark:bg-white/10 dark:text-gray-300'
+                  active ? 'bg-[color:var(--text-primary)] text-[color:var(--surface-primary)]' : 'bg-gray-200 text-gray-600 dark:bg-white/10 dark:text-gray-300'
                 }`}
               >
                 {index + 1}

@@ -31,7 +31,8 @@ describe('collection product picker layout contracts', () => {
     expect(article).toContain('motion-reduce:transition-none');
     expect(article).not.toMatch(/selected|border|ring-|surface-card\s|scale-|translate-/);
     expect(card).not.toMatch(/(?:^|\s)border-t(?:\s|")|border-purple|ring-inset/);
-    expect(card).toContain('bg-purple-700 text-white');
+    expect(card).toContain('bg-[color:var(--text-primary)] text-[color:var(--surface-primary)]');
+    expect(card).not.toMatch(/bg-purple-700|hover:bg-purple-600/);
     expect(card).toContain('focus-visible:ring-2');
     expect(card).toContain('min-h-11 w-full');
   });

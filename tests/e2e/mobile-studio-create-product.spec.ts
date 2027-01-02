@@ -498,3 +498,27 @@ test('unsaved view-slot swap defers sequence reorder without blocking Save',asyn
   expect(fixture.otherWrites).toEqual([]);
   expect(fixture.coverWrites).toBe(0);
 });
+
+for(const theme of ['light','dark'] as const) test(`Persisted media preview selection is neutral without writes (${theme})`,async({page})=>{
+  const fixture=replacementFixture('success');fixture.reorders=[];
+  const original=fixture.media.map(row=>({...row}));
+  await page.setViewportSize({width:1363,height:900});await installOwnerMocks(page,theme,false,fixture);
+  await page.goto('/studio/store/products/'+replacementProduct+'/edit');await dismissConsent(page);
+  const guide=page.getByRole('dialog',{name:/^Guide:/});if(await guide.isVisible())await guide.getByRole('button',{name:'Skip tour'}).click();
+  const front=page.locator('[data-slot="FRONT"]'),back=page.locator('[data-slot="BACK"]');
+  await expect(front.getByRole('img',{name:'Front media'})).toBeVisible({timeout:30000});
+  await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+  const neutral=async (slot:import('@playwright/test').Locator)=>{
+    await expect.poll(()=>slot.evaluate(el=>{
+      const probe=document.createElement('span');probe.style.color='var(--text-primary)';el.append(probe);
+      const result=getComputedStyle(el).borderTopColor===getComputedStyle(probe).color&&!el.className.includes('ring-purple-600');
+      probe.remove();return result;
+    })).toBe(true);
+    await expect(slot).toHaveClass(/ring-2/);
+  };
+  await neutral(front);await expect(back).not.toHaveClass(/ring-2/);
+  const second=page.getByRole('button',{name:'Go to image 2',exact:true});
+  await second.press('Enter');await expect(second).toBeFocused();await neutral(back);await expect(front).not.toHaveClass(/ring-2/);
+  await page.getByRole('button',{name:'Go to image 1',exact:true}).press('Enter');await neutral(front);await expect(front).toContainText('Cover');
+  expect(fixture.media).toEqual(original);expect(fixture.posts).toEqual([]);expect(fixture.deletes).toEqual([]);expect(fixture.otherWrites).toEqual([]);expect(fixture.reorders).toEqual([]);expect(fixture.coverWrites).toBe(0);
+});
