@@ -14,6 +14,7 @@ const policies = {
 };
 const impactedTitle='An exceptionally long synthetic atelier design title for checking complete production warning text';
 async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any}>, wizard=false, theme: "light" | "dark" = "light"){
+  const themedUser={...user,themePreference:theme};
   const token='eyJhbGciOiJub25lIn0.'+Buffer.from(JSON.stringify({sub:brandId})).toString('base64url')+'.sig';
   await page.addInitScript(({profile,tokenValue,setupWizard,themePreference})=>{
     localStorage.setItem('ARU_ACCESS_TOKEN',tokenValue);
@@ -28,7 +29,7 @@ async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any
       returnsAccepted:true,returnWindow:'14',returnConditions:['unworn'],refundMethod:'original',
       responseTimeSla:'24h',customOrdersEnabled:true,customOrderLeadTime:'4-7',
     }));
-  },{profile:{...user,themePreference:theme},tokenValue:token,setupWizard:wizard,themePreference:theme});
+  },{profile:themedUser,tokenValue:token,setupWizard:wizard,themePreference:theme});
   await page.route('**/*',async route=>{
     const req=route.request();const url=new URL(req.url());const path=url.pathname;
     if(path==='/fixture-owner-banner.svg'||path==='/fixture-owner-logo.svg'){
@@ -45,7 +46,7 @@ async function installOwnerMocks(page:Page, writes:Array<{path:string, data: any
     }
     if(req.method()==='PATCH'&&(path.endsWith('/store/policies')||path.endsWith('/store/profile'))){writes.push({path,data:req.postDataJSON()});return ok(path.endsWith('/store/policies')?policies:{brandId,isStoreOpen:true,isSetupComplete:true,isPublished:true,missingFields:[]});}
     if(!['GET','OPTIONS'].includes(req.method())&&!path.endsWith('/auth/refresh'))return route.abort();
-    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user,...user});
+    if(path.endsWith('/auth/profile')||path.endsWith('/auth/refresh')||path.endsWith('/auth/me'))return ok({accessToken:token,user:themedUser,...themedUser});
     if(path.endsWith('/store/status'))return ok({brandId,isStoreOpen:!wizard,isSetupComplete:!wizard,isPublished:!wizard,isEmailVerified:true,isProfileComplete:true,missingFields:[],profile:{name:'Fixture Atelier',tags:user.brandTags,description:story,contactEmail:'fixture@atelier.example'}});
     if(path.endsWith('/store/wizard/prefill'))return ok({flags:{essentialsComplete:true},brand:{storeName:'Fixture Atelier',slug:'fixtureatelier',description:story,contactEmail:'fixture@atelier.example',tags:user.brandTags}});
     if(path.endsWith('/store/policies/custom-order-lead-time-impact'))return ok({affectedCount:1,designCount:1,productCount:0,maxDays:4,affected:[{id:'fixture-garment',title:impactedTitle,sourceType:'DESIGN',productionLeadDays:7}]});
@@ -221,6 +222,8 @@ for(const theme of ['light','dark'] as const) test(`Shipping regions use neutral
   const nigeria=page.getByRole('button',{name:/Nigeria/}),ghana=page.getByRole('button',{name:/Ghana/});
   await expect(nigeria).toBeVisible();
   await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(theme==='dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+  await expect(page.locator('html')).toHaveAttribute('data-theme-preference',theme);
   const assertNeutral=async (control:import('@playwright/test').Locator)=>{
     await expect(control).toHaveAttribute('aria-pressed','true');
     await expect.poll(()=>control.evaluate(el=>{
