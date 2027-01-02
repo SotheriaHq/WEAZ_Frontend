@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { StoreWizardData } from '@/types/storeWizard';
@@ -67,5 +68,31 @@ describe('compact Store Policies settings scope',()=>{
     expect(screen.getByRole('button',{name:'Save Policies'})).toBeEnabled();
     fireEvent.click(screen.getByRole('button',{name:'Save Policies'}));
     expect(save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('neutral shipping region selection',()=>{
+  it.each(['light','dark'] as const)('preserves keyboard selection and no save (%s)',async theme=>{
+    const previous=document.documentElement.className;
+    document.documentElement.classList.toggle('dark',theme==='dark');
+    const save=vi.fn(),user=userEvent.setup();
+    try{
+      render(<Fixture mode="settings" onContinue={save}/>);
+      const nigeria=screen.getByRole('button',{name:/Nigeria/});
+      const ghana=screen.getByRole('button',{name:/Ghana/});
+      nigeria.focus();await user.keyboard(' ');
+      expect(nigeria).toHaveFocus();expect(nigeria).toHaveAttribute('aria-pressed','true');
+      expect(nigeria).toHaveClass('border-[color:var(--text-primary)]');
+      expect(nigeria.className).not.toContain('border-purple-500/50');
+      const badge=nigeria.querySelector('.store-policy-country-indicator');
+      expect(badge).toHaveClass('bg-[color:var(--text-primary)]','text-[color:var(--surface-primary)]','border-[color:var(--text-primary)]');
+      expect(badge).toHaveAttribute('aria-hidden','true');
+      expect(ghana).toHaveAttribute('aria-pressed','false');
+      await user.keyboard(' ');
+      expect(nigeria).toHaveFocus();expect(nigeria).toHaveAttribute('aria-pressed','false');
+      expect(nigeria).toHaveClass('border-[color:var(--border-default)]');
+      expect(save).not.toHaveBeenCalled();
+      expect(screen.getByRole('checkbox',{name:'Standard Shipping'})).not.toBeChecked();
+    }finally{document.documentElement.className=previous;}
   });
 });

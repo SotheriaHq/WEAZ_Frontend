@@ -2,7 +2,7 @@ import type React from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Runway from '@/pages/Runway';
@@ -254,6 +254,26 @@ describe('feature page theme token migration', () => {
     expect(screen.getByRole('textbox', { name: 'Design Title' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '9:16 Reel' })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it.each(['light','dark'] as const)('keeps Create Design active aspect and inspector surfaces neutral (%s)',async preference=>{
+    renderPage(
+      <Routes><Route path="/profile/collections/create" element={<CreateDesignPage />} /></Routes>,
+      {preference,initialEntries:['/profile/collections/create']},
+    );
+    await screen.findByRole('heading',{name:'Create Design'});
+    const aspect=screen.getByRole('button',{name:'4:5 Portrait'});
+    fireEvent.click(aspect);
+    await waitFor(()=>expect(aspect.querySelector('[class*="var(--surface-secondary)"]')).toBeTruthy());
+    expect(aspect).not.toHaveClass('bg-purple-600');
+    expect(aspect.querySelector('span')).toHaveClass('text-theme');
+    const inspector=screen.getByRole('button',{name:/^✦ 2\. Commercial & Sizing$/});
+    fireEvent.click(inspector);
+    await waitFor(()=>expect(inspector).toHaveAttribute('aria-pressed','true'));
+    expect(inspector.querySelector('[class*="var(--surface-secondary)"]')).toBeTruthy();
+    expect(inspector.querySelector('span')).toHaveClass('text-theme');
+    expect(document.documentElement.dataset.theme).toBe(preference);
+    expect(apiPostMock).not.toHaveBeenCalled();
   });
 
   it('renders the product edit page in dark mode', async () => {

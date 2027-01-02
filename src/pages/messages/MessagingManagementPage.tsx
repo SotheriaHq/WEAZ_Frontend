@@ -1661,7 +1661,7 @@ const MessagingManagementPage: React.FC = () => {
                   onClick={() => selectConversation(item)}
                   className={`group w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all mb-0.5 ${
                     isActive
-                      ? 'bg-gradient-to-r from-purple-500/18 via-purple-500/10 to-transparent shadow-[0_4px_16px_rgba(168,85,247,0.18)] dark:shadow-[0_4px_20px_rgba(168,85,247,0.25)] font-semibold text-purple-700 dark:text-purple-300'
+                      ? 'bg-[color:var(--surface-secondary)] font-semibold text-theme'
                       : item.hasUnread
                         ? 'bg-gradient-to-r from-purple-50/80 to-fuchsia-50/40 hover:from-purple-100/80 hover:to-fuchsia-100/50 dark:from-purple-500/[0.14] dark:to-fuchsia-500/[0.06] dark:hover:from-purple-500/20 shadow-sm'
                         : 'hover:bg-purple-500/[0.04] dark:hover:bg-white/[0.03]'
@@ -1693,7 +1693,7 @@ const MessagingManagementPage: React.FC = () => {
                   {/* Content */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
-                      <span className={`min-w-0 break-words [overflow-wrap:anywhere] text-[13px] ${isActive ? 'font-semibold text-purple-900 dark:text-purple-200' : item.hasUnread ? 'font-bold text-theme' : 'font-medium text-theme-secondary'}`}>
+                      <span className={`min-w-0 break-words [overflow-wrap:anywhere] text-[13px] ${isActive ? 'font-semibold text-theme' : item.hasUnread ? 'font-bold text-theme' : 'font-medium text-theme-secondary'}`}>
                         {item.participantName}
                       </span>
                       {/*

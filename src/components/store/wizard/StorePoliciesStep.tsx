@@ -310,7 +310,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                             onClick={() => toggleRegion(region.value)}
                             className={`store-policy-country flex items-center justify-between rounded-xl border bg-gradient-to-r px-2 py-2 text-left transition-all duration-200 sm:px-4 sm:py-3 ${region.accent} ${
                               isSelected
-                                ? 'border-purple-500/50 shadow-lg shadow-purple-500/10'
+                                ? 'border-[color:var(--text-primary)]'
                                 : 'border-[color:var(--border-default)] dark:border-white/10'
                             }`}
                           >
@@ -329,7 +329,7 @@ const StorePoliciesStep: React.FC<StorePoliciesStepProps> = ({
                               aria-hidden="true"
                               className={`store-policy-country-indicator flex h-5 w-5 shrink-0 items-center justify-center rounded-full border sm:h-6 sm:w-6 ${
                                 isSelected
-                                  ? 'bg-purple-600 text-white border-purple-600'
+                                  ? 'bg-[color:var(--text-primary)] text-[color:var(--surface-primary)] border-[color:var(--text-primary)]'
                                   : 'bg-white/70 dark:bg-gray-800 text-[color:var(--text-muted)] border-[color:var(--field-border)] dark:border-gray-700'
                               }`}
                             >
